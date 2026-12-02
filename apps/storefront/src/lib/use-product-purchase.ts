@@ -4,7 +4,7 @@ import {
   type VendorPreorderAvailability,
   type MarketCart,
 } from '@market/api';
-import { formatMoney } from '@market/config';
+import { pricePresentation } from '@market/storefront-core/catalog';
 import { stockMessage } from '@market/storefront-core/stock';
 import { shopCall } from '../components/shop-client';
 import { addFailureMessage } from './add-failure-message';
@@ -18,7 +18,6 @@ export function useProductPurchase({
   availability: initialAvailability = [],
   initialVariantId,
   priceTarget,
-  priceFallback = '',
   preview = false,
   market = false,
 }: {
@@ -30,7 +29,6 @@ export function useProductPurchase({
   availability?: VendorPreorderAvailability;
   initialVariantId?: string;
   priceTarget?: string;
-  priceFallback?: string;
   preview?: boolean;
   market?: boolean;
 }) {
@@ -60,11 +58,20 @@ export function useProductPurchase({
     Number(quantity) <= maximum;
   useEffect(() => {
     const target = priceTarget ? document.getElementById(priceTarget) : null;
-    if (target)
-      target.textContent = selected
-        ? formatMoney(selected.price, selected.currencyCode)
-        : priceFallback;
-  }, [priceTarget, priceFallback, selected]);
+    if (!target) return;
+    const price = pricePresentation(selected ? [selected] : variants);
+    const parts = [
+      ['[data-regular-price]', price.regular],
+      ['[data-current-price]', price.current],
+    ] as const;
+    for (const [selector, value] of parts) {
+      const element = target.querySelector<HTMLElement>(selector);
+      if (element) {
+        element.textContent = value;
+        element.hidden = !value;
+      }
+    }
+  }, [priceTarget, selected, variants]);
   useEffect(() => {
     const image = selected?.featuredAsset ?? selected?.assets[0];
     if (image)

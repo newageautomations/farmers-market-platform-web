@@ -1,17 +1,10 @@
-import {
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  type CSSProperties,
-} from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { safeError, type LoyaltyReward, type LoyaltyTerms } from '@market/api';
 import { formatMoney } from '@market/config';
 import {
   Alert,
   Badge,
   Dialog,
-  Dropdown,
   EmptyState,
   Field,
   Pagination,
@@ -28,6 +21,7 @@ import {
 import { ReadState, useRead } from './common';
 import { LoyaltyIcon } from './LoyaltyIcon';
 import { LoyaltyRewardWizard } from './LoyaltyRewardWizard';
+import { RowActionsMenu } from './RowActionsMenu';
 import type { VendorService } from './service';
 import './loyalty-rewards.css';
 import { usePhoneRecords } from '../market/mobile';
@@ -49,7 +43,7 @@ export function rewardDescription(terms: LoyaltyTerms) {
   );
 }
 
-/** Domain composition over the existing native Dropdown and Farmstand actions. */
+/** Reward lifecycle actions in the shared row actions menu. */
 function RewardActions({
   reward,
   disabled,
@@ -61,118 +55,36 @@ function RewardActions({
   onEdit: () => void;
   onStatus: (status: string) => void;
 }) {
-  const root = useRef<HTMLDivElement>(null);
-  const [position, setPosition] = useState<CSSProperties>({});
-  const close = useCallback((restoreFocus = false) => {
-    const details = root.current?.querySelector('details');
-    if (details?.open) {
-      details.open = false;
-      if (restoreFocus) root.current?.querySelector('summary')?.focus();
-    }
-  }, []);
-  useEffect(() => {
-    const pointer = (event: PointerEvent) => {
-      if (
-        !(event.target instanceof Node) ||
-        !root.current?.contains(event.target)
-      )
-        close();
-    };
-    const keyboard = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') close(true);
-    };
-    const scroll = (event: Event) => {
-      if (
-        !(event.target instanceof Node) ||
-        !root.current?.contains(event.target)
-      )
-        close();
-    };
-    document.addEventListener('pointerdown', pointer);
-    document.addEventListener('keydown', keyboard);
-    document.addEventListener('scroll', scroll, true);
-    window.addEventListener('resize', scroll);
-    return () => {
-      document.removeEventListener('pointerdown', pointer);
-      document.removeEventListener('keydown', keyboard);
-      document.removeEventListener('scroll', scroll, true);
-      window.removeEventListener('resize', scroll);
-    };
-  }, [close]);
   return (
-    <div
-      ref={root}
-      className="reward-actions"
-      style={position}
-      onBlur={(event) => {
-        if (
-          !(event.relatedTarget instanceof Node) ||
-          !event.currentTarget.contains(event.relatedTarget)
-        )
-          close();
-      }}
-    >
-      <Dropdown
-        onToggle={(event) => {
-          if (!event.currentTarget.open) return;
-          const rect = root.current!.getBoundingClientRect();
-          const menu = event.currentTarget.querySelector<HTMLElement>(
-            '.ui-disclosure-content',
-          );
-          const width = menu?.offsetWidth ?? 180;
-          const height = menu?.offsetHeight ?? 180;
-          setPosition({
-            '--reward-menu-left': `${Math.max(8, Math.min(window.innerWidth - width - 8, rect.right - width))}px`,
-            '--reward-menu-top': `${Math.max(8, rect.bottom + 8 + height > window.innerHeight ? rect.top - height - 8 : rect.bottom + 8)}px`,
-          } as CSSProperties);
-        }}
-        label={
-          <>
-            <span aria-hidden="true">Actions</span>
-            <span className="sr-only">Actions for {reward.terms.name}</span>
-            <UtilityIcon name="chevron-down" />
-          </>
-        }
-      >
-        <FarmstandButton
-          variant="tertiary"
-          disabled={disabled}
-          onClick={() => {
-            close(true);
-            onEdit();
-          }}
-        >
-          <UtilityIcon name="edit" />
-          Edit
-        </FarmstandButton>
-        <FarmstandButton
-          variant="tertiary"
-          disabled={disabled}
-          onClick={() => {
-            close(true);
-            onStatus(reward.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE');
-          }}
-        >
-          {reward.status === 'ACTIVE' ? (
-            <LoyaltyIcon name="pause" />
-          ) : (
-            <UtilityIcon name="check" />
-          )}
-          {reward.status === 'ACTIVE' ? 'Deactivate' : 'Activate'}
-        </FarmstandButton>
-        <FarmstandButton
-          variant="tertiary"
-          disabled={disabled}
-          onClick={() => {
-            close(true);
-            onStatus('ARCHIVED');
-          }}
-        >
-          <FarmstandIcon name="archive" />
-          Archive
-        </FarmstandButton>
-      </Dropdown>
-    </div>
+    <RowActionsMenu
+      name={reward.terms.name}
+      items={[
+        {
+          label: 'Edit',
+          icon: <UtilityIcon name="edit" />,
+          disabled,
+          onSelect: onEdit,
+        },
+        {
+          label: reward.status === 'ACTIVE' ? 'Deactivate' : 'Activate',
+          icon:
+            reward.status === 'ACTIVE' ? (
+              <LoyaltyIcon name="pause" />
+            ) : (
+              <UtilityIcon name="check" />
+            ),
+          disabled,
+          onSelect: () =>
+            onStatus(reward.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE'),
+        },
+        {
+          label: 'Archive',
+          icon: <FarmstandIcon name="archive" />,
+          disabled,
+          onSelect: () => onStatus('ARCHIVED'),
+        },
+      ]}
+    />
   );
 }
 

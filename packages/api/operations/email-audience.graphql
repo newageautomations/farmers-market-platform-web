@@ -1,0 +1,172 @@
+fragment EmailAudienceContactFields on EmailAudienceContact {
+  reference
+  name
+  businessName
+  email
+  kind
+  customerId
+  vendorId
+  crmId
+  directoryId
+  firstRelationshipAt
+  lastRelationshipAt
+  relationships
+  subscriptions {
+    purpose
+    status
+    occurredAt
+    noticeVersion
+  }
+}
+
+fragment EmailAudienceSegmentFields on EmailAudienceSegment {
+  id
+  name
+  description
+  audience
+  mode
+  revision
+  createdAt
+  updatedAt
+}
+
+query EmailAudienceMeta {
+  ownEmailAudienceMeta {
+    canManage
+    types {
+      audience
+      purposes
+      segments
+      counts {
+        contacts
+        subscribers
+        withdrawn
+      }
+      filters {
+        key
+        label
+        kind
+        operators
+        choices
+      }
+    }
+  }
+}
+
+query EmailAudienceList($input: EmailAudiencePageInput!) {
+  ownEmailAudience(input: $input) {
+    items {
+      ...EmailAudienceContactFields
+    }
+    totalItems
+    eligibility {
+      matching
+      eligible
+      withoutConsent
+      withoutDestination
+      excluded
+    }
+  }
+}
+
+query EmailAudienceContact($audience: EmailAudienceType!, $reference: String!) {
+  ownEmailAudienceContact(audience: $audience, reference: $reference) {
+    contact {
+      ...EmailAudienceContactFields
+    }
+    history {
+      purpose
+      action
+      source
+      occurredAt
+      noticeVersion
+    }
+    purchase {
+      count
+      firstAt
+      lastAt
+    }
+  }
+}
+
+query EmailAudienceFilterOptions(
+  $audience: EmailAudienceType!
+  $field: String!
+  $search: String
+  $selected: ID
+  $skip: Int!
+) {
+  ownEmailAudienceFilterOptions(
+    audience: $audience
+    field: $field
+    search: $search
+    selected: $selected
+    skip: $skip
+  ) {
+    items {
+      id
+      label
+    }
+    selected {
+      id
+      label
+    }
+    total
+  }
+}
+
+query EmailAudienceSegments(
+  $audience: EmailAudienceType!
+  $skip: Int!
+  $take: Int!
+) {
+  ownEmailAudienceSegments(audience: $audience, skip: $skip, take: $take) {
+    items {
+      ...EmailAudienceSegmentFields
+    }
+    totalItems
+  }
+}
+
+query EmailAudienceSegment($id: ID!) {
+  ownEmailAudienceSegment(id: $id) {
+    id
+    name
+    description
+    audience
+    mode
+    revision
+    references
+    filters {
+      key
+      operator
+      value
+      start
+      end
+      currency
+      purpose
+    }
+  }
+}
+
+mutation EmailAudienceSaveSegment($input: EmailAudienceSegmentInput!) {
+  saveOwnEmailAudienceSegment(input: $input) {
+    ...EmailAudienceSegmentFields
+  }
+}
+
+mutation EmailAudienceArchiveSegment($id: ID!, $revision: Int!) {
+  archiveOwnEmailAudienceSegment(id: $id, revision: $revision)
+}
+
+mutation EmailAudienceWithdraw(
+  $audience: EmailAudienceType!
+  $reference: String!
+  $purpose: CommunicationPurpose!
+) {
+  withdrawOwnEmailAudienceConsent(
+    audience: $audience
+    reference: $reference
+    purpose: $purpose
+  )
+}

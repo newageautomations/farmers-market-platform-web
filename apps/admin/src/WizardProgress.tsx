@@ -65,10 +65,15 @@ export function useWizardDialogHeight(
     const dialog = findHeightEasingDialog(root);
     if (!dialog) return;
     const box = dialog.getBoundingClientRect();
-    const target = { height: box.height, width: box.width };
+    // A dialog that is not shown yet measures 0×0 (the wizard's effects run
+    // before Dialog's showModal, and StrictMode replays them). Never ease from
+    // or toward an empty box: that grew every wizard from nothing on open,
+    // squeezing the content so a scrollbar flashed mid-animation.
+    const target =
+      box.width && box.height ? { height: box.height, width: box.width } : null;
     const previous = size.current;
     size.current = target;
-    if (previous == null) return;
+    if (previous == null || target == null) return;
     const reduced = window.matchMedia?.(
       '(prefers-reduced-motion: reduce)',
     )?.matches;
@@ -90,6 +95,9 @@ export function useWizardDialogHeight(
   }, [root, stage]);
   return useCallback(() => {
     const box = findHeightEasingDialog(root)?.getBoundingClientRect();
-    size.current = box ? { height: box.height, width: box.width } : null;
+    size.current =
+      box?.width && box.height
+        ? { height: box.height, width: box.width }
+        : null;
   }, [root]);
 }

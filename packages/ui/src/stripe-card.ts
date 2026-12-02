@@ -49,6 +49,14 @@ export interface StripePaymentElements {
     },
   ): StripePaymentElement;
 }
+/** Booth invoice billing details are collected by Stripe for either payer entry point. */
+export const boothInvoiceElementOptions: Parameters<
+  StripePaymentElements['create']
+>[1] = {
+  layout: { type: 'accordion', radios: 'always', defaultCollapsed: false },
+  defaultValues: { billingDetails: {} },
+  fields: { billingDetails: { name: 'auto', email: 'auto', phone: 'auto' } },
+};
 export interface StripePaymentClient extends Pick<
   StripeClient,
   'handleNextAction'

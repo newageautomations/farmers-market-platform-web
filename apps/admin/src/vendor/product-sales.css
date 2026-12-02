@@ -1,0 +1,80 @@
+/* Product sales reuses the Products & Inventory workspace classes. That page
+ * puts a padded panel heading above `.catalog-controls`; this one does not,
+ * so the controls supply their own top padding and the table sits directly
+ * below them instead of adding a second gap. */
+.product-sales .catalog-controls {
+  align-items: center;
+  padding: 20px 22px;
+}
+.product-sales .catalog-controls > .farmstand-search {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.product-sales .farmstand-panel .table-scroll {
+  margin: 0;
+  border-inline: 0;
+  border-bottom: 0;
+  border-radius: 0;
+}
+.product-sales .farmstand-panel :is(th, td):first-child {
+  padding-left: 22px;
+}
+.product-sales .farmstand-panel :is(th, td):last-child {
+  padding-right: 22px;
+}
+/* The table is fixed-layout; give the short columns fixed widths so the sale
+ * name keeps the room it needs. */
+@media (min-width: 768px) {
+  .product-sales .farmstand-panel thead th:nth-child(2) {
+    width: 110px;
+  }
+  .product-sales .farmstand-panel thead th:nth-child(7) {
+    width: 110px;
+  }
+  .product-sales .farmstand-panel thead th:nth-child(8) {
+    width: 150px;
+  }
+}
+
+/* Sale wizard: two discount types instead of the reward wizard's three. */
+.sale-kind-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.sale-details-grid {
+  margin-top: 24px;
+}
+.sale-wide-field {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+.sale-wide-field .ui-search-select {
+  margin-block: 0;
+}
+.sale-review.card.ui-card {
+  margin-bottom: 20px;
+}
+.sale-review .reward-review-facts dd {
+  margin: 0;
+  align-self: center;
+}
+.sale-preview {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.sale-preview h4 {
+  margin: 0;
+  font-size: 15px;
+}
+@media (max-width: 650px) {
+  .product-sales .catalog-controls {
+    flex-wrap: wrap;
+    padding: 16px;
+  }
+  .product-sales .catalog-controls > .farmstand-search {
+    flex-basis: 100%;
+  }
+  .sale-wide-field {
+    grid-column: auto;
+  }
+}

@@ -17,7 +17,10 @@ fragment CheckoutView on CustomerCheckoutView {
       vendorName
       version
       pickupRefundNotice
-      policies { title content }
+      policies {
+        title
+        content
+      }
     }
   }
   preorderFeeTestAvailable
@@ -84,6 +87,7 @@ fragment CheckoutView on CustomerCheckoutView {
   discounts {
     name
     total
+    totalBeforeTax
   }
   groups {
     vendorId
@@ -94,6 +98,7 @@ fragment CheckoutView on CustomerCheckoutView {
       quantity
       total
       totalBeforeTax
+      productSaleDiscount
     }
     pickup {
       methodId
@@ -142,8 +147,8 @@ mutation CheckoutSelectPickup($methodIds: [ID!]!) {
     orderId
   }
 }
-mutation CheckoutBeginLocal($termsToken: String) {
-  beginLocalCheckout(termsToken: $termsToken) {
+mutation CheckoutBeginLocal($termsToken: String, $reviewedTotal: Int) {
+  beginLocalCheckout(termsToken: $termsToken, reviewedTotal: $reviewedTotal) {
     attemptId
     orderId
     state
@@ -163,8 +168,11 @@ mutation CheckoutReleaseLocal($attemptId: ID!) {
     state
   }
 }
-mutation CheckoutBeginProvider($termsToken: String) {
-  beginProviderCheckout(termsToken: $termsToken) {
+mutation CheckoutBeginProvider($termsToken: String, $reviewedTotal: Int!) {
+  beginProviderCheckout(
+    termsToken: $termsToken
+    reviewedTotal: $reviewedTotal
+  ) {
     attemptId
     orderId
     state

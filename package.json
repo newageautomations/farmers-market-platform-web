@@ -199,6 +199,8 @@
     "demo:market-operations:manna-team-fixtures": "tsx scripts/demo-market-operations.ts manna-team-fixtures",
     "demo:market-operations:manna-contact-fixtures": "tsx scripts/demo-market-operations.ts manna-contact-fixtures",
     "demo:market-operations:team-invitations-fixtures": "tsx scripts/demo-market-operations.ts team-invitations-fixtures",
+    "demo:market-operations:email-credit-fixtures": "tsx scripts/demo-market-operations.ts email-credit-fixtures",
+    "demo:market-operations:email-fixtures": "tsx scripts/demo-market-operations.ts email-fixtures",
     "demo:market-operations:team-invitations-api": "tsx scripts/demo-market-operations.ts team-invitations-api",
     "test:team-invitations:backend": "npm --prefix ../farmers-market-platform run test:team-invitations",
     "demo:market-operations:initialize-stock": "tsx scripts/demo-market-operations.ts initialize-stock",

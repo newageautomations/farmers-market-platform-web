@@ -595,7 +595,7 @@ export function FinanceDonut({
   legend = false,
   controls,
 }: {
-  items: Array<{ id: string; name: string; value: number }>;
+  items: Array<{ id: string; name: string; value: number; color?: string }>;
   currency: string;
   onSelect?: (id: string) => void;
   units?: boolean;
@@ -691,7 +691,7 @@ export function FinanceDonut({
               const color =
                 item.value < 0
                   ? 'var(--status-danger-fg)'
-                  : colors[index % colors.length];
+                  : (item.color ?? colors[index % colors.length]);
               return (
                 <path
                   key={item.id}
@@ -796,7 +796,7 @@ export function FinanceDonut({
                   '--finance-legend-color':
                     item.value < 0
                       ? 'var(--status-danger-fg)'
-                      : colors[index % colors.length],
+                      : (item.color ?? colors[index % colors.length]),
                 } as CSSProperties
               }
             >

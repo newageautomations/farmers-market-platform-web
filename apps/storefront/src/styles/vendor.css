@@ -131,6 +131,19 @@
   font-weight: 600;
 }
 
+/* Sale prices (StorefrontPrice, CartLineAmount) on every market and vendor
+   card, product page, cart and checkout: the regular price struck through,
+   then the sale price in red. Keyed to a visible `del` so the product page's
+   variant swap turns the red on and off with the regular price. */
+[data-storefront-price] del[data-regular-price] {
+  text-decoration: line-through;
+}
+[data-storefront-price]
+  del[data-regular-price]:not([hidden])
+  ~ [data-current-price] {
+  color: var(--status-danger-fg);
+}
+
 /* Vendor storefront standard tokens (docs/vendor-storefronts/), shared by the
    vendor shop, product, cart and checkout rules. Colors come from the theme's
    brand tokens. */

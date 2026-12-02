@@ -1,4 +1,6 @@
 ---
+import { pickupSalePrices } from '../../lib/storefront-sale-prices';
+import { StorefrontPrice } from '../../components/StorefrontPrice';
 import { buttonClassName } from '@market/ui/presentation';
 import ProductGallery from '../../components/ProductGallery.astro';
 import ProductLayout from '../../components/legacy-modern-farmhouse/ProductLayout.astro';
@@ -21,12 +23,7 @@ import { requestShop } from '../../lib/shop';
 import { vendorPreorder } from '../../lib/vendor-preorder';
 import { AppError, safeError, type PublicProduct } from '@market/api';
 import { ErrorState } from '@market/ui';
-import {
-  plainDescription,
-  priceLabel,
-  safeAsset,
-  seo,
-} from '@market/storefront-core';
+import { plainDescription, safeAsset, seo } from '@market/storefront-core';
 // Every vendor theme shows the market storefront's product page: the shared
 // layout, gallery, purchase form and product information, without the vendor
 // card (the whole website is the vendor's).
@@ -103,6 +100,12 @@ const preorder =
         unavailable: false,
       };
 
+if (product && preorder.selected && !error) {
+  product =
+    (await pickupSalePrices(Astro, preorder.selected.id, [product]))[0] ??
+    product;
+}
+
 const structured =
   product && storefront && !error
     ? {
@@ -177,15 +180,17 @@ const structured =
               class="product-price"
               aria-live="polite"
             >
-              {priceLabel(
-                product.variants.filter(
-                  (v) => v.id === Astro.url.searchParams.get('variant'),
-                ).length
-                  ? product.variants.filter(
-                      (v) => v.id === Astro.url.searchParams.get('variant'),
-                    )
-                  : product.variants,
-              )}
+              <StorefrontPrice
+                variants={
+                  product.variants.filter(
+                    (v) => v.id === Astro.url.searchParams.get('variant'),
+                  ).length
+                    ? product.variants.filter(
+                        (v) => v.id === Astro.url.searchParams.get('variant'),
+                      )
+                    : product.variants
+                }
+              />
             </p>
             <p class="product-description">
               {plainDescription(product.description)}
@@ -194,7 +199,6 @@ const structured =
           <ProductPurchase
             slot="purchase"
             priceTarget="product-current-price"
-            priceFallback={priceLabel(product.variants)}
             initialVariantId={
               Astro.url.searchParams.get('variant') ?? undefined
             }

@@ -23,6 +23,7 @@ import { vendorPath } from '@market/admin-core';
 import type { VendorService } from './service';
 import { Products } from './catalog';
 import { CatalogWorkspace } from './CatalogWorkspace';
+import { ProductSales } from './ProductSales';
 import { Orders } from './orders';
 import { VendorPickup } from './pickup';
 import { Customers } from './customers';
@@ -157,6 +158,8 @@ export function VendorRoutes({
         Assign standard categories in Products &amp; Inventory
       </RouteLink>
     );
+  if (module === 'products' && id === 'sales')
+    return <ProductSales key={service.vendorId} service={service} />;
   if (module === 'products')
     return (
       <Products

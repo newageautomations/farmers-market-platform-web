@@ -1,0 +1,37 @@
+.email-settings {
+  gap: 16px;
+}
+
+.email-settings-form {
+  display: grid;
+  gap: 14px;
+  max-width: 34rem;
+}
+
+.email-settings-form > .field {
+  margin: 0;
+}
+
+.email-prefix,
+.email-settings-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.email-prefix input {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
+.email-prefix span,
+.email-settings-address,
+.email-sender-preview {
+  overflow-wrap: anywhere;
+}
+
+.email-sender-preview {
+  display: grid;
+  gap: 3px;
+}

@@ -1,5 +1,5 @@
 import { AppError } from '@market/api';
-import type { PublicCatalog, PublicProduct } from '@market/api';
+import type { StorefrontSalePrice } from '@market/api';
 import { formatMoney } from '@market/config';
 export const SHOP_PAGE_SIZE = 20;
 
@@ -47,10 +47,20 @@ export function safeAsset(value?: string | null) {
       : undefined;
   }
 }
-export function priceLabel(
-  variants:
-    PublicCatalog['items'][number]['variants'] | PublicProduct['variants'],
-) {
+export interface PricedVariant {
+  price: number;
+  currencyCode: string;
+  salePrice?: StorefrontSalePrice | null;
+}
+
+function applicableSale(variant: PricedVariant) {
+  return variant.salePrice?.regular === variant.price &&
+    variant.salePrice.currency === variant.currencyCode
+    ? variant.salePrice
+    : null;
+}
+
+export function priceLabel(variants: readonly PricedVariant[]) {
   if (!variants.length) return 'Price not listed';
   const currency = variants[0]!.currencyCode;
   if (
@@ -59,10 +69,40 @@ export function priceLabel(
     )
   )
     return 'View options for pricing';
-  const prices = variants.map((v) => BigInt(v.price)),
+  const prices = variants.map((v) =>
+      BigInt(applicableSale(v)?.price ?? v.price),
+    ),
     min = prices.reduce((a, b) => (a < b ? a : b)),
     max = prices.reduce((a, b) => (a > b ? a : b));
   return min === max
     ? formatMoney(min, currency)
     : `${formatMoney(min, currency)} to ${formatMoney(max, currency)}`;
+}
+
+export function pricePresentation(variants: readonly PricedVariant[]) {
+  const sales = variants.map(applicableSale);
+  const first = sales[0];
+  const uniform =
+    first &&
+    sales.every(
+      (sale) =>
+        sale?.saleId === first.saleId &&
+        sale.regular === first.regular &&
+        sale.price === first.price &&
+        sale.currency === first.currency,
+    );
+  return {
+    current: priceLabel(variants),
+    regular: uniform ? formatMoney(first.regular, first.currency) : '',
+    indicator: uniform
+      ? [
+          first.label || 'Sale',
+          first.percent
+            ? `${first.percent}% off`
+            : `Save ${formatMoney(first.discount, first.currency)}`,
+        ].join(' · ')
+      : sales.some(Boolean)
+        ? 'Sale on select options'
+        : '',
+  };
 }

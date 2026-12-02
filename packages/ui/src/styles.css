@@ -827,6 +827,14 @@ dialog.ui-dialog[open]::backdrop {
 dialog.ui-dialog.is-closing {
   animation: ui-dialog-exit 150ms ease both;
 }
+/* Dialog hides the scrollbar while opening and for SCROLLBAR_DELAY_MS after
+ * its enter animation, so the bar cannot flash and shift the width. */
+dialog.ui-dialog.is-settling {
+  scrollbar-width: none;
+}
+dialog.ui-dialog.is-settling::-webkit-scrollbar {
+  display: none;
+}
 dialog.ui-dialog.is-closing::backdrop {
   animation: ui-dialog-fade 150ms ease reverse both;
 }

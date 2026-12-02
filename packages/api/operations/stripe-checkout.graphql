@@ -18,8 +18,16 @@ fragment StripeCheckout on StripeCheckoutStatus {
 mutation StripeCheckoutEnabled {
   stripeCheckoutEnabled
 }
-mutation StartStripeCheckout($consent: String!, $termsToken: String) {
-  startStripeCheckout(consent: $consent, termsToken: $termsToken) {
+mutation StartStripeCheckout(
+  $consent: String!
+  $termsToken: String
+  $reviewedTotal: Int!
+) {
+  startStripeCheckout(
+    consent: $consent
+    termsToken: $termsToken
+    reviewedTotal: $reviewedTotal
+  ) {
     ...StripeCheckout
   }
 }
@@ -39,4 +47,8 @@ mutation StripeCheckoutStatus($orderId: ID!) {
   }
 }
 
-mutation PrepareStripeCheckout { prepareStripeCheckout { ...StripeCheckout } }
+mutation PrepareStripeCheckout($reviewedTotal: Int!) {
+  prepareStripeCheckout(reviewedTotal: $reviewedTotal) {
+    ...StripeCheckout
+  }
+}

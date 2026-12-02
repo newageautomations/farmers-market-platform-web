@@ -3,6 +3,7 @@ import SiteLayout from '../layouts/SiteLayout.astro';
 import WebsitePageRegion from '../components/WebsitePageRegion.astro';
 import EmptyState from '../components/ui/EmptyState.astro';
 import Button from '../components/ui/Button.astro';
+import CommunicationPreferences from '../components/ResilientSurfaces';
 import { ErrorState } from '@market/ui';
 import { cardClassName } from '@market/ui/presentation';
 import { isEditorialMarket, marketPage } from '@market/theme/storefront';
@@ -10,8 +11,9 @@ import {
   safeError,
   type AppError,
   type PublicApplicationSummary,
+  type CommunicationSettings,
 } from '@market/api';
-import { requestPublicMarketOperations } from '../lib/shop';
+import { requestPreferences, requestPublicMarketOperations } from '../lib/shop';
 import { marketPageAvailable } from '../lib/market-website';
 import '../styles/market-website.css';
 
@@ -34,6 +36,20 @@ if (enabled) {
     Astro.response.status = 503;
   }
 } else Astro.response.status = storefront ? 404 : 503;
+let preferences: CommunicationSettings | undefined;
+if (enabled && !preview && Astro.request.headers.has('cookie')) {
+  try {
+    preferences = await requestPreferences(
+      Astro,
+      Astro.response.headers,
+    ).read();
+  } catch {
+    // Public application discovery remains available without a Shop session.
+  }
+}
+const opportunityPreference = preferences?.preferences.some(
+  (preference) => preference.purpose === 'APPLICATION_OPPORTUNITY',
+);
 // Open applications first, then upcoming, then closed.
 const order = { OPEN: 0, NOT_YET_OPEN: 1, CLOSED: 2 } as const;
 const sorted = [...applications].sort(
@@ -130,6 +146,26 @@ const status = (application: PublicApplicationSummary) => {
             ))}
           </ul>
         )}
+        {!preview &&
+          (opportunityPreference && preferences && storefront.storefrontId ? (
+            <CommunicationPreferences
+              client:load
+              storefrontId={storefront.storefrontId}
+              initial={preferences}
+              purpose="APPLICATION_OPPORTUNITY"
+            />
+          ) : (
+            !preferences && (
+              <p>
+                <Button
+                  href="/account/login?returnTo=/applications"
+                  variant="secondary"
+                >
+                  Vendor sign-in for application email preferences
+                </Button>
+              </p>
+            )
+          ))}
       </article>
       <WebsitePageRegion
         context={storefront}

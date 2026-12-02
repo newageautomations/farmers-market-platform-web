@@ -1,3 +1,4 @@
+import { CartLineAmount } from './StorefrontPrice';
 import type { ReactNode } from 'react';
 import { CheckoutTotals } from './CartTotals';
 import { VendorPreorderBanner } from './VendorPreorderBanner';
@@ -69,7 +70,11 @@ export function CheckoutSummary({
                       × {line.quantity}
                     </span>
                   </span>
-                  <span>{formatMoney(line.totalBeforeTax, view.currency)}</span>
+                  <CartLineAmount
+                    current={line.totalBeforeTax}
+                    currency={view.currency}
+                    productSaleDiscount={line.productSaleDiscount}
+                  />
                 </li>
               ))}
             </ul>

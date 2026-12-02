@@ -18,6 +18,7 @@ import {
   canonicalNotificationsPath,
   notificationsBase,
   notificationsView,
+  emailView,
   type AdminContext,
   type AdminScope,
 } from '@market/admin-core';
@@ -76,6 +77,11 @@ const SettingsWorkspace = lazy(() =>
     default: module.SettingsWorkspace,
   })),
 );
+const EmailWorkspace = lazy(() =>
+  import('./email/EmailWorkspace').then((module) => ({
+    default: module.EmailWorkspace,
+  })),
+);
 const ManagementRoutes = lazy(() =>
   import('./management/ManagementRoutes').then((module) => ({
     default: module.ManagementRoutes,
@@ -104,7 +110,7 @@ const DocumentsWorkspace = lazy(() =>
   })),
 );
 /**
- * Current pathname, replacing a former Integrations route with its Settings tab
+ * Current pathname, replacing a former Integrations route with its Settings tab,
  * and a former unscoped `/notifications` route with this role's inbox.
  */
 function currentPath(scope: AdminScope) {
@@ -220,11 +226,13 @@ function Shell({
           ...baseItems,
         ]
       : baseItems;
+  const email = emailView(context.scope, path);
   const current = [...items]
     .sort((a, b) => b.path.length - a.path.length)
     .find(
       (item) =>
         item.path === path ||
+        (!!email && !!emailView(context.scope, item.path)) ||
         (preparationActive && item.path === preparationPath) ||
         (context.scope === 'PLATFORM' &&
           ((path === '/' && item.path === '/platform') ||
@@ -605,8 +613,9 @@ function Shell({
                   ) : (
                     <>
                       {!(
-                        // The Finances, Settings, Notifications and Documents workspaces render their own heading.
+                        // Workspaces with their own heading do not need the shell heading.
                         isSettingsRoute(context.scope, path) ||
+                        !!email ||
                         !!notificationsView(context.scope, path) ||
                         (!!documentConnection &&
                           ['/vendor/documents', '/market/documents'].includes(
@@ -761,6 +770,27 @@ function Shell({
                             </p>
                           </EmptyState>
                         )
+                      ) : email ? (
+                        documentConnection ? (
+                          <Suspense
+                            fallback={
+                              <LoadingSkeleton
+                                variant="detail"
+                                label="Loading email workspace"
+                              />
+                            }
+                          >
+                            <EmailWorkspace
+                              key={documentConnection.channelToken}
+                              context={context}
+                              view={email}
+                              navigate={visit}
+                              connection={documentConnection}
+                            />
+                          </Suspense>
+                        ) : (
+                          <EmptyState title="Connect to the backend to open Email" />
+                        )
                       ) : isSettingsRoute(context.scope, path) ? (
                         <Suspense
                           fallback={
@@ -891,7 +921,7 @@ const marketSections: NavigationSection[] = [
   { title: 'Vendors', pages: ['vendors', 'applications', 'documents'] },
   {
     title: 'Business',
-    pages: ['finances', 'billing', 'loyalty', 'storefront'],
+    pages: ['finances', 'billing', 'loyalty', 'storefront', 'email'],
   },
   { title: 'Workspace', pages: ['team', 'settings'] },
 ];
@@ -911,8 +941,8 @@ const vendorSections: NavigationSection[] = [
   },
   { title: 'Markets', pages: ['markets', 'day', 'applications', 'documents'] },
   {
-    title: 'Customers',
-    pages: ['customers', 'loyalty', 'contact-submissions'],
+    title: 'Customers & Marketing',
+    pages: ['customers', 'loyalty', 'sales', 'contact-submissions', 'email'],
   },
   { title: 'Business', pages: ['finances', 'storefront', 'billing'] },
   { title: 'Workspace', pages: ['team', 'settings'] },
@@ -921,7 +951,10 @@ function navigationSections<T extends { path: string }>(
   items: T[],
   layout: NavigationSection[],
 ) {
-  const key = (item: T) => item.path.split('/').filter(Boolean).pop() ?? '';
+  const key = (item: T) =>
+    item.path.includes('/email/')
+      ? 'email'
+      : (item.path.split('/').filter(Boolean).pop() ?? '');
   const sections = layout.map((section) => ({
     title: section.title,
     items: section.pages.flatMap((page) =>
@@ -946,6 +979,7 @@ function navigationSections<T extends { path: string }>(
 function pageLoadKey(scope: string, path: string) {
   if (isSettingsRoute(scope, path)) return 'settings';
   if (notificationsView(scope as never, path)) return 'notifications';
+  if (emailView(scope as AdminScope, path)) return 'email';
   if (scope === 'VENDOR') return workspaceKey(vendorPath(path));
   if (scope === 'MARKET') return workspaceKey(marketPath(path));
   return path;

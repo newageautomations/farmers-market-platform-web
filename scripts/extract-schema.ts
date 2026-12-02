@@ -123,11 +123,18 @@ const sharedExtensions = [
   ['src/plugins/marketplace-commerce/commerce/topology.api.ts', 'topology'],
   ['src/plugins/marketplace-commerce/financial/financial.api.ts', 'financial'],
   [
+    'src/plugins/marketplace-commerce/financial/product-sale.api.ts',
+    'productSale',
+  ],
+  [
     'src/plugins/marketplace-commerce/customer-relationships/api.ts',
     'customerRelationships',
   ],
   ['src/plugins/payments/api.ts', 'payments'],
-  ['src/plugins/marketplace-commerce/financial/preorder-fee.api.ts', 'preorderFee'],
+  [
+    'src/plugins/marketplace-commerce/financial/preorder-fee.api.ts',
+    'preorderFee',
+  ],
   ['src/plugins/communications/api.ts', 'communication'],
 ] as const;
 const permissionPaths = [
@@ -135,6 +142,10 @@ const permissionPaths = [
   'src/plugins/platform-identity/permissions.ts',
   'src/plugins/billing-entitlements/authority.service.ts',
   'src/plugins/analytics/api.ts',
+  'src/plugins/communications/api.ts',
+  'src/plugins/communications/sender-identity.api.ts',
+  'src/plugins/communications/automations/api.ts',
+  'src/plugins/communications/email-design/api.ts',
 ];
 const permissionNames = [
   ...new Set(
@@ -270,6 +281,39 @@ for (const api of ['shop', 'admin'] as const) {
       ),
       extract('src/plugins/pos-integration/api.ts', 'posAdminSchema'),
       extract('src/plugins/billing-entitlements/api.ts', 'billingAdminSchema'),
+      // Business email workspace schemas are composed in their plugins, so list each source explicitly.
+      extract(
+        'src/plugins/billing-entitlements/email-credits.api.ts',
+        'emailCreditAdminSchema',
+      ),
+      extract(
+        'src/plugins/billing-entitlements/platform-purchase.api.ts',
+        'platformPurchaseAdminSchema',
+      ),
+      extract(
+        'src/plugins/communications/sender-identity.api.ts',
+        'businessSenderAdminSchema',
+      ),
+      extract(
+        'src/plugins/communications/email-activity.api.ts',
+        'businessEmailActivityAdminSchema',
+      ),
+      extract(
+        'src/plugins/communications/automations/api.ts',
+        'automationAdminSchema',
+      ),
+      extract(
+        'src/plugins/communications/audience.api.ts',
+        'emailAudienceAdminSchema',
+      ),
+      extract(
+        'src/plugins/communications/campaigns.api.ts',
+        'campaignAdminSchema',
+      ),
+      extract(
+        'src/plugins/communications/email-design/api.ts',
+        'emailTemplateAdminSchema',
+      ),
       extract('src/plugins/analytics/api.ts', 'analyticsAdminSchema'),
       extract('src/plugins/platform-admin/api.ts', 'platformAdminSchema'),
       extract(

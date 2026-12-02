@@ -1,3 +1,4 @@
+import { CartLineAmount } from '../StorefrontPrice';
 import type { ReactNode } from 'react';
 import { StripeCheckout } from '../StripeCheckout';
 import { CheckoutTermsAcceptance } from '../CheckoutTermsAcceptance';
@@ -47,7 +48,11 @@ export function Summary({
               <span>
                 {line.name} × {line.quantity}
               </span>
-              <span>{formatMoney(line.totalBeforeTax, view.currency)}</span>
+              <CartLineAmount
+                current={line.totalBeforeTax}
+                currency={view.currency}
+                productSaleDiscount={line.productSaleDiscount}
+              />
             </p>
           ))}
         </section>

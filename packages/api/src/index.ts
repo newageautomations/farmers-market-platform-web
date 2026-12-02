@@ -5,6 +5,7 @@ export * from './vendor';
 export * from './packing';
 export * from './market';
 export * from './storefront';
+export * from './product-sales';
 export * from './market-storefront';
 export * from './checkout';
 export * from './customer-dashboard';
@@ -18,6 +19,8 @@ export type AdminUser = NonNullable<admin.AdminSessionQuery['me']>;
 export type CustomerUser = NonNullable<shop.ShopCustomerSessionQuery['me']>;
 export type AdminChannel = AdminUser['channels'][number];
 export type Permission = admin.Permission;
+export * from './business-email-sender';
+export * from './business-email-activity';
 export * from './in-person';
 export * from './native-mobile';
 export type Entitlement =
@@ -106,3 +109,10 @@ export * from './vendor-managed-markets';
 export * from './preparation';
 export * from './market-day';
 export * from './market-day-storefront';
+
+export * from './business-email-credits';
+export * from './email-credit-purchases';
+export * from './business-email-automations';
+export * from './business-email-audience';
+export * from './business-email-campaigns';
+export * from './business-email-templates';

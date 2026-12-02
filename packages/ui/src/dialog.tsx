@@ -8,6 +8,9 @@ import {
 } from 'react';
 import { Button } from './index';
 
+/** How long the scrollbar stays hidden after the open animation finishes. */
+export const SCROLLBAR_DELAY_MS = 3000;
+
 function isBackdrop(
   event: { target: EventTarget | null; clientX: number; clientY: number },
   dialog: HTMLDialogElement,
@@ -203,6 +206,39 @@ export function Dialog({
     }
   }, [open, finish, stopClosing]);
 
+  // Hide the scrollbar while the dialog animates open, and until
+  // SCROLLBAR_DELAY_MS after that animation ends, so a bar that only appears
+  // mid-animation cannot flash and change the content width. Content still
+  // scrolls by wheel/touch/keyboard during that window.
+  // Each opening starts unsettled (reset during render, like `transition`).
+  const [scrollbar, setScrollbar] = useState({ open, settled: false });
+  if (scrollbar.open !== open) setScrollbar({ open, settled: false });
+  const settling = open && !scrollbar.settled;
+  useLayoutEffect(() => {
+    if (!open) return;
+    const dialog = ref.current!;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const settle = () => {
+      timer ??= setTimeout(
+        () => setScrollbar({ open: true, settled: true }),
+        SCROLLBAR_DELAY_MS,
+      );
+    };
+    // Only the dialog's own enter animation; children's animations bubble.
+    const ended = (event: AnimationEvent) => {
+      if (event.target === dialog) settle();
+    };
+    dialog.addEventListener('animationend', ended);
+    dialog.addEventListener('animationcancel', ended);
+    // No enter animation (reduced motion, or no CSS): start the delay now.
+    if (!dialog.getAnimations?.().length) settle();
+    return () => {
+      dialog.removeEventListener('animationend', ended);
+      dialog.removeEventListener('animationcancel', ended);
+      if (timer !== undefined) clearTimeout(timer);
+    };
+  }, [open]);
+
   function nativeClosed() {
     if (internalCloseEvents.current.pending > 0) {
       internalCloseEvents.current.pending--;
@@ -242,7 +278,7 @@ export function Dialog({
   return (
     <dialog
       ref={ref}
-      className={`ui-dialog ui-dialog-${drawer ? 'drawer' : 'modal'} ui-dialog-${size} ${drawer ? 'drawer' : ''} ${className} ${closing ? 'is-closing' : ''}`}
+      className={`ui-dialog ui-dialog-${drawer ? 'drawer' : 'modal'} ui-dialog-${size} ${drawer ? 'drawer' : ''} ${className} ${closing ? 'is-closing' : ''} ${settling ? 'is-settling' : ''}`}
       aria-labelledby={id}
       aria-describedby={
         [description ? `${id}-description` : '', describedBy]

@@ -1,942 +1,3 @@
-type Query {
-  administrators(options: AdministratorListOptions): AdministratorList!
-  administrator(id: ID!): Administrator
-  activeAdministrator: Administrator
-  apiKey(id: ID!): ApiKey
-  apiKeys(options: ApiKeyListOptions): ApiKeyList!
-
-  """Get a list of Assets"""
-  assets(options: AssetListOptions): AssetList!
-
-  """Get a single Asset by id"""
-  asset(id: ID!): Asset
-  me: CurrentUser
-  channels(options: ChannelListOptions): ChannelList!
-  channel(id: ID!): Channel
-  activeChannel: Channel!
-  collections(options: CollectionListOptions): CollectionList!
-
-  """
-  Get a Collection either by id or slug. If neither id nor slug is specified, an error will result.
-  """
-  collection(id: ID, slug: String): Collection
-  collectionFilters: [ConfigurableOperationDefinition!]!
-
-  """Used for real-time previews of the contents of a Collection"""
-  previewCollectionVariants(input: PreviewCollectionVariantsInput!, options: ProductVariantListOptions): ProductVariantList!
-  countries(options: CountryListOptions): CountryList!
-  country(id: ID!): Country
-  customerGroups(options: CustomerGroupListOptions): CustomerGroupList!
-  customerGroup(id: ID!): CustomerGroup
-  customers(options: CustomerListOptions): CustomerList!
-  customer(id: ID!): Customer
-
-  """Returns all configured EntityDuplicators."""
-  entityDuplicators: [EntityDuplicatorDefinition!]!
-  facets(options: FacetListOptions): FacetList!
-  facet(id: ID!): Facet
-  facetValues(options: FacetValueListOptions): FacetValueList!
-  facetValue(id: ID!): FacetValue
-  globalSettings: GlobalSettings!
-  job(jobId: ID!): Job
-  jobs(options: JobListOptions): JobList!
-  jobsById(jobIds: [ID!]!): [Job!]!
-  jobQueues: [JobQueue!]!
-  jobBufferSize(bufferIds: [String!]): [JobBufferSize!]!
-  order(id: ID!): Order
-  orders(options: OrderListOptions): OrderList!
-
-  """Returns a list of eligible shipping methods for the draft Order"""
-  eligibleShippingMethodsForDraftOrder(orderId: ID!): [ShippingMethodQuote!]!
-  paymentMethods(options: PaymentMethodListOptions): PaymentMethodList!
-  paymentMethod(id: ID!): PaymentMethod
-  paymentMethodEligibilityCheckers: [ConfigurableOperationDefinition!]!
-  paymentMethodHandlers: [ConfigurableOperationDefinition!]!
-  productOptionGroups(options: ProductOptionGroupListOptions): ProductOptionGroupList!
-  productOptionGroup(id: ID!): ProductOptionGroup
-  productOptions(options: ProductOptionListOptions, groupId: ID): ProductOptionList!
-  productOption(id: ID!): ProductOption
-  search(input: SearchInput!): SearchResponse!
-  pendingSearchIndexUpdates: Int!
-
-  """List Products"""
-  products(options: ProductListOptions): ProductList!
-
-  """
-  Get a Product either by id or slug. If neither id nor slug is specified, an error will result.
-  """
-  product(id: ID, slug: String): Product
-
-  """List ProductVariants either all or for the specific product."""
-  productVariants(options: ProductVariantListOptions, productId: ID): ProductVariantList!
-
-  """Get a ProductVariant by id"""
-  productVariant(id: ID!): ProductVariant
-  promotion(id: ID!): Promotion
-  promotions(options: PromotionListOptions): PromotionList!
-  promotionConditions: [ConfigurableOperationDefinition!]!
-  promotionActions: [ConfigurableOperationDefinition!]!
-  provinces(options: ProvinceListOptions): ProvinceList!
-  province(id: ID!): Province
-  roles(options: RoleListOptions): RoleList!
-  role(id: ID!): Role
-  scheduledTasks: [ScheduledTask!]!
-  sellers(options: SellerListOptions): SellerList!
-  seller(id: ID!): Seller
-
-  """
-  Get value for a specific key (automatically scoped based on field configuration)
-  """
-  getSettingsStoreValue(key: String!): JSON
-
-  """Get multiple key-value pairs (each automatically scoped)"""
-  getSettingsStoreValues(keys: [String!]!): JSON
-
-  """
-  Returns all registered settings store field definitions with their current values
-  """
-  settingsStoreFieldDefinitions: [SettingsStoreFieldDefinition!]!
-  shippingMethods(options: ShippingMethodListOptions): ShippingMethodList!
-  shippingMethod(id: ID!): ShippingMethod
-  shippingEligibilityCheckers: [ConfigurableOperationDefinition!]!
-  shippingCalculators: [ConfigurableOperationDefinition!]!
-  fulfillmentHandlers: [ConfigurableOperationDefinition!]!
-  testShippingMethod(input: TestShippingMethodInput!): TestShippingMethodResult!
-  testEligibleShippingMethods(input: TestEligibleShippingMethodsInput!): [ShippingMethodQuote!]!
-
-  """Generate slug for entity"""
-  slugForEntity(input: SlugForEntityInput!): String!
-  stockLocation(id: ID!): StockLocation
-  stockLocations(options: StockLocationListOptions): StockLocationList!
-  tag(id: ID!): Tag!
-  tags(options: TagListOptions): TagList!
-  taxCategories(options: TaxCategoryListOptions): TaxCategoryList!
-  taxCategory(id: ID!): TaxCategory
-  taxRates(options: TaxRateListOptions): TaxRateList!
-  taxRate(id: ID!): TaxRate
-  zones(options: ZoneListOptions): ZoneList!
-  zone(id: ID!): Zone
-  ownMarketAttendance(input: JSON): JSON!
-  ownVendorAttendance(input: JSON): JSON!
-  vendorMarketDiscovery(input: JSON): JSON!
-  applicantApplications(input: JSON): JSON!
-  ownMarketOperations(section: MarketOperationsSection!, occurrenceId: Int, input: JSON): JSON!
-  ownVendorBoothAssignments: JSON!
-  ownVendorLinkRequests: JSON!
-  ownVendorTaxSettings: VendorTaxSettings!
-  ownMarketPickupOptions(membershipId: ID!): [MarketPickupOption!]!
-  ownCommercePortion(orderId: ID!): CommercePortion!
-  ownCommercePortions(options: OwnOperationalOrderOptions): OwnOperationalOrderPage!
-  ownOccurrenceOperations(occurrenceId: ID!): [CommercePortion!]!
-  ownOccurrenceCustomerOperations(occurrenceId: ID!, options: OwnMarketPageOptions): MarketOperationalPage!
-  ownOrderRefunds(orderId: ID!): JSON
-  previewOwnOriginalUnitRefund(allocationId: ID!, unitIds: [ID!]!): JSON!
-  ownPaidPortion(allocationId: ID!): OwnPaidPortion!
-  ownVendorCoupon(id: ID!): OwnVendorCoupon!
-  ownCustomers(options: RelationshipPageOptions): VendorCustomerPage!
-  ownCustomerRelationship(id: ID!): VendorCustomerProjection!
-  ownCustomerPurchaseHistory(customerId: ID!, options: RelationshipPageOptions): VendorCustomerPurchasePage!
-  ownBoothInvoice(invoiceId: Int!): JSON!
-  stripePaymentReconciliation(limit: Int): JSON!
-  ownPaymentAccount(mode: StripeAccountMode!): OwnPaymentAccount
-  ownVendorEarningsPolicy(mode: StripeAccountMode!): OwnVendorEarningsPolicy!
-  ownPreorderFeeSettings: OwnPreorderFeeSettings!
-  ownCommunicationCounts(vendorId: ID, marketId: ID, medium: CommunicationMedium!, purpose: CommunicationPurpose!): CommunicationCounts!
-  platformRoleOnboardingReviewQueue: JSON!
-  ownBusinessTeamPolicy: BusinessTeamPolicy!
-  ownBusinessTeam(skip: Int): [BusinessTeamMember!]!
-  ownBusinessTeamMember(id: ID!): BusinessTeamMember
-  ownBusinessEmployeeInvitations(skip: Int): [BusinessEmployeeInvitation!]!
-  ownPackingOccurrences: JSON!
-  ownMarketPacking(occurrenceId: Int!): JSON!
-  ownPlatformAccountContexts: JSON!
-  ownVendorIdentity(id: ID): VendorIdentity!
-  ownVendorStorefront(id: ID!): VendorStorefront!
-  ownVendorMemberships(vendorId: ID): [VendorMembership!]!
-  ownResourceIdentity(type: IdentityResourceType!, id: ID!): ResourceIdentity!
-  ownVendorCategories: JSON!
-  ownVendorCategoryAssets(skip: Int): JSON!
-  authorizeStorefrontPreview(token: String!, host: String!, config: JSON!): JSON!
-  ownStorefrontWebsites(storefrontId: ID!, skip: Int, take: Int): JSON!
-  ownStorefrontWebsite(storefrontId: ID!, id: ID!): JSON!
-  ownStorefrontImages(skip: Int): JSON!
-  ownStorefrontProducts(search: String, ids: [ID!]): JSON!
-  ownStorefrontShowcaseCategories: JSON!
-  ownStorefrontThemeAssets(themeId: String!): JSON!
-  ownStorefrontLinks: JSON!
-  ownStorefrontAddressAvailability(prefix: String!): JSON!
-  ownStorefrontAppearance: JSON!
-  ownFinanceOptions(timezone: String): JSON!
-  ownFinanceReport(input: JSON!): JSON!
-  ownFinanceExport(input: JSON!): JSON!
-  ownFinanceExpense(id: String!): JSON!
-  ownProductionCost(variantId: ID!): JSON!
-  ownPosCatalog(input: JSON): JSON!
-  ownPosContexts: JSON!
-  ownPosDrafts: JSON!
-  ownPosDraft(id: String!): JSON!
-  ownPosPaymentMethods: JSON!
-  ownPosPayment(draftId: String!): JSON
-  ownPosRecoverablePayments: JSON!
-  ownPosLatestSale: JSON
-  ownPosOrderPayment(orderId: ID!): JSON
-  ownSquareIntegration: JSON!
-  ownCloverIntegration: JSON!
-  ownMarketEligibleVendors(options: OwnMarketVendorDirectoryOptions): OwnMarketEligibleVendorPage!
-  ownMarketVendorMemberships(options: OwnMarketVendorOptions): OwnMarketMembershipPage!
-  ownMarketMembership(id: ID!): MarketOrganizerMembership!
-  ownMarketOccurrences(options: OwnMarketOccurrenceOptions): OwnMarketOccurrencePage!
-  ownMarketOccurrence(id: ID!): MarketSession!
-  ownMarketMembershipOccurrencePage(membershipId: ID!, options: OwnMarketOccurrenceOptions): OwnMarketOccurrencePage!
-  ownMarketMembershipParticipations(membershipId: ID!, options: OwnMarketPageOptions): OwnMarketParticipationPage!
-  ownMarketMembershipListings(membershipId: ID!, options: OwnMarketPageOptions): OwnMarketListingPage!
-  ownMarketListingPreview(id: ID!): MarketListingPreview!
-  ownMarketListings(options: OwnMarketListingOptions): OwnMarketListingApprovalPage!
-  ownMarketMembershipOfferings(membershipId: ID!, options: OwnMarketPageOptions): OwnMarketOfferingPage!
-  ownMarketOverviewSummary(options: OwnMarketOverviewOptions): OwnMarketOverviewSummary!
-  ownMarketOccurrenceGenerationStatus(jobId: ID!): OwnMarketGenerationStatus!
-  ownVendorManagedMarkets: [MarketDomain!]!
-  ownMarketIdentity: OwnMarketIdentity!
-  ownMarket(id: ID!): MarketDomain!
-  marketOccurrences(marketId: ID!, from: DateTime!, through: DateTime!): [MarketSession!]!
-  marketVendorMemberships(marketId: ID!): [MarketBusinessMembership!]!
-  ownMarketBusinessMemberships: [MarketBusinessMembership!]!
-  ownMarketMembershipOccurrences(membershipId: ID!, from: DateTime!, through: DateTime!): [MarketSession!]!
-  marketMembershipState(membershipId: ID!): MarketMembershipState!
-  marketOfferingDomainTimeEligible(participationId: ID!, variantId: ID!): Boolean!
-  ownPosProviders: JSON!
-  ownPosConnections: JSON!
-  ownPosHealth(connectionId: ID!): JSON!
-  ownPosMappings(connectionId: ID!): JSON!
-  ownFeatureAvailability(boundary: String!): OwnFeatureAvailability!
-  ownSubscription(subject: BillingSubjectInput!): OwnSaasSubscription
-  ownEntitlements(subject: BillingSubjectInput!): [OwnEntitlement!]!
-  ownUsage(subject: BillingSubjectInput!): [OwnEntitlement!]!
-  availableBillingOffers(subject: BillingSubjectInput!): [SaasOffer!]!
-  ownVendorAnalyticsTotals(vendorId: ID!, range: AnalyticsRangeInput!): VendorAnalyticsTotals!
-  ownVendorAnalyticsTrend(vendorId: ID!, range: AnalyticsRangeInput!): VendorAnalyticsPage!
-  ownVendorProductAnalytics(vendorId: ID!, range: AnalyticsRangeInput!, variantId: ID): VendorAnalyticsPage!
-  ownVendorMarketAnalytics(vendorId: ID!, range: AnalyticsRangeInput!): VendorAnalyticsPage!
-  ownVendorOccurrenceAnalytics(vendorId: ID!, range: AnalyticsRangeInput!, occurrenceId: ID): VendorAnalyticsPage!
-  ownMarketAnalytics(marketId: ID!, range: AnalyticsRangeInput!): MarketAnalyticsPage!
-  ownMarketOccurrenceAnalytics(marketId: ID!, range: AnalyticsRangeInput!, occurrenceId: ID): MarketAnalyticsPage!
-  ownVendorCommunicationAnalytics(vendorId: ID!, range: AnalyticsRangeInput!): CommunicationAnalyticsPage!
-  ownMarketCommunicationAnalytics(marketId: ID!, range: AnalyticsRangeInput!): CommunicationAnalyticsPage!
-  ownVendorCurrentInventory(vendorId: ID!, take: Int, after: String): AnalyticsInventoryPage!
-  platformAnalyticsTotals(range: AnalyticsRangeInput!): PlatformAnalyticsTotals!
-  platformAnalyticsTrend(range: AnalyticsRangeInput!): PlatformAnalyticsPage!
-  platformCommunicationAnalytics(range: AnalyticsRangeInput!): CommunicationAnalyticsPage!
-  platformAnalyticsHealth(range: AnalyticsRangeInput!): PlatformAnalyticsHealth!
-  platformAnalyticsSubscriptions(range: AnalyticsRangeInput!): AnalyticsSubscriptionPage!
-  platformAnalyticsUsage(range: AnalyticsRangeInput!): AnalyticsUsagePage!
-  platformAdminScope: PlatformAdminScope!
-  platformStripeConnections(options: PlatformStripeConnectionOptions): PlatformStripeConnectionPage!
-  platformTestAccounts(options: PlatformTestAccountPageOptions): PlatformTestAccountPage!
-  platformTenants(options: PlatformTenantOptions): PlatformTenantPage!
-  platformTenant(kind: PlatformTenantKind!, id: ID!): PlatformTenantDetail!
-  platformIntegrationReadiness: [IntegrationModuleStatus!]!
-  platformBillingCatalog(section: PlatformCatalogSection!, options: PlatformCatalogOptions): PlatformCatalogPage!
-  ownPaymentConfiguration(mode: PlatformPaymentMode!): OwnPaymentConfiguration!
-  ownPaymentAdminAccount(mode: PlatformPaymentMode!): AdminPaymentAccount
-  ownPosRuntime: OwnPosRuntime!
-  ownBillingConfiguration(subject: BillingSubjectInput!): OwnBillingConfiguration!
-  ownComplianceDocuments(skip: Int): JSON!
-  ownComplianceSummary(vendorIds: [Int!]): JSON!
-  ownAdvancedCompliance(input: JSON!): JSON!
-  ownNotificationPreferences: JSON!
-  ownMarketListingPublication(listingId: ID!): OwnListingPublication!
-  ownVendorCatalog(options: OwnCatalogOptions): OwnCatalogPage!
-  ownVendorProduct(productId: ID!): OwnCatalogProduct!
-  ownOperationalInventory(take: Int, after: ID, search: String): OwnOperationalInventoryPage!
-  ownListingPublication(listingId: ID!): OwnListingPublication!
-  vendorContactSubmissions(skip: Int!, status: String): JSON!
-  vendorContactSubmission(id: String!): JSON!
-  marketContactSubmissions(skip: Int!, status: String): JSON!
-  marketContactSubmission(id: String!): JSON!
-}
-
-type Mutation {
-  """Create a new Administrator"""
-  createAdministrator(input: CreateAdministratorInput!): Administrator!
-
-  """Update an existing Administrator"""
-  updateAdministrator(input: UpdateAdministratorInput!): Administrator!
-
-  """Update the active (currently logged-in) Administrator"""
-  updateActiveAdministrator(input: UpdateActiveAdministratorInput!): Administrator!
-
-  """Delete an Administrator"""
-  deleteAdministrator(id: ID!): DeletionResponse!
-
-  """Delete multiple Administrators"""
-  deleteAdministrators(ids: [ID!]!): [DeletionResponse!]!
-
-  """Assign a Role to an Administrator"""
-  assignRoleToAdministrator(administratorId: ID!, roleId: ID!): Administrator!
-
-  """
-  Generates a new API-Key and attaches it to an Administrator.
-  Returns the generated API-Key.
-  API-Keys cannot be viewed again after creation.
-  """
-  createApiKey(input: CreateApiKeyInput!): CreateApiKeyResult!
-
-  """Updates an API-Key"""
-  updateApiKey(input: UpdateApiKeyInput!): ApiKey!
-
-  """Deletes API-Keys"""
-  deleteApiKeys(ids: [ID!]!): [DeletionResponse!]!
-
-  """
-  Replaces the old with a new API-Key.
-  This is a convenience method to invalidate an API-Key without
-  deleting the underlying roles and permissions.
-  """
-  rotateApiKey(id: ID!): RotateApiKeyResult!
-
-  """Create a new Asset"""
-  createAssets(input: [CreateAssetInput!]!): [CreateAssetResult!]!
-
-  """Update an existing Asset"""
-  updateAsset(input: UpdateAssetInput!): Asset!
-
-  """Delete an Asset"""
-  deleteAsset(input: DeleteAssetInput!): DeletionResponse!
-
-  """Delete multiple Assets"""
-  deleteAssets(input: DeleteAssetsInput!): DeletionResponse!
-
-  """Assign assets to channel"""
-  assignAssetsToChannel(input: AssignAssetsToChannelInput!): [Asset!]!
-
-  """
-  Authenticates the user using the native authentication strategy. This mutation is an alias for authenticate({ native: { ... }})
-  
-  The `rememberMe` option applies when using cookie-based sessions, and if `true` it will set the maxAge of the session cookie
-  to 1 year.
-  """
-  login(username: String!, password: String!, rememberMe: Boolean): NativeAuthenticationResult!
-
-  """Authenticates the user using a named authentication strategy"""
-  authenticate(input: AuthenticationInput!, rememberMe: Boolean): AuthenticationResult!
-  logout: Success!
-
-  """Create a new Channel"""
-  createChannel(input: CreateChannelInput!): CreateChannelResult!
-
-  """Update an existing Channel"""
-  updateChannel(input: UpdateChannelInput!): UpdateChannelResult!
-
-  """Delete a Channel"""
-  deleteChannel(id: ID!): DeletionResponse!
-
-  """Delete multiple Channels"""
-  deleteChannels(ids: [ID!]!): [DeletionResponse!]!
-
-  """Create a new Collection"""
-  createCollection(input: CreateCollectionInput!): Collection!
-
-  """Update an existing Collection"""
-  updateCollection(input: UpdateCollectionInput!): Collection!
-
-  """Delete a Collection and all of its descendants"""
-  deleteCollection(id: ID!): DeletionResponse!
-
-  """Delete multiple Collections and all of their descendants"""
-  deleteCollections(ids: [ID!]!): [DeletionResponse!]!
-
-  """Move a Collection to a different parent or index"""
-  moveCollection(input: MoveCollectionInput!): Collection!
-
-  """Assigns Collections to the specified Channel"""
-  assignCollectionsToChannel(input: AssignCollectionsToChannelInput!): [Collection!]!
-
-  """Removes Collections from the specified Channel"""
-  removeCollectionsFromChannel(input: RemoveCollectionsFromChannelInput!): [Collection!]!
-
-  """Create a new Country"""
-  createCountry(input: CreateCountryInput!): Country!
-
-  """Update an existing Country"""
-  updateCountry(input: UpdateCountryInput!): Country!
-
-  """Delete a Country"""
-  deleteCountry(id: ID!): DeletionResponse!
-
-  """Delete multiple Countries"""
-  deleteCountries(ids: [ID!]!): [DeletionResponse!]!
-
-  """Create a new CustomerGroup"""
-  createCustomerGroup(input: CreateCustomerGroupInput!): CustomerGroup!
-
-  """Update an existing CustomerGroup"""
-  updateCustomerGroup(input: UpdateCustomerGroupInput!): CustomerGroup!
-
-  """Delete a CustomerGroup"""
-  deleteCustomerGroup(id: ID!): DeletionResponse!
-
-  """Delete multiple CustomerGroups"""
-  deleteCustomerGroups(ids: [ID!]!): [DeletionResponse!]!
-
-  """Add Customers to a CustomerGroup"""
-  addCustomersToGroup(customerGroupId: ID!, customerIds: [ID!]!): CustomerGroup!
-
-  """Remove Customers from a CustomerGroup"""
-  removeCustomersFromGroup(customerGroupId: ID!, customerIds: [ID!]!): CustomerGroup!
-
-  """
-  Create a new Customer. If a password is provided, a new User will also be created an linked to the Customer.
-  """
-  createCustomer(input: CreateCustomerInput!, password: String): CreateCustomerResult!
-
-  """Update an existing Customer"""
-  updateCustomer(input: UpdateCustomerInput!): UpdateCustomerResult!
-
-  """Delete a Customer"""
-  deleteCustomer(id: ID!): DeletionResponse!
-
-  """Deletes Customers"""
-  deleteCustomers(ids: [ID!]!): [DeletionResponse!]!
-
-  """
-  Create a new Address and associate it with the Customer specified by customerId
-  """
-  createCustomerAddress(customerId: ID!, input: CreateAddressInput!): Address!
-
-  """Update an existing Address"""
-  updateCustomerAddress(input: UpdateAddressInput!): Address!
-
-  """Update an existing Address"""
-  deleteCustomerAddress(id: ID!): Success!
-  addNoteToCustomer(input: AddNoteToCustomerInput!): Customer!
-  updateCustomerNote(input: UpdateCustomerNoteInput!): HistoryEntry!
-  deleteCustomerNote(id: ID!): DeletionResponse!
-
-  """
-  Duplicate an existing entity using a specific EntityDuplicator.
-  Since v2.2.0.
-  """
-  duplicateEntity(input: DuplicateEntityInput!): DuplicateEntityResult!
-
-  """Create a new Facet"""
-  createFacet(input: CreateFacetInput!): Facet!
-
-  """Update an existing Facet"""
-  updateFacet(input: UpdateFacetInput!): Facet!
-
-  """Delete an existing Facet"""
-  deleteFacet(id: ID!, force: Boolean): DeletionResponse!
-
-  """Delete multiple existing Facets"""
-  deleteFacets(ids: [ID!]!, force: Boolean): [DeletionResponse!]!
-
-  """Create one or more FacetValues"""
-  createFacetValues(input: [CreateFacetValueInput!]!): [FacetValue!]!
-
-  """Create a single FacetValue"""
-  createFacetValue(input: CreateFacetValueInput!): FacetValue!
-
-  """Update one or more FacetValues"""
-  updateFacetValues(input: [UpdateFacetValueInput!]!): [FacetValue!]!
-
-  """Update a single FacetValue"""
-  updateFacetValue(input: UpdateFacetValueInput!): FacetValue!
-
-  """Delete one or more FacetValues"""
-  deleteFacetValues(ids: [ID!]!, force: Boolean): [DeletionResponse!]!
-
-  """Assigns Facets to the specified Channel"""
-  assignFacetsToChannel(input: AssignFacetsToChannelInput!): [Facet!]!
-
-  """Removes Facets from the specified Channel"""
-  removeFacetsFromChannel(input: RemoveFacetsFromChannelInput!): [RemoveFacetFromChannelResult!]!
-  updateGlobalSettings(input: UpdateGlobalSettingsInput!): UpdateGlobalSettingsResult!
-  importProducts(csvFile: Upload!): ImportInfo
-
-  """
-  Remove all settled jobs in the given queues older than the given date. Returns the number of jobs deleted.
-  """
-  removeSettledJobs(queueNames: [String!], olderThan: DateTime): Int!
-  cancelJob(jobId: ID!): Job!
-  flushBufferedJobs(bufferIds: [String!]): Success!
-  settlePayment(id: ID!): SettlePaymentResult!
-  cancelPayment(id: ID!): CancelPaymentResult!
-  addFulfillmentToOrder(input: FulfillOrderInput!): AddFulfillmentToOrderResult!
-  cancelOrder(input: CancelOrderInput!): CancelOrderResult!
-  refundOrder(input: RefundOrderInput!): RefundOrderResult!
-  settleRefund(input: SettleRefundInput!): SettleRefundResult!
-  addNoteToOrder(input: AddNoteToOrderInput!): Order!
-  updateOrderNote(input: UpdateOrderNoteInput!): HistoryEntry!
-  deleteOrderNote(id: ID!): DeletionResponse!
-  transitionOrderToState(id: ID!, state: String!): TransitionOrderToStateResult
-  transitionFulfillmentToState(id: ID!, state: String!): TransitionFulfillmentToStateResult!
-  transitionPaymentToState(id: ID!, state: String!): TransitionPaymentToStateResult!
-  setOrderCustomFields(input: UpdateOrderInput!): Order
-
-  """
-  Allows a different Customer to be assigned to an Order. Added in v2.2.0.
-  """
-  setOrderCustomer(input: SetOrderCustomerInput!): Order
-
-  """
-  Allows an Order to be modified after it has been completed by the Customer. The Order must first
-  be in the `Modifying` state.
-  """
-  modifyOrder(input: ModifyOrderInput!): ModifyOrderResult!
-
-  """
-  Used to manually create a new Payment against an Order.
-  This can be used by an Administrator when an Order is in the ArrangingPayment state.
-  
-  It is also used when a completed Order
-  has been modified (using `modifyOrder`) and the price has increased. The extra payment
-  can then be manually arranged by the administrator, and the details used to create a new
-  Payment.
-  """
-  addManualPaymentToOrder(input: ManualPaymentInput!): AddManualPaymentToOrderResult!
-
-  """Creates a draft Order"""
-  createDraftOrder: Order!
-
-  """Deletes a draft Order"""
-  deleteDraftOrder(orderId: ID!): DeletionResponse!
-
-  """Adds an item to the draft Order."""
-  addItemToDraftOrder(orderId: ID!, input: AddItemToDraftOrderInput!): UpdateOrderItemsResult!
-
-  """
-  Adjusts a draft OrderLine. If custom fields are defined on the OrderLine entity, a third argument 'customFields' of type `OrderLineCustomFieldsInput` will be available.
-  """
-  adjustDraftOrderLine(orderId: ID!, input: AdjustDraftOrderLineInput!): UpdateOrderItemsResult!
-
-  """Remove an OrderLine from the draft Order"""
-  removeDraftOrderLine(orderId: ID!, orderLineId: ID!): RemoveOrderItemsResult!
-  setCustomerForDraftOrder(orderId: ID!, customerId: ID, input: CreateCustomerInput): SetCustomerForDraftOrderResult!
-
-  """Sets the shipping address for a draft Order"""
-  setDraftOrderShippingAddress(orderId: ID!, input: CreateAddressInput!): Order!
-
-  """Sets the billing address for a draft Order"""
-  setDraftOrderBillingAddress(orderId: ID!, input: CreateAddressInput!): Order!
-
-  """Unsets the shipping address for a draft Order"""
-  unsetDraftOrderShippingAddress(orderId: ID!): Order!
-
-  """Unsets the billing address for a draft Order"""
-  unsetDraftOrderBillingAddress(orderId: ID!): Order!
-
-  """Allows any custom fields to be set for the active order"""
-  setDraftOrderCustomFields(orderId: ID!, input: UpdateOrderInput!): Order!
-
-  """Applies the given coupon code to the draft Order"""
-  applyCouponCodeToDraftOrder(orderId: ID!, couponCode: String!): ApplyCouponCodeResult!
-
-  """Removes the given coupon code from the draft Order"""
-  removeCouponCodeFromDraftOrder(orderId: ID!, couponCode: String!): Order
-
-  """
-  Sets the shipping method by id, which can be obtained with the `eligibleShippingMethodsForDraftOrder` query
-  """
-  setDraftOrderShippingMethod(orderId: ID!, shippingMethodId: ID!): SetOrderShippingMethodResult!
-
-  """Create existing PaymentMethod"""
-  createPaymentMethod(input: CreatePaymentMethodInput!): PaymentMethod!
-
-  """Update an existing PaymentMethod"""
-  updatePaymentMethod(input: UpdatePaymentMethodInput!): PaymentMethod!
-
-  """Delete a PaymentMethod"""
-  deletePaymentMethod(id: ID!, force: Boolean): DeletionResponse!
-
-  """Delete multiple PaymentMethods"""
-  deletePaymentMethods(ids: [ID!]!, force: Boolean): [DeletionResponse!]!
-
-  """Assigns PaymentMethods to the specified Channel"""
-  assignPaymentMethodsToChannel(input: AssignPaymentMethodsToChannelInput!): [PaymentMethod!]!
-
-  """Removes PaymentMethods from the specified Channel"""
-  removePaymentMethodsFromChannel(input: RemovePaymentMethodsFromChannelInput!): [PaymentMethod!]!
-
-  """Create a new ProductOptionGroup"""
-  createProductOptionGroup(input: CreateProductOptionGroupInput!): ProductOptionGroup!
-
-  """Update an existing ProductOptionGroup"""
-  updateProductOptionGroup(input: UpdateProductOptionGroupInput!): ProductOptionGroup!
-
-  """Delete a ProductOptionGroup"""
-  deleteProductOptionGroup(id: ID!, force: Boolean): DeletionResponse!
-
-  """Delete multiple ProductOptionGroups"""
-  deleteProductOptionGroups(ids: [ID!]!, force: Boolean): [DeletionResponse!]!
-
-  """Create a new ProductOption within a ProductOptionGroup"""
-  createProductOption(input: CreateProductOptionInput!): ProductOption!
-
-  """Create a new ProductOption within a ProductOptionGroup"""
-  updateProductOption(input: UpdateProductOptionInput!): ProductOption!
-
-  """Delete a ProductOption"""
-  deleteProductOption(id: ID!): DeletionResponse!
-
-  """Assigns ProductOptionGroups to the specified Channel"""
-  assignProductOptionGroupsToChannel(input: AssignProductOptionGroupsToChannelInput!): [ProductOptionGroup!]!
-
-  """Removes ProductOptionGroups from the specified Channel"""
-  removeProductOptionGroupsFromChannel(input: RemoveProductOptionGroupsFromChannelInput!): [RemoveProductOptionGroupFromChannelResult!]!
-  reindex: Job!
-  runPendingSearchIndexUpdates: Success!
-
-  """Create a new Product"""
-  createProduct(input: CreateProductInput!): Product!
-
-  """Update an existing Product"""
-  updateProduct(input: UpdateProductInput!): Product!
-
-  """Update multiple existing Products"""
-  updateProducts(input: [UpdateProductInput!]!): [Product!]!
-
-  """Delete a Product"""
-  deleteProduct(id: ID!): DeletionResponse!
-
-  """Delete multiple Products"""
-  deleteProducts(ids: [ID!]!): [DeletionResponse!]!
-
-  """Add an OptionGroup to a Product"""
-  addOptionGroupToProduct(productId: ID!, optionGroupId: ID!): Product!
-
-  """
-  Remove an OptionGroup from a Product. If the OptionGroup is in use by any ProductVariants
-  the mutation will return a ProductOptionInUseError, and the OptionGroup will not be removed.
-  Setting the `force` argument to `true` will override this and remove the OptionGroup anyway,
-  as well as removing any of the group's options from the Product's ProductVariants.
-  """
-  removeOptionGroupFromProduct(productId: ID!, optionGroupId: ID!, force: Boolean): RemoveOptionGroupFromProductResult!
-
-  """
-  Create a set of ProductVariants based on the OptionGroups assigned to the given Product
-  """
-  createProductVariants(input: [CreateProductVariantInput!]!): [ProductVariant]!
-
-  """Update existing ProductVariants"""
-  updateProductVariants(input: [UpdateProductVariantInput!]!): [ProductVariant]!
-
-  """Update an existing ProductVariant"""
-  updateProductVariant(input: UpdateProductVariantInput!): ProductVariant!
-
-  """Delete a ProductVariant"""
-  deleteProductVariant(id: ID!): DeletionResponse!
-
-  """Delete multiple ProductVariants"""
-  deleteProductVariants(ids: [ID!]!): [DeletionResponse!]!
-
-  """Assigns all ProductVariants of Product to the specified Channel"""
-  assignProductsToChannel(input: AssignProductsToChannelInput!): [Product!]!
-
-  """Removes all ProductVariants of Product from the specified Channel"""
-  removeProductsFromChannel(input: RemoveProductsFromChannelInput!): [Product!]!
-
-  """Assigns ProductVariants to the specified Channel"""
-  assignProductVariantsToChannel(input: AssignProductVariantsToChannelInput!): [ProductVariant!]!
-
-  """Removes ProductVariants from the specified Channel"""
-  removeProductVariantsFromChannel(input: RemoveProductVariantsFromChannelInput!): [ProductVariant!]!
-  createPromotion(input: CreatePromotionInput!): CreatePromotionResult!
-  updatePromotion(input: UpdatePromotionInput!): UpdatePromotionResult!
-  deletePromotion(id: ID!): DeletionResponse!
-  deletePromotions(ids: [ID!]!): [DeletionResponse!]!
-
-  """Assigns Promotions to the specified Channel"""
-  assignPromotionsToChannel(input: AssignPromotionsToChannelInput!): [Promotion!]!
-
-  """Removes Promotions from the specified Channel"""
-  removePromotionsFromChannel(input: RemovePromotionsFromChannelInput!): [Promotion!]!
-
-  """Create a new Province"""
-  createProvince(input: CreateProvinceInput!): Province!
-
-  """Update an existing Province"""
-  updateProvince(input: UpdateProvinceInput!): Province!
-
-  """Delete a Province"""
-  deleteProvince(id: ID!): DeletionResponse!
-
-  """Create a new Role"""
-  createRole(input: CreateRoleInput!): Role!
-
-  """Update an existing Role"""
-  updateRole(input: UpdateRoleInput!): Role!
-
-  """Delete an existing Role"""
-  deleteRole(id: ID!): DeletionResponse!
-
-  """Delete multiple Roles"""
-  deleteRoles(ids: [ID!]!): [DeletionResponse!]!
-  updateScheduledTask(input: UpdateScheduledTaskInput!): ScheduledTask!
-  runScheduledTask(id: String!): Success!
-
-  """Create a new Seller"""
-  createSeller(input: CreateSellerInput!): Seller!
-
-  """Update an existing Seller"""
-  updateSeller(input: UpdateSellerInput!): Seller!
-
-  """Delete a Seller"""
-  deleteSeller(id: ID!): DeletionResponse!
-
-  """Delete multiple Sellers"""
-  deleteSellers(ids: [ID!]!): [DeletionResponse!]!
-
-  """
-  Set a single key-value pair (automatically scoped based on field configuration)
-  """
-  setSettingsStoreValue(input: SettingsStoreInput!): SetSettingsStoreValueResult!
-
-  """
-  Set multiple key-value pairs in a transaction (each automatically scoped)
-  """
-  setSettingsStoreValues(inputs: [SettingsStoreInput!]!): [SetSettingsStoreValueResult!]!
-
-  """Create a new ShippingMethod"""
-  createShippingMethod(input: CreateShippingMethodInput!): ShippingMethod!
-
-  """Update an existing ShippingMethod"""
-  updateShippingMethod(input: UpdateShippingMethodInput!): ShippingMethod!
-
-  """Delete a ShippingMethod"""
-  deleteShippingMethod(id: ID!): DeletionResponse!
-
-  """Delete multiple ShippingMethods"""
-  deleteShippingMethods(ids: [ID!]!): [DeletionResponse!]!
-
-  """Assigns ShippingMethods to the specified Channel"""
-  assignShippingMethodsToChannel(input: AssignShippingMethodsToChannelInput!): [ShippingMethod!]!
-
-  """Removes ShippingMethods from the specified Channel"""
-  removeShippingMethodsFromChannel(input: RemoveShippingMethodsFromChannelInput!): [ShippingMethod!]!
-  createStockLocation(input: CreateStockLocationInput!): StockLocation!
-  updateStockLocation(input: UpdateStockLocationInput!): StockLocation!
-  deleteStockLocation(input: DeleteStockLocationInput!): DeletionResponse!
-  deleteStockLocations(input: [DeleteStockLocationInput!]!): [DeletionResponse!]!
-
-  """Assigns StockLocations to the specified Channel"""
-  assignStockLocationsToChannel(input: AssignStockLocationsToChannelInput!): [StockLocation!]!
-
-  """Removes StockLocations from the specified Channel"""
-  removeStockLocationsFromChannel(input: RemoveStockLocationsFromChannelInput!): [StockLocation!]!
-
-  """Create a new Tag"""
-  createTag(input: CreateTagInput!): Tag!
-
-  """Update an existing Tag"""
-  updateTag(input: UpdateTagInput!): Tag!
-
-  """Delete an existing Tag"""
-  deleteTag(id: ID!): DeletionResponse!
-
-  """Create a new TaxCategory"""
-  createTaxCategory(input: CreateTaxCategoryInput!): TaxCategory!
-
-  """Update an existing TaxCategory"""
-  updateTaxCategory(input: UpdateTaxCategoryInput!): TaxCategory!
-
-  """Deletes a TaxCategory"""
-  deleteTaxCategory(id: ID!): DeletionResponse!
-
-  """Deletes multiple TaxCategories"""
-  deleteTaxCategories(ids: [ID!]!): [DeletionResponse!]!
-
-  """Create a new TaxRate"""
-  createTaxRate(input: CreateTaxRateInput!): TaxRate!
-
-  """Update an existing TaxRate"""
-  updateTaxRate(input: UpdateTaxRateInput!): TaxRate!
-
-  """Delete a TaxRate"""
-  deleteTaxRate(id: ID!): DeletionResponse!
-
-  """Delete multiple TaxRates"""
-  deleteTaxRates(ids: [ID!]!): [DeletionResponse!]!
-
-  """Create a new Zone"""
-  createZone(input: CreateZoneInput!): Zone!
-
-  """Update an existing Zone"""
-  updateZone(input: UpdateZoneInput!): Zone!
-
-  """Delete a Zone"""
-  deleteZone(id: ID!): DeletionResponse!
-
-  """Delete a Zone"""
-  deleteZones(ids: [ID!]!): [DeletionResponse!]!
-
-  """Add members to a Zone"""
-  addMembersToZone(zoneId: ID!, memberIds: [ID!]!): Zone!
-
-  """Remove members from a Zone"""
-  removeMembersFromZone(zoneId: ID!, memberIds: [ID!]!): Zone!
-  marketAttendanceCommand(input: JSON!): JSON!
-  vendorSelfCheckIn(occurrenceId: Int!, expectedRevision: Int!): JSON!
-  applicantApplicationCommand(action: String!, input: JSON!): JSON!
-  marketOperationsCommand(input: MarketOperationsCommand!): JSON!
-  respondToVendorLink(id: Int!, expectedRevision: Int!, confirm: Boolean!): JSON!
-  correctMarketVendorLink(marketId: Int!, directoryId: Int!, expectedRevision: Int!, vendorId: Int, reason: String!): JSON!
-  saveOwnMarketPickupOption(membershipId: ID!, optionId: ID, input: MarketPickupOptionInput): [MarketPickupOption!]!
-  saveOwnVendorTaxSettings(input: VendorTaxSettingsInput!): VendorTaxSettings!
-  createOwnCatalogProduct(input: OwnCatalogProductInput!): CatalogCommandResult!
-  createOwnCatalogVariant(input: OwnCatalogVariantInput!): CatalogCommandResult!
-  updateOwnCatalogProduct(id: ID!, input: OwnCatalogProductInput!): CatalogCommandResult!
-  updateOwnCatalogVariant(id: ID!, input: OwnCatalogVariantMetadataInput!): CatalogCommandResult!
-  updateOwnVariantPrice(id: ID!, price: Int!): CatalogCommandResult!
-  publishMarketListing(listingId: ID!): MarketPublicationResult!
-  unpublishMarketListing(listingId: ID!): MarketPublicationResult!
-  configureOwnMarketStorefront(marketId: ID!, input: ConfigureVendorStorefrontInput!): MarketCatalogStorefront!
-  provisionMarketStorefront(marketId: ID!, input: ConfigureVendorStorefrontInput!): MarketCatalogStorefront!
-  adjustOwnPhysicalInventory(input: OwnInventoryAdjustmentInput!): InventoryCommandReceipt!
-  restockOwnPhysicalInventory(input: OwnInventoryAdjustmentInput!): InventoryCommandReceipt!
-  fulfillOwnExistingOrder(input: OwnOperationalInventoryInput!): InventoryCommandReceipt!
-  cancelOwnUnfulfilledQuantity(input: OwnOperationalInventoryInput!): InventoryCommandReceipt!
-  cancelOwnExistingFulfillment(input: OwnOperationalInventoryInput!): InventoryCommandReceipt!
-  createOwnVendorCoupon(input: OwnVendorCouponInput!): OwnVendorCoupon!
-  editOwnVendorCoupon(id: ID!, value: Int!, minimum: Int!, status: String!): OwnVendorCoupon!
-  requestOwnOriginalUnitRefund(input: OriginalUnitRefundInput!): OriginalUnitRefund!
-  retryOwnOriginalUnitRefund(id: ID!): OriginalUnitRefund!
-  prepareBoothInvoicePayment(invoiceId: Int!): JSON!
-  boothInvoicePayment(invoiceId: Int!, action: String!, consent: String): JSON
-  beginOwnStripeOnboarding: StripeOAuthStart!
-  completeOwnStripeOnboarding(nonce: String!, refresh: Boolean!): StripeOAuthStart
-  ownStripeDashboard: String!
-  beginOwnStripeConnect(mode: StripeAccountMode!): StripeOAuthStart!
-  completeOwnStripeConnect(state: String!, code: String!): OwnPaymentAccount!
-  refreshOwnPaymentAccount(mode: StripeAccountMode!): OwnPaymentAccount!
-  disconnectOwnPaymentAccount(mode: StripeAccountMode!): OwnPaymentAccount!
-  saveOwnPreorderFeeSettings(input: OwnPreorderFeeInput!): OwnPreorderFeeSettings!
-  createOwnCommunicationCampaign(input: CommunicationCampaignInput!): CommunicationCampaignResult!
-  cancelOwnCommunicationCampaign(id: ID!): CommunicationCampaignResult!
-  reviewPlatformRoleOnboarding(id: ID!, revision: Int!, decision: String!, slug: String!, note: String!): JSON!
-  platformSignOut(everywhere: Boolean = false): Boolean!
-  exchangePlatformAdminHandoff(code: String!, correlation: String!): Boolean!
-  inviteBusinessEmployee(input: InviteBusinessEmployeeInput!): BusinessEmployeeInvitation!
-  resendBusinessEmployeeInvitation(id: ID!): BusinessEmployeeInvitation!
-  cancelBusinessEmployeeInvitation(id: ID!): BusinessEmployeeInvitation!
-  changeBusinessEmployee(input: ChangeBusinessEmployeeInput!): Boolean!
-  updateOwnMarketPacking(input: VendorPackingCommandInput!): JSON!
-  provisionVendorIdentity(input: ProvisionVendorIdentityInput!): VendorIdentity!
-  setVendorMembership(input: SetVendorMembershipInput!): VendorMembership!
-  revokeOwnVendorMembership(id: ID!): VendorMembership!
-  configureOwnVendorStorefront(input: ConfigureVendorStorefrontInput!): VendorStorefront!
-  provisionVendorStorefront(vendorId: ID!, channelId: ID!, input: ConfigureVendorStorefrontInput!): VendorStorefront!
-  assignProtectedOwnership(type: OwnershipAssignmentType!, resourceId: ID!, vendorId: ID!, purpose: String!): Boolean!
-  setProtectedCanonicalSource(variantId: ID!, sourceId: ID!, purpose: String!): Boolean!
-  saveOwnVendorCategory(input: JSON!): JSON!
-  deleteOwnVendorCategory(id: ID!): Boolean!
-  uploadOwnVendorCategoryImage(input: JSON!, file: Upload!): JSON!
-  uploadOwnStorefrontImage(input: JSON!, file: Upload!): JSON!
-  enableOwnStorefront(prefix: String!): JSON!
-  createStorefrontWebsite(storefrontId: ID!, name: String!, templateId: String!, sourceId: ID): JSON!
-  changeStorefrontWebsite(storefrontId: ID!, id: ID!, version: Int!, action: String!, input: JSON, publicationVersion: Int, templateConfig: JSON): JSON!
-  startStorefrontPreview(id: ID!, websiteId: ID): JSON!
-  saveOwnStorefrontAppearance(id: ID!, version: Int!, config: JSON!): JSON!
-  publishOwnStorefrontAppearance(id: ID!, version: Int!): JSON!
-  saveOwnFinanceExpense(input: JSON!): JSON!
-  setOwnProductionCost(input: JSON!): JSON!
-  createOwnCostedVariant(input: JSON!): JSON!
-  uploadOwnFinanceReceipt(input: JSON!, file: Upload!): JSON!
-  downloadOwnFinanceReceipt(id: String!): JSON!
-  startOwnPosDraft(key: String!, occurrenceId: ID, variantId: ID): JSON!
-  commandOwnPosDraft(id: String!, version: Int!, key: String!, input: JSON!): JSON!
-  setOwnPosFavorite(productId: ID!, value: Boolean!): Boolean!
-  payOwnPosSale(input: JSON!): JSON!
-  reconcileOwnPosPayment(id: String!): JSON!
-  refundOwnPosSale(id: String!, input: JSON!): JSON!
-  retryOwnPosRefund(id: String!, refundId: ID!): JSON!
-  beginOwnSquareConnection: JSON!
-  completeOwnSquareConnection(state: String!, code: String!): JSON!
-  importOwnSquareSandbox: JSON!
-  disconnectOwnSquare: JSON!
-  selectOwnSquareLocation(id: String!): JSON!
-  addOwnSquareTerminal(input: JSON!): JSON!
-  commandOwnSquareTerminal(id: String!, action: String!): JSON!
-  cancelOwnSquarePayment(id: String!): JSON!
-  reconcileOwnSquareMobileCallback(state: String!, transactionId: String): JSON!
-  beginOwnCloverConnection: JSON!
-  finishOwnCloverConnection(state: String!): JSON!
-  completeOwnCloverConnection(state: String!, code: String!, merchantId: String!, clientId: String!): JSON!
-  disconnectOwnClover: JSON!
-  addOwnCloverDevice(input: JSON!): JSON!
-  commandOwnCloverDevice(id: String!, action: String!): JSON!
-  cancelOwnCloverPayment(id: String!): JSON!
-  controlOwnCloverPayment(id: String!, outcome: String!): JSON!
-  createOwnPosNativeHandoff(input: JSON!): JSON!
-  ownPosNativeAction(input: JSON!): JSON!
-  createVendorManagedMarket(input: VendorManagedMarketInput!): MarketDomain!
-  provisionMarket(input: ProvisionMarketInput!): MarketDomain!
-  setMarketAdminMembership(marketId: ID!, principalId: ID!, status: VendorMembershipStatus!): MarketAdminMembership!
-  configureOwnMarket(input: ConfigureMarketInput!): MarketDomain!
-  reviseMarketRecurrence(marketId: ID!, expectedVersion: Int!, recurrence: WeeklyRecurrenceInput): MarketDomain!
-  saveMarketSchedule(marketId: ID!, expectedVersion: Int!, schedule: MarketScheduleInput!): MarketDomain!
-  deleteMarketSchedule(marketId: ID!, expectedVersion: Int!, scheduleId: String!): MarketDomain!
-  generateMarketOccurrences(marketId: ID!, from: String!, through: String!, scheduleIds: [String!]): [MarketSession!]!
-  enqueueMarketOccurrenceGeneration(marketId: ID!, from: String!, through: String!): MarketGenerationJob!
-  createManualMarketOccurrence(marketId: ID!, scheduleDate: String!, generationKey: String!, input: MarketSessionInput!): MarketSession!
-  reviseMarketOccurrence(id: ID!, expectedVersion: Int!, input: MarketSessionInput!): MarketSession!
-  cancelMarketOccurrence(id: ID!, expectedVersion: Int!): MarketSession!
-  setMarketVendorMembership(marketId: ID!, vendorId: ID!, status: MarketBusinessMembershipStatus!, expectedVersion: Int): MarketBusinessMembership!
-  requestOwnMarketMembership(marketId: ID!, expectedVersion: Int): MarketBusinessMembership!
-  configureOwnMarketMembershipDefault(id: ID!, expectedVersion: Int!, rule: MarketPreorderRuleInput): MarketBusinessMembership!
-  configureOwnMarketMembershipAutoEnroll(id: ID!, expectedVersion: Int!, enabled: Boolean!): MarketBusinessMembership!
-  configureMarketParticipation(input: MarketAttendanceInput!): MarketAttendance!
-  requestOwnMarketListing(membershipId: ID!, variantId: ID!): MarketVariantListing!
-  approveMarketListing(id: ID!, expectedVersion: Int!, status: MarketListingApprovalStatus!): MarketVariantListing!
-  configureMarketOffering(input: MarketOfferingInput!): MarketVariantOffering!
-  rematerializeMarketOfferingWindow(id: ID!, expectedVersion: Int!): MarketVariantOffering!
-  beginOwnPosAuthorization(input: BeginPosAuthorizationInput!): JSON!
-  completeOwnPosAuthorization(input: CompletePosAuthorizationInput!): JSON!
-  connectOwnPosPartner(providerCode: String!, mode: PosMode!, accountId: String!): JSON!
-  revokeOwnPosConnection(connectionId: ID!): JSON!
-  confirmOwnPosMapping(input: ConfirmPosMappingInput!): JSON!
-  configureOwnPosPolicies(connectionId: ID!, expectedVersion: Int!, policies: JSON!): JSON!
-  discoverOwnPosLocations(connectionId: ID!): JSON!
-  discoverOwnPosCatalog(connectionId: ID!, cursor: String): JSON!
-  importOwnPosCatalogItem(connectionId: ID!, externalId: String!, locationId: String!, operationKey: String!): JSON!
-  syncOwnPos(connectionId: ID!, stream: PosStream!, operationKey: String!): JSON!
-  importOwnPosCatalog(connectionId: ID!, locationId: String!, operationKey: String!): JSON!
-  beginSubscriptionCheckout(subject: BillingSubjectInput!, offerId: ID!, providerCode: String!, mode: String!, key: String!): BillingSession
-  createBillingPortalSession(subject: BillingSubjectInput!, key: String!): BillingSession
-  requestSubscriptionChange(subject: BillingSubjectInput!, offerId: ID!, key: String!): BillingSession
-  cancelSubscription(subject: BillingSubjectInput!, key: String!): BillingSession
-  createSaasPlan(code: String!, displayName: String!, description: String): SaasPlanResult!
-  createSaasPlanVersion(planId: ID!, versionNumber: Int!, policyVersion: String!): SaasVersionResult!
-  setDraftSaasRule(input: SaasRuleInput!): SaasRuleResult!
-  publishSaasPlanVersion(id: ID!): SaasVersionResult!
-  setDefaultSaasPlanVersion(planId: ID!, versionId: ID!): SaasPlanResult!
-  registerSaasFeature(code: String!): SaasDefinitionResult!
-  editSaasPlan(id: ID!, displayName: String!, status: String!): SaasPlanResult!
-  retireSaasPlanVersion(id: ID!): SaasVersionResult!
-  createSaasBillingOffer(input: SaasOfferInput!): SaasOffer!
-  mapSaasBillingOffer(offerId: ID!, providerCode: String!, mode: String!, externalPriceId: String!): SaasDefinitionResult!
-  createSaasUsageMetric(input: SaasMetricInput!): SaasDefinitionResult!
-  createSaasAccessPolicy(code: String!, version: String!, stateAccess: JSON!): SaasDefinitionResult!
-  createSaasChangePolicy(input: SaasChangePolicyInput!): SaasDefinitionResult!
-  assignInternalSaasSubscription(subject: BillingSubjectInput!, offerId: ID!): OwnSaasSubscription!
-  migrateInternalSaasSubscription(subscriptionId: ID!, offerId: ID!, key: String!): SaasDefinitionResult!
-  grantSaasEntitlementOverride(input: SaasOverrideInput!): SaasDefinitionResult!
-  revokeSaasEntitlementOverride(id: ID!): SaasDefinitionResult!
-  rebuildAnalytics: AnalyticsRebuildResult!
-  reconcileAnalytics: AnalyticsReconciliationResult!
-  platformBeginStripeConnect(target: PlatformStripeBusinessInput!): PlatformStripeOAuthStart!
-  platformCompleteStripeConnect(state: String!, code: String, cancelled: Boolean!): PlatformStripeOAuthCompletion!
-  platformRefreshStripeConnection(target: PlatformStripeBusinessInput!): AdminPaymentAccount!
-  platformCreateTestAccount(input: PlatformCreateTestAccountInput!, password: String!, confirmPassword: String!): PlatformCreateTestAccountResult!
-  platformProvisionVendor(input: PlatformProvisionVendorInput!): PlatformTenantSummary!
-  platformProvisionMarket(input: PlatformProvisionMarketInput!): PlatformTenantSummary!
-  uploadComplianceDocument(input: JSON!, file: Upload!): JSON!
-  complianceDocumentCommand(input: ComplianceCommandInput!): JSON!
-  downloadComplianceDocument(fileId: String!): JSON!
-  setOwnNotificationPreferences(input: JSON!): JSON!
-  setVendorContactRead(id: String!, read: Boolean!): JSON!
-  setMarketContactRead(id: String!, read: Boolean!): JSON!
-}
-
 type Address implements Node {
   id: ID!
   createdAt: DateTime!
@@ -1147,6 +208,11 @@ enum Permission {
 
   """Grants permission to update GlobalSettings"""
   UpdateGlobalSettings
+
+  """
+  Grants permission to read the decrypted value of custom fields and config args marked as `secret`
+  """
+  ReadSecret
 
   """Grants permission to create Products, Facets, Assets, Collections"""
   CreateCatalog
@@ -1481,6 +547,11 @@ enum Permission {
   ReadOwnVendorAnalytics
   ReadOwnMarketAnalytics
   ReadPlatformAnalytics
+  ReadOwnCommunications
+  ManageOwnMarketing
+  ManageOwnEmailSender
+  ManageOwnEmailAutomations
+  ManageOwnEmailTemplates
 }
 
 enum SortOrder {
@@ -1506,6 +577,11 @@ enum ErrorCode {
   NO_ACTIVE_ORDER_ERROR
   ORDER_INTERCEPTOR_ERROR
   MIME_TYPE_ERROR
+  PASSWORD_RESET_TOKEN_INVALID_ERROR
+  PASSWORD_RESET_TOKEN_EXPIRED_ERROR
+  MISSING_PASSWORD_ERROR
+  PASSWORD_VALIDATION_ERROR
+  PASSWORD_ALREADY_SET_ERROR
   LANGUAGE_NOT_AVAILABLE_ERROR
   DUPLICATE_ENTITY_ERROR
   FACET_IN_USE_ERROR
@@ -1525,6 +601,8 @@ enum ErrorCode {
   ALREADY_REFUNDED_ERROR
   QUANTITY_TOO_GREAT_ERROR
   REFUND_AMOUNT_ERROR
+  REFUND_DESTINATION_ERROR
+  REFUND_INCOMPLETE_ERROR
   REFUND_STATE_TRANSITION_ERROR
   PAYMENT_STATE_TRANSITION_ERROR
   FULFILLMENT_STATE_TRANSITION_ERROR
@@ -1717,6 +795,7 @@ type ConfigArgDefinition {
   label: String
   description: String
   ui: JSON
+  secret: Boolean
 }
 
 type ConfigurableOperation {
@@ -2445,6 +1524,7 @@ interface CustomField {
   internal: Boolean
   nullable: Boolean
   requiresPermission: [Permission!]
+  secret: Boolean
   deprecated: Boolean
   deprecationReason: String
   ui: JSON
@@ -2461,6 +1541,7 @@ type StringCustomFieldConfig implements CustomField {
   internal: Boolean
   nullable: Boolean
   requiresPermission: [Permission!]
+  secret: Boolean
   deprecated: Boolean
   deprecationReason: String
   pattern: String
@@ -2484,6 +1565,7 @@ type LocaleStringCustomFieldConfig implements CustomField {
   internal: Boolean
   nullable: Boolean
   requiresPermission: [Permission!]
+  secret: Boolean
   deprecated: Boolean
   deprecationReason: String
   pattern: String
@@ -2500,6 +1582,7 @@ type IntCustomFieldConfig implements CustomField {
   internal: Boolean
   nullable: Boolean
   requiresPermission: [Permission!]
+  secret: Boolean
   deprecated: Boolean
   deprecationReason: String
   min: Int
@@ -2518,6 +1601,7 @@ type FloatCustomFieldConfig implements CustomField {
   internal: Boolean
   nullable: Boolean
   requiresPermission: [Permission!]
+  secret: Boolean
   deprecated: Boolean
   deprecationReason: String
   min: Float
@@ -2536,6 +1620,7 @@ type BooleanCustomFieldConfig implements CustomField {
   internal: Boolean
   nullable: Boolean
   requiresPermission: [Permission!]
+  secret: Boolean
   deprecated: Boolean
   deprecationReason: String
   ui: JSON
@@ -2555,6 +1640,7 @@ type DateTimeCustomFieldConfig implements CustomField {
   internal: Boolean
   nullable: Boolean
   requiresPermission: [Permission!]
+  secret: Boolean
   deprecated: Boolean
   deprecationReason: String
   min: String
@@ -2573,6 +1659,7 @@ type RelationCustomFieldConfig implements CustomField {
   internal: Boolean
   nullable: Boolean
   requiresPermission: [Permission!]
+  secret: Boolean
   deprecated: Boolean
   deprecationReason: String
   entity: String!
@@ -2590,6 +1677,7 @@ type TextCustomFieldConfig implements CustomField {
   internal: Boolean
   nullable: Boolean
   requiresPermission: [Permission!]
+  secret: Boolean
   deprecated: Boolean
   deprecationReason: String
   ui: JSON
@@ -2605,6 +1693,7 @@ type LocaleTextCustomFieldConfig implements CustomField {
   internal: Boolean
   nullable: Boolean
   requiresPermission: [Permission!]
+  secret: Boolean
   deprecated: Boolean
   deprecationReason: String
   ui: JSON
@@ -2702,6 +1791,7 @@ type StructCustomFieldConfig implements CustomField {
   internal: Boolean
   nullable: Boolean
   requiresPermission: [Permission!]
+  secret: Boolean
   deprecated: Boolean
   deprecationReason: String
   ui: JSON
@@ -3644,6 +2734,12 @@ type Refund implements Node {
   adjustment: Money!
   total: Money!
   method: String
+
+  """
+  The refund destination code, if a non-default destination was used.
+  When null, the refund was directed to the original payment method.
+  """
+  destination: String
   state: String!
   transactionId: String
   reason: String
@@ -4028,6 +3124,7 @@ type Role implements Node {
   description: String!
   permissions: [Permission!]!
   channels: [Channel!]!
+  customFields: JSON
 }
 
 type RoleList implements PaginatedList {
@@ -4040,7 +3137,19 @@ type Seller implements Node {
   createdAt: DateTime!
   updatedAt: DateTime!
   name: String!
+  translations: [SellerTranslation!]!
   customFields: JSON
+}
+
+"""
+Holds a Seller's localized custom field values for one language.
+The Seller's own fields, such as `name`, are not translated.
+"""
+type SellerTranslation {
+  id: ID!
+  createdAt: DateTime!
+  updatedAt: DateTime!
+  languageCode: LanguageCode!
 }
 
 type ShippingMethod implements Node {
@@ -4139,6 +3248,1039 @@ type Zone implements Node {
   customFields: JSON
 }
 
+type Query {
+  administrators(options: AdministratorListOptions): AdministratorList!
+  administrator(id: ID!): Administrator
+  activeAdministrator: Administrator
+  apiKey(id: ID!): ApiKey
+  apiKeys(options: ApiKeyListOptions): ApiKeyList!
+
+  """Get a list of Assets"""
+  assets(options: AssetListOptions): AssetList!
+
+  """Get a single Asset by id"""
+  asset(id: ID!): Asset
+  me: CurrentUser
+  channels(options: ChannelListOptions): ChannelList!
+  channel(id: ID!): Channel
+  activeChannel: Channel!
+  collections(options: CollectionListOptions): CollectionList!
+
+  """
+  Get a Collection either by id or slug. If neither id nor slug is specified, an error will result.
+  """
+  collection(id: ID, slug: String): Collection
+  collectionFilters: [ConfigurableOperationDefinition!]!
+
+  """Used for real-time previews of the contents of a Collection"""
+  previewCollectionVariants(input: PreviewCollectionVariantsInput!, options: ProductVariantListOptions): ProductVariantList!
+  countries(options: CountryListOptions): CountryList!
+  country(id: ID!): Country
+  customerGroups(options: CustomerGroupListOptions): CustomerGroupList!
+  customerGroup(id: ID!): CustomerGroup
+  customers(options: CustomerListOptions): CustomerList!
+  customer(id: ID!): Customer
+
+  """Returns all configured EntityDuplicators."""
+  entityDuplicators: [EntityDuplicatorDefinition!]!
+  facets(options: FacetListOptions): FacetList!
+  facet(id: ID!): Facet
+  facetValues(options: FacetValueListOptions): FacetValueList!
+  facetValue(id: ID!): FacetValue
+  globalSettings: GlobalSettings!
+  job(jobId: ID!): Job
+  jobs(options: JobListOptions): JobList!
+  jobsById(jobIds: [ID!]!): [Job!]!
+  jobQueues: [JobQueue!]!
+  jobBufferSize(bufferIds: [String!]): [JobBufferSize!]!
+  order(id: ID!): Order
+  orders(options: OrderListOptions): OrderList!
+
+  """Returns a list of eligible shipping methods for the draft Order"""
+  eligibleShippingMethodsForDraftOrder(orderId: ID!): [ShippingMethodQuote!]!
+
+  """
+  Returns the available refund destinations for the given order.
+  This includes the default destination (original payment method) plus
+  any custom destinations registered via RefundDestinationStrategy.
+  """
+  refundDestinations(orderId: ID!): [RefundDestination!]!
+  paymentMethods(options: PaymentMethodListOptions): PaymentMethodList!
+  paymentMethod(id: ID!): PaymentMethod
+  paymentMethodEligibilityCheckers: [ConfigurableOperationDefinition!]!
+  paymentMethodHandlers: [ConfigurableOperationDefinition!]!
+  productOptionGroups(options: ProductOptionGroupListOptions): ProductOptionGroupList!
+  productOptionGroup(id: ID!): ProductOptionGroup
+  productOptions(options: ProductOptionListOptions, groupId: ID): ProductOptionList!
+  productOption(id: ID!): ProductOption
+  search(input: SearchInput!): SearchResponse!
+  pendingSearchIndexUpdates: Int!
+
+  """List Products"""
+  products(options: ProductListOptions): ProductList!
+
+  """
+  Get a Product either by id or slug. If neither id nor slug is specified, an error will result.
+  """
+  product(id: ID, slug: String): Product
+
+  """List ProductVariants either all or for the specific product."""
+  productVariants(options: ProductVariantListOptions, productId: ID): ProductVariantList!
+
+  """Get a ProductVariant by id"""
+  productVariant(id: ID!): ProductVariant
+  promotion(id: ID!): Promotion
+  promotions(options: PromotionListOptions): PromotionList!
+  promotionConditions: [ConfigurableOperationDefinition!]!
+  promotionActions: [ConfigurableOperationDefinition!]!
+  provinces(options: ProvinceListOptions): ProvinceList!
+  province(id: ID!): Province
+  roles(options: RoleListOptions): RoleList!
+  role(id: ID!): Role
+  scheduledTasks: [ScheduledTask!]!
+  sellers(options: SellerListOptions): SellerList!
+  seller(id: ID!): Seller
+
+  """
+  Get value for a specific key (automatically scoped based on field configuration)
+  """
+  getSettingsStoreValue(key: String!): JSON
+
+  """Get multiple key-value pairs (each automatically scoped)"""
+  getSettingsStoreValues(keys: [String!]!): JSON
+
+  """
+  Returns all registered settings store field definitions with their current values
+  """
+  settingsStoreFieldDefinitions: [SettingsStoreFieldDefinition!]!
+  shippingMethods(options: ShippingMethodListOptions): ShippingMethodList!
+  shippingMethod(id: ID!): ShippingMethod
+  shippingEligibilityCheckers: [ConfigurableOperationDefinition!]!
+  shippingCalculators: [ConfigurableOperationDefinition!]!
+  fulfillmentHandlers: [ConfigurableOperationDefinition!]!
+  testShippingMethod(input: TestShippingMethodInput!): TestShippingMethodResult!
+  testEligibleShippingMethods(input: TestEligibleShippingMethodsInput!): [ShippingMethodQuote!]!
+
+  """Generate slug for entity"""
+  slugForEntity(input: SlugForEntityInput!): String!
+  stockLocation(id: ID!): StockLocation
+  stockLocations(options: StockLocationListOptions): StockLocationList!
+  tag(id: ID!): Tag!
+  tags(options: TagListOptions): TagList!
+  taxCategories(options: TaxCategoryListOptions): TaxCategoryList!
+  taxCategory(id: ID!): TaxCategory
+  taxRates(options: TaxRateListOptions): TaxRateList!
+  taxRate(id: ID!): TaxRate
+  zones(options: ZoneListOptions): ZoneList!
+  zone(id: ID!): Zone
+  ownMarketAttendance(input: JSON): JSON!
+  ownVendorAttendance(input: JSON): JSON!
+  vendorMarketDiscovery(input: JSON): JSON!
+  applicantApplications(input: JSON): JSON!
+  ownMarketOperations(section: MarketOperationsSection!, occurrenceId: Int, input: JSON): JSON!
+  ownVendorBoothAssignments: JSON!
+  ownVendorLinkRequests: JSON!
+  ownVendorTaxSettings: VendorTaxSettings!
+  ownMarketPickupOptions(membershipId: ID!): [MarketPickupOption!]!
+  ownCommercePortion(orderId: ID!): CommercePortion!
+  ownCommercePortions(options: OwnOperationalOrderOptions): OwnOperationalOrderPage!
+  ownOccurrenceOperations(occurrenceId: ID!): [CommercePortion!]!
+  ownOccurrenceCustomerOperations(occurrenceId: ID!, options: OwnMarketPageOptions): MarketOperationalPage!
+  ownOrderRefunds(orderId: ID!): JSON
+  previewOwnOriginalUnitRefund(allocationId: ID!, unitIds: [ID!]!): JSON!
+  ownPaidPortion(allocationId: ID!): OwnPaidPortion!
+  ownVendorCoupon(id: ID!): OwnVendorCoupon!
+  ownProductSales(search: String, status: ProductSaleStatus, skip: Int): VendorProductSalePage!
+  ownProductSaleChoices: VendorProductSaleChoices!
+  ownProductSalePreview(input: ProductSaleInput!): VendorProductSalePreview!
+  ownCustomers(options: RelationshipPageOptions): VendorCustomerPage!
+  ownCustomerRelationship(id: ID!): VendorCustomerProjection!
+  ownCustomerPurchaseHistory(customerId: ID!, options: RelationshipPageOptions): VendorCustomerPurchasePage!
+  ownBoothInvoice(invoiceId: Int!): JSON!
+  stripePaymentReconciliation(limit: Int): JSON!
+  ownPaymentAccount(mode: StripeAccountMode!): OwnPaymentAccount
+  ownVendorEarningsPolicy(mode: StripeAccountMode!): OwnVendorEarningsPolicy!
+  ownPreorderFeeSettings: OwnPreorderFeeSettings!
+  ownCommunicationCounts(vendorId: ID, marketId: ID, medium: CommunicationMedium!, purpose: CommunicationPurpose!): CommunicationCounts!
+  platformRoleOnboardingReviewQueue: JSON!
+  ownBusinessTeamPolicy: BusinessTeamPolicy!
+  ownBusinessTeam(skip: Int): [BusinessTeamMember!]!
+  ownBusinessTeamMember(id: ID!): BusinessTeamMember
+  ownBusinessEmployeeInvitations(skip: Int): [BusinessEmployeeInvitation!]!
+  ownPackingOccurrences: JSON!
+  ownMarketPacking(occurrenceId: Int!): JSON!
+  ownPlatformAccountContexts: JSON!
+  ownVendorIdentity(id: ID): VendorIdentity!
+  ownVendorStorefront(id: ID!): VendorStorefront!
+  ownVendorMemberships(vendorId: ID): [VendorMembership!]!
+  ownResourceIdentity(type: IdentityResourceType!, id: ID!): ResourceIdentity!
+  ownVendorCategories: JSON!
+  ownVendorCategoryAssets(skip: Int): JSON!
+  authorizeStorefrontPreview(token: String!, host: String!, config: JSON!): JSON!
+  ownStorefrontWebsites(storefrontId: ID!, skip: Int, take: Int): JSON!
+  ownStorefrontWebsite(storefrontId: ID!, id: ID!): JSON!
+  ownStorefrontImages(skip: Int): JSON!
+  ownStorefrontProducts(search: String, ids: [ID!]): JSON!
+  ownStorefrontShowcaseCategories: JSON!
+  ownStorefrontThemeAssets(themeId: String!): JSON!
+  ownStorefrontLinks: JSON!
+  ownStorefrontAppearance: JSON!
+  ownFinanceOptions(timezone: String): JSON!
+  ownFinanceReport(input: JSON!): JSON!
+  ownFinanceExport(input: JSON!): JSON!
+  ownFinanceExpense(id: String!): JSON!
+  ownProductionCost(variantId: ID!): JSON!
+  ownPosCatalog(input: JSON): JSON!
+  ownPosContexts: JSON!
+  ownPosDrafts: JSON!
+  ownPosDraft(id: String!): JSON!
+  ownPosPaymentMethods: JSON!
+  ownPosPayment(draftId: String!): JSON
+  ownPosRecoverablePayments: JSON!
+  ownPosLatestSale: JSON
+  ownPosOrderPayment(orderId: ID!): JSON
+  ownSquareIntegration: JSON!
+  ownCloverIntegration: JSON!
+  ownMarketEligibleVendors(options: OwnMarketVendorDirectoryOptions): OwnMarketEligibleVendorPage!
+  ownMarketVendorMemberships(options: OwnMarketVendorOptions): OwnMarketMembershipPage!
+  ownMarketMembership(id: ID!): MarketOrganizerMembership!
+  ownMarketOccurrences(options: OwnMarketOccurrenceOptions): OwnMarketOccurrencePage!
+  ownMarketOccurrence(id: ID!): MarketSession!
+  ownMarketMembershipOccurrencePage(membershipId: ID!, options: OwnMarketOccurrenceOptions): OwnMarketOccurrencePage!
+  ownMarketMembershipParticipations(membershipId: ID!, options: OwnMarketPageOptions): OwnMarketParticipationPage!
+  ownMarketMembershipListings(membershipId: ID!, options: OwnMarketPageOptions): OwnMarketListingPage!
+  ownMarketListingPreview(id: ID!): MarketListingPreview!
+  ownMarketListings(options: OwnMarketListingOptions): OwnMarketListingApprovalPage!
+  ownMarketMembershipOfferings(membershipId: ID!, options: OwnMarketPageOptions): OwnMarketOfferingPage!
+  ownMarketOverviewSummary(options: OwnMarketOverviewOptions): OwnMarketOverviewSummary!
+  ownMarketOccurrenceGenerationStatus(jobId: ID!): OwnMarketGenerationStatus!
+  ownVendorManagedMarkets: [MarketDomain!]!
+  ownMarketIdentity: OwnMarketIdentity!
+  ownMarket(id: ID!): MarketDomain!
+  marketOccurrences(marketId: ID!, from: DateTime!, through: DateTime!): [MarketSession!]!
+  marketVendorMemberships(marketId: ID!): [MarketBusinessMembership!]!
+  ownMarketBusinessMemberships: [MarketBusinessMembership!]!
+  ownMarketMembershipOccurrences(membershipId: ID!, from: DateTime!, through: DateTime!): [MarketSession!]!
+  marketMembershipState(membershipId: ID!): MarketMembershipState!
+  marketOfferingDomainTimeEligible(participationId: ID!, variantId: ID!): Boolean!
+  ownPosProviders: JSON!
+  ownPosConnections: JSON!
+  ownPosHealth(connectionId: ID!): JSON!
+  ownPosMappings(connectionId: ID!): JSON!
+  ownFeatureAvailability(boundary: String!): OwnFeatureAvailability!
+  ownSubscription(subject: BillingSubjectInput!): OwnSaasSubscription
+  ownEntitlements(subject: BillingSubjectInput!): [OwnEntitlement!]!
+  ownUsage(subject: BillingSubjectInput!): [OwnEntitlement!]!
+  availableBillingOffers(subject: BillingSubjectInput!): [SaasOffer!]!
+  ownBusinessEmailCredits: BusinessEmailCredits!
+  ownBusinessEmailCreditActivity(filter: EmailCreditActivityFilter): EmailCreditActivityPage!
+  platformEmailCreditPackages: [PlatformCreditPackage!]!
+  ownEmailCreditOffers: OwnEmailCreditOffers!
+  ownEmailCreditPurchases(skip: Int, take: Int, paymentStatus: PlatformPurchasePaymentStatus): OwnEmailCreditPurchaseList!
+  ownEmailCreditPurchase(reference: String!): OwnEmailCreditPurchase!
+  ownEmailCreditCheckout(reference: String!): PlatformPurchaseCheckout!
+  ownBusinessEmailSender: BusinessEmailSenderSettings!
+  ownBusinessEmailPrefixStatus(prefix: String!): String!
+  ownBusinessEmailActivity(filter: BusinessEmailActivityFilter!): BusinessEmailActivityPage!
+  ownBusinessEmailOverview(range: BusinessEmailDateRange!): BusinessEmailOverview!
+  ownBusinessEmailActivityDetail(id: String!): BusinessEmailActivityDetail
+  ownEmailAutomations(filter: EmailAutomationFilter!): EmailAutomationList!
+  ownEmailAutomationHistory(id: ID!, page: EmailAutomationPage!): EmailAutomationExecutionList
+  ownEmailAutomationSummary: EmailAutomationSummary!
+  ownEmailAudienceMeta: EmailAudienceMeta!
+  ownEmailAudience(input: EmailAudiencePageInput!): EmailAudiencePage!
+  ownEmailAudienceContact(audience: EmailAudienceType!, reference: String!): EmailAudienceContactDetail
+  ownEmailAudienceFilterOptions(audience: EmailAudienceType!, field: String!, search: String, selected: ID, skip: Int): EmailAudienceFilterOptions!
+  ownEmailAudienceSegments(audience: EmailAudienceType!, skip: Int, take: Int): EmailAudienceSegments!
+  ownEmailAudienceSegment(id: ID!): EmailAudienceSegmentDetail
+  ownEmailCampaignMeta: EmailCampaignMeta!
+  ownEmailCampaigns(page: EmailCampaignPageInput): EmailCampaignList!
+  ownEmailCampaign(id: String!, skip: Int, take: Int): EmailCampaignDetail!
+  ownEmailCampaignReview(id: String!, revision: Int!): EmailCampaignReview!
+  ownMarketingEmailSettings: MarketingEmailSettings!
+  ownEmailTemplates: JSON!
+  ownEmailTemplate(key: String!): JSON!
+  ownEmailTemplatePreview(key: String!, config: JSON!): EmailTemplatePreview!
+  ownEmailTemplateImages(skip: Int): [EmailTemplateImage!]!
+  ownCampaignDesignOptions: [EmailDesignOption!]!
+  ownVendorAnalyticsTotals(vendorId: ID!, range: AnalyticsRangeInput!): VendorAnalyticsTotals!
+  ownVendorAnalyticsTrend(vendorId: ID!, range: AnalyticsRangeInput!): VendorAnalyticsPage!
+  ownVendorProductAnalytics(vendorId: ID!, range: AnalyticsRangeInput!, variantId: ID): VendorAnalyticsPage!
+  ownVendorMarketAnalytics(vendorId: ID!, range: AnalyticsRangeInput!): VendorAnalyticsPage!
+  ownVendorOccurrenceAnalytics(vendorId: ID!, range: AnalyticsRangeInput!, occurrenceId: ID): VendorAnalyticsPage!
+  ownMarketAnalytics(marketId: ID!, range: AnalyticsRangeInput!): MarketAnalyticsPage!
+  ownMarketOccurrenceAnalytics(marketId: ID!, range: AnalyticsRangeInput!, occurrenceId: ID): MarketAnalyticsPage!
+  ownVendorCommunicationAnalytics(vendorId: ID!, range: AnalyticsRangeInput!): CommunicationAnalyticsPage!
+  ownMarketCommunicationAnalytics(marketId: ID!, range: AnalyticsRangeInput!): CommunicationAnalyticsPage!
+  ownVendorCurrentInventory(vendorId: ID!, take: Int, after: String): AnalyticsInventoryPage!
+  platformAnalyticsTotals(range: AnalyticsRangeInput!): PlatformAnalyticsTotals!
+  platformAnalyticsTrend(range: AnalyticsRangeInput!): PlatformAnalyticsPage!
+  platformCommunicationAnalytics(range: AnalyticsRangeInput!): CommunicationAnalyticsPage!
+  platformAnalyticsHealth(range: AnalyticsRangeInput!): PlatformAnalyticsHealth!
+  platformAnalyticsSubscriptions(range: AnalyticsRangeInput!): AnalyticsSubscriptionPage!
+  platformAnalyticsUsage(range: AnalyticsRangeInput!): AnalyticsUsagePage!
+  platformAdminScope: PlatformAdminScope!
+  platformTestAccounts(options: PlatformTestAccountPageOptions): PlatformTestAccountPage!
+  platformTenants(options: PlatformTenantOptions): PlatformTenantPage!
+  platformTenant(kind: PlatformTenantKind!, id: ID!): PlatformTenantDetail!
+  platformStripeConnections(options: PlatformStripeConnectionOptions): PlatformStripeConnectionPage!
+  platformIntegrationReadiness: [IntegrationModuleStatus!]!
+  platformBillingCatalog(section: PlatformCatalogSection!, options: PlatformCatalogOptions): PlatformCatalogPage!
+  ownPaymentConfiguration(mode: PlatformPaymentMode!): OwnPaymentConfiguration!
+  ownPaymentAdminAccount(mode: PlatformPaymentMode!): AdminPaymentAccount
+  ownPosRuntime: OwnPosRuntime!
+  ownBillingConfiguration(subject: BillingSubjectInput!): OwnBillingConfiguration!
+  ownComplianceDocuments(skip: Int): JSON!
+  ownComplianceSummary(vendorIds: [Int!]): JSON!
+  ownAdvancedCompliance(input: JSON!): JSON!
+  ownNotificationPreferences: JSON!
+  ownMarketListingPublication(listingId: ID!): OwnListingPublication!
+  ownVendorCatalog(options: OwnCatalogOptions): OwnCatalogPage!
+  ownVendorProduct(productId: ID!): OwnCatalogProduct!
+  ownOperationalInventory(take: Int, after: ID, search: String): OwnOperationalInventoryPage!
+  ownListingPublication(listingId: ID!): OwnListingPublication!
+  vendorContactSubmissions(skip: Int!, status: String): JSON!
+  vendorContactSubmission(id: String!): JSON!
+  marketContactSubmissions(skip: Int!, status: String): JSON!
+  marketContactSubmission(id: String!): JSON!
+}
+
+type Mutation {
+  """Create a new Administrator"""
+  createAdministrator(input: CreateAdministratorInput!): Administrator!
+
+  """Update an existing Administrator"""
+  updateAdministrator(input: UpdateAdministratorInput!): Administrator!
+
+  """Update the active (currently logged-in) Administrator"""
+  updateActiveAdministrator(input: UpdateActiveAdministratorInput!): Administrator!
+
+  """Upload, replace or remove the active Administrator's profile picture"""
+  setActiveAdministratorAvatar(file: Upload): Administrator!
+
+  """Delete an Administrator"""
+  deleteAdministrator(id: ID!): DeletionResponse!
+
+  """Delete multiple Administrators"""
+  deleteAdministrators(ids: [ID!]!): [DeletionResponse!]!
+
+  """Assign a Role to an Administrator"""
+  assignRoleToAdministrator(administratorId: ID!, roleId: ID!): Administrator!
+
+  """
+  Generates a new API-Key and attaches it to an Administrator.
+  Returns the generated API-Key.
+  API-Keys cannot be viewed again after creation.
+  """
+  createApiKey(input: CreateApiKeyInput!): CreateApiKeyResult!
+
+  """Updates an API-Key"""
+  updateApiKey(input: UpdateApiKeyInput!): ApiKey!
+
+  """Deletes API-Keys"""
+  deleteApiKeys(ids: [ID!]!): [DeletionResponse!]!
+
+  """
+  Replaces the old with a new API-Key.
+  This is a convenience method to invalidate an API-Key without
+  deleting the underlying roles and permissions.
+  """
+  rotateApiKey(id: ID!): RotateApiKeyResult!
+
+  """Create a new Asset"""
+  createAssets(input: [CreateAssetInput!]!): [CreateAssetResult!]!
+
+  """Update an existing Asset"""
+  updateAsset(input: UpdateAssetInput!): Asset!
+
+  """Delete an Asset"""
+  deleteAsset(input: DeleteAssetInput!): DeletionResponse!
+
+  """Delete multiple Assets"""
+  deleteAssets(input: DeleteAssetsInput!): DeletionResponse!
+
+  """Assign assets to channel"""
+  assignAssetsToChannel(input: AssignAssetsToChannelInput!): [Asset!]!
+
+  """
+  Authenticates the user using the native authentication strategy. This mutation is an alias for authenticate({ native: { ... }})
+  
+  The `rememberMe` option applies when using cookie-based sessions, and if `true` it will set the maxAge of the session cookie
+  to 1 year.
+  """
+  login(username: String!, password: String!, rememberMe: Boolean): NativeAuthenticationResult!
+
+  """Authenticates the user using a named authentication strategy"""
+  authenticate(input: AuthenticationInput!, rememberMe: Boolean): AuthenticationResult!
+  logout: Success!
+
+  """
+  Requests a password reset email to be sent to the Administrator with the given email address. To
+  prevent leaking information about which email addresses exist, the mutation resolves to `Success`
+  even if no Administrator with that email address was found.
+  """
+  requestPasswordReset(emailAddress: String!): RequestPasswordResetResult
+
+  """
+  Resets an Administrator's password based on the provided token, which is obtained via the email
+  sent as a result of the `requestPasswordReset` mutation. Upon success, the Administrator will be
+  signed in.
+  """
+  resetPassword(token: String!, password: String!): ResetPasswordResult!
+
+  """Create a new Channel"""
+  createChannel(input: CreateChannelInput!): CreateChannelResult!
+
+  """Update an existing Channel"""
+  updateChannel(input: UpdateChannelInput!): UpdateChannelResult!
+
+  """Delete a Channel"""
+  deleteChannel(id: ID!): DeletionResponse!
+
+  """Delete multiple Channels"""
+  deleteChannels(ids: [ID!]!): [DeletionResponse!]!
+
+  """Create a new Collection"""
+  createCollection(input: CreateCollectionInput!): Collection!
+
+  """Update an existing Collection"""
+  updateCollection(input: UpdateCollectionInput!): Collection!
+
+  """Delete a Collection and all of its descendants"""
+  deleteCollection(id: ID!): DeletionResponse!
+
+  """Delete multiple Collections and all of their descendants"""
+  deleteCollections(ids: [ID!]!): [DeletionResponse!]!
+
+  """Move a Collection to a different parent or index"""
+  moveCollection(input: MoveCollectionInput!): Collection!
+
+  """Assigns Collections to the specified Channel"""
+  assignCollectionsToChannel(input: AssignCollectionsToChannelInput!): [Collection!]!
+
+  """Removes Collections from the specified Channel"""
+  removeCollectionsFromChannel(input: RemoveCollectionsFromChannelInput!): [Collection!]!
+
+  """Create a new Country"""
+  createCountry(input: CreateCountryInput!): Country!
+
+  """Update an existing Country"""
+  updateCountry(input: UpdateCountryInput!): Country!
+
+  """Delete a Country"""
+  deleteCountry(id: ID!): DeletionResponse!
+
+  """Delete multiple Countries"""
+  deleteCountries(ids: [ID!]!): [DeletionResponse!]!
+
+  """Create a new CustomerGroup"""
+  createCustomerGroup(input: CreateCustomerGroupInput!): CustomerGroup!
+
+  """Update an existing CustomerGroup"""
+  updateCustomerGroup(input: UpdateCustomerGroupInput!): CustomerGroup!
+
+  """Delete a CustomerGroup"""
+  deleteCustomerGroup(id: ID!): DeletionResponse!
+
+  """Delete multiple CustomerGroups"""
+  deleteCustomerGroups(ids: [ID!]!): [DeletionResponse!]!
+
+  """Add Customers to a CustomerGroup"""
+  addCustomersToGroup(customerGroupId: ID!, customerIds: [ID!]!): CustomerGroup!
+
+  """Remove Customers from a CustomerGroup"""
+  removeCustomersFromGroup(customerGroupId: ID!, customerIds: [ID!]!): CustomerGroup!
+
+  """
+  Create a new Customer. If a password is provided, a new User will also be created an linked to the Customer.
+  """
+  createCustomer(input: CreateCustomerInput!, password: String): CreateCustomerResult!
+
+  """Update an existing Customer"""
+  updateCustomer(input: UpdateCustomerInput!): UpdateCustomerResult!
+
+  """Delete a Customer"""
+  deleteCustomer(id: ID!): DeletionResponse!
+
+  """Deletes Customers"""
+  deleteCustomers(ids: [ID!]!): [DeletionResponse!]!
+
+  """
+  Create a new Address and associate it with the Customer specified by customerId
+  """
+  createCustomerAddress(customerId: ID!, input: CreateAddressInput!): Address!
+
+  """Update an existing Address"""
+  updateCustomerAddress(input: UpdateAddressInput!): Address!
+
+  """Update an existing Address"""
+  deleteCustomerAddress(id: ID!): Success!
+  addNoteToCustomer(input: AddNoteToCustomerInput!): Customer!
+  updateCustomerNote(input: UpdateCustomerNoteInput!): HistoryEntry!
+  deleteCustomerNote(id: ID!): DeletionResponse!
+
+  """
+  Manually mark a Customer's email address as verified, without the Customer having to use a
+  verification email.
+  
+  A Customer with no password set (as created by `createCustomer` without one) cannot log in.
+  Omitting `password` for such a Customer returns a `MissingPasswordError`. Passing one for a
+  Customer who already has a password returns a `PasswordAlreadySetError`.
+  
+  Two failures are outside the result union, because they describe a Customer the caller should
+  not have picked rather than a password they should correct: a Customer with no User at all (a
+  guest checkout), and a User whose only credential is external, which a password cannot be
+  stored on. Both throw.
+  """
+  verifyCustomerAccount(id: ID!, password: String): VerifyCustomerAccountResult!
+
+  """
+  Duplicate an existing entity using a specific EntityDuplicator.
+  Since v2.2.0.
+  """
+  duplicateEntity(input: DuplicateEntityInput!): DuplicateEntityResult!
+
+  """Create a new Facet"""
+  createFacet(input: CreateFacetInput!): Facet!
+
+  """Update an existing Facet"""
+  updateFacet(input: UpdateFacetInput!): Facet!
+
+  """Delete an existing Facet"""
+  deleteFacet(id: ID!, force: Boolean): DeletionResponse!
+
+  """Delete multiple existing Facets"""
+  deleteFacets(ids: [ID!]!, force: Boolean): [DeletionResponse!]!
+
+  """Create one or more FacetValues"""
+  createFacetValues(input: [CreateFacetValueInput!]!): [FacetValue!]!
+
+  """Create a single FacetValue"""
+  createFacetValue(input: CreateFacetValueInput!): FacetValue!
+
+  """Update one or more FacetValues"""
+  updateFacetValues(input: [UpdateFacetValueInput!]!): [FacetValue!]!
+
+  """Update a single FacetValue"""
+  updateFacetValue(input: UpdateFacetValueInput!): FacetValue!
+
+  """Delete one or more FacetValues"""
+  deleteFacetValues(ids: [ID!]!, force: Boolean): [DeletionResponse!]!
+
+  """Assigns Facets to the specified Channel"""
+  assignFacetsToChannel(input: AssignFacetsToChannelInput!): [Facet!]!
+
+  """Removes Facets from the specified Channel"""
+  removeFacetsFromChannel(input: RemoveFacetsFromChannelInput!): [RemoveFacetFromChannelResult!]!
+  updateGlobalSettings(input: UpdateGlobalSettingsInput!): UpdateGlobalSettingsResult!
+  importProducts(csvFile: Upload!): ImportInfo
+
+  """
+  Remove all settled jobs in the given queues older than the given date. Returns the number of jobs deleted.
+  """
+  removeSettledJobs(queueNames: [String!], olderThan: DateTime): Int!
+  cancelJob(jobId: ID!): Job!
+  flushBufferedJobs(bufferIds: [String!]): Success!
+  settlePayment(id: ID!): SettlePaymentResult!
+  cancelPayment(id: ID!): CancelPaymentResult!
+  addFulfillmentToOrder(input: FulfillOrderInput!): AddFulfillmentToOrderResult!
+  cancelOrder(input: CancelOrderInput!): CancelOrderResult!
+  refundOrder(input: RefundOrderInput!): RefundOrderResult!
+  settleRefund(input: SettleRefundInput!): SettleRefundResult!
+  addNoteToOrder(input: AddNoteToOrderInput!): Order!
+  updateOrderNote(input: UpdateOrderNoteInput!): HistoryEntry!
+  deleteOrderNote(id: ID!): DeletionResponse!
+  transitionOrderToState(id: ID!, state: String!): TransitionOrderToStateResult
+  transitionFulfillmentToState(id: ID!, state: String!): TransitionFulfillmentToStateResult!
+  transitionPaymentToState(id: ID!, state: String!): TransitionPaymentToStateResult!
+  setOrderCustomFields(input: UpdateOrderInput!): Order
+
+  """
+  Allows a different Customer to be assigned to an Order. Added in v2.2.0.
+  """
+  setOrderCustomer(input: SetOrderCustomerInput!): Order
+
+  """
+  Allows an Order to be modified after it has been completed by the Customer. The Order must first
+  be in the `Modifying` state.
+  """
+  modifyOrder(input: ModifyOrderInput!): ModifyOrderResult!
+
+  """
+  Used to manually create a new Payment against an Order.
+  This can be used by an Administrator when an Order is in the ArrangingPayment state.
+  
+  It is also used when a completed Order
+  has been modified (using `modifyOrder`) and the price has increased. The extra payment
+  can then be manually arranged by the administrator, and the details used to create a new
+  Payment.
+  """
+  addManualPaymentToOrder(input: ManualPaymentInput!): AddManualPaymentToOrderResult!
+
+  """Creates a draft Order"""
+  createDraftOrder: Order!
+
+  """Deletes a draft Order"""
+  deleteDraftOrder(orderId: ID!): DeletionResponse!
+
+  """Adds an item to the draft Order."""
+  addItemToDraftOrder(orderId: ID!, input: AddItemToDraftOrderInput!): UpdateOrderItemsResult!
+
+  """
+  Adjusts a draft OrderLine. If custom fields are defined on the OrderLine entity, a third argument 'customFields' of type `OrderLineCustomFieldsInput` will be available.
+  """
+  adjustDraftOrderLine(orderId: ID!, input: AdjustDraftOrderLineInput!): UpdateOrderItemsResult!
+
+  """Remove an OrderLine from the draft Order"""
+  removeDraftOrderLine(orderId: ID!, orderLineId: ID!): RemoveOrderItemsResult!
+  setCustomerForDraftOrder(orderId: ID!, customerId: ID, input: CreateCustomerInput): SetCustomerForDraftOrderResult!
+
+  """Sets the shipping address for a draft Order"""
+  setDraftOrderShippingAddress(orderId: ID!, input: CreateAddressInput!): Order!
+
+  """Sets the billing address for a draft Order"""
+  setDraftOrderBillingAddress(orderId: ID!, input: CreateAddressInput!): Order!
+
+  """Unsets the shipping address for a draft Order"""
+  unsetDraftOrderShippingAddress(orderId: ID!): Order!
+
+  """Unsets the billing address for a draft Order"""
+  unsetDraftOrderBillingAddress(orderId: ID!): Order!
+
+  """Allows any custom fields to be set for the active order"""
+  setDraftOrderCustomFields(orderId: ID!, input: UpdateOrderInput!): Order!
+
+  """Applies the given coupon code to the draft Order"""
+  applyCouponCodeToDraftOrder(orderId: ID!, couponCode: String!): ApplyCouponCodeResult!
+
+  """Removes the given coupon code from the draft Order"""
+  removeCouponCodeFromDraftOrder(orderId: ID!, couponCode: String!): Order
+
+  """
+  Sets the shipping method by id, which can be obtained with the `eligibleShippingMethodsForDraftOrder` query
+  """
+  setDraftOrderShippingMethod(orderId: ID!, shippingMethodId: ID!): SetOrderShippingMethodResult!
+
+  """Create existing PaymentMethod"""
+  createPaymentMethod(input: CreatePaymentMethodInput!): PaymentMethod!
+
+  """Update an existing PaymentMethod"""
+  updatePaymentMethod(input: UpdatePaymentMethodInput!): PaymentMethod!
+
+  """Delete a PaymentMethod"""
+  deletePaymentMethod(id: ID!, force: Boolean): DeletionResponse!
+
+  """Delete multiple PaymentMethods"""
+  deletePaymentMethods(ids: [ID!]!, force: Boolean): [DeletionResponse!]!
+
+  """Assigns PaymentMethods to the specified Channel"""
+  assignPaymentMethodsToChannel(input: AssignPaymentMethodsToChannelInput!): [PaymentMethod!]!
+
+  """Removes PaymentMethods from the specified Channel"""
+  removePaymentMethodsFromChannel(input: RemovePaymentMethodsFromChannelInput!): [PaymentMethod!]!
+
+  """Create a new ProductOptionGroup"""
+  createProductOptionGroup(input: CreateProductOptionGroupInput!): ProductOptionGroup!
+
+  """Update an existing ProductOptionGroup"""
+  updateProductOptionGroup(input: UpdateProductOptionGroupInput!): ProductOptionGroup!
+
+  """Delete a ProductOptionGroup"""
+  deleteProductOptionGroup(id: ID!, force: Boolean): DeletionResponse!
+
+  """Delete multiple ProductOptionGroups"""
+  deleteProductOptionGroups(ids: [ID!]!, force: Boolean): [DeletionResponse!]!
+
+  """Create a new ProductOption within a ProductOptionGroup"""
+  createProductOption(input: CreateProductOptionInput!): ProductOption!
+
+  """Create a new ProductOption within a ProductOptionGroup"""
+  updateProductOption(input: UpdateProductOptionInput!): ProductOption!
+
+  """Delete a ProductOption"""
+  deleteProductOption(id: ID!): DeletionResponse!
+
+  """Assigns ProductOptionGroups to the specified Channel"""
+  assignProductOptionGroupsToChannel(input: AssignProductOptionGroupsToChannelInput!): [ProductOptionGroup!]!
+
+  """Removes ProductOptionGroups from the specified Channel"""
+  removeProductOptionGroupsFromChannel(input: RemoveProductOptionGroupsFromChannelInput!): [RemoveProductOptionGroupFromChannelResult!]!
+  reindex: Job!
+  runPendingSearchIndexUpdates: Success!
+
+  """Create a new Product"""
+  createProduct(input: CreateProductInput!): Product!
+
+  """Update an existing Product"""
+  updateProduct(input: UpdateProductInput!): Product!
+
+  """Update multiple existing Products"""
+  updateProducts(input: [UpdateProductInput!]!): [Product!]!
+
+  """Delete a Product"""
+  deleteProduct(id: ID!): DeletionResponse!
+
+  """Delete multiple Products"""
+  deleteProducts(ids: [ID!]!): [DeletionResponse!]!
+
+  """Add an OptionGroup to a Product"""
+  addOptionGroupToProduct(productId: ID!, optionGroupId: ID!): Product!
+
+  """
+  Remove an OptionGroup from a Product. If the OptionGroup is in use by any ProductVariants
+  the mutation will return a ProductOptionInUseError, and the OptionGroup will not be removed.
+  Setting the `force` argument to `true` will override this and remove the OptionGroup anyway,
+  as well as removing any of the group's options from the Product's ProductVariants.
+  """
+  removeOptionGroupFromProduct(productId: ID!, optionGroupId: ID!, force: Boolean): RemoveOptionGroupFromProductResult!
+
+  """
+  Create a set of ProductVariants based on the OptionGroups assigned to the given Product
+  """
+  createProductVariants(input: [CreateProductVariantInput!]!): [ProductVariant]!
+
+  """Update existing ProductVariants"""
+  updateProductVariants(input: [UpdateProductVariantInput!]!): [ProductVariant]!
+
+  """Update an existing ProductVariant"""
+  updateProductVariant(input: UpdateProductVariantInput!): ProductVariant!
+
+  """Delete a ProductVariant"""
+  deleteProductVariant(id: ID!): DeletionResponse!
+
+  """Delete multiple ProductVariants"""
+  deleteProductVariants(ids: [ID!]!): [DeletionResponse!]!
+
+  """Assigns all ProductVariants of Product to the specified Channel"""
+  assignProductsToChannel(input: AssignProductsToChannelInput!): [Product!]!
+
+  """Removes all ProductVariants of Product from the specified Channel"""
+  removeProductsFromChannel(input: RemoveProductsFromChannelInput!): [Product!]!
+
+  """Assigns ProductVariants to the specified Channel"""
+  assignProductVariantsToChannel(input: AssignProductVariantsToChannelInput!): [ProductVariant!]!
+
+  """Removes ProductVariants from the specified Channel"""
+  removeProductVariantsFromChannel(input: RemoveProductVariantsFromChannelInput!): [ProductVariant!]!
+  createPromotion(input: CreatePromotionInput!): CreatePromotionResult!
+  updatePromotion(input: UpdatePromotionInput!): UpdatePromotionResult!
+  deletePromotion(id: ID!): DeletionResponse!
+  deletePromotions(ids: [ID!]!): [DeletionResponse!]!
+
+  """Assigns Promotions to the specified Channel"""
+  assignPromotionsToChannel(input: AssignPromotionsToChannelInput!): [Promotion!]!
+
+  """Removes Promotions from the specified Channel"""
+  removePromotionsFromChannel(input: RemovePromotionsFromChannelInput!): [Promotion!]!
+
+  """Create a new Province"""
+  createProvince(input: CreateProvinceInput!): Province!
+
+  """Update an existing Province"""
+  updateProvince(input: UpdateProvinceInput!): Province!
+
+  """Delete a Province"""
+  deleteProvince(id: ID!): DeletionResponse!
+
+  """Create a new Role"""
+  createRole(input: CreateRoleInput!): Role!
+
+  """Update an existing Role"""
+  updateRole(input: UpdateRoleInput!): Role!
+
+  """Delete an existing Role"""
+  deleteRole(id: ID!): DeletionResponse!
+
+  """Delete multiple Roles"""
+  deleteRoles(ids: [ID!]!): [DeletionResponse!]!
+  updateScheduledTask(input: UpdateScheduledTaskInput!): ScheduledTask!
+  runScheduledTask(id: String!): Success!
+
+  """Create a new Seller"""
+  createSeller(input: CreateSellerInput!): Seller!
+
+  """Update an existing Seller"""
+  updateSeller(input: UpdateSellerInput!): Seller!
+
+  """Delete a Seller"""
+  deleteSeller(id: ID!): DeletionResponse!
+
+  """Delete multiple Sellers"""
+  deleteSellers(ids: [ID!]!): [DeletionResponse!]!
+
+  """
+  Set a single key-value pair (automatically scoped based on field configuration)
+  """
+  setSettingsStoreValue(input: SettingsStoreInput!): SetSettingsStoreValueResult!
+
+  """
+  Set multiple key-value pairs in a transaction (each automatically scoped)
+  """
+  setSettingsStoreValues(inputs: [SettingsStoreInput!]!): [SetSettingsStoreValueResult!]!
+
+  """Create a new ShippingMethod"""
+  createShippingMethod(input: CreateShippingMethodInput!): ShippingMethod!
+
+  """Update an existing ShippingMethod"""
+  updateShippingMethod(input: UpdateShippingMethodInput!): ShippingMethod!
+
+  """Delete a ShippingMethod"""
+  deleteShippingMethod(id: ID!): DeletionResponse!
+
+  """Delete multiple ShippingMethods"""
+  deleteShippingMethods(ids: [ID!]!): [DeletionResponse!]!
+
+  """Assigns ShippingMethods to the specified Channel"""
+  assignShippingMethodsToChannel(input: AssignShippingMethodsToChannelInput!): [ShippingMethod!]!
+
+  """Removes ShippingMethods from the specified Channel"""
+  removeShippingMethodsFromChannel(input: RemoveShippingMethodsFromChannelInput!): [ShippingMethod!]!
+  createStockLocation(input: CreateStockLocationInput!): StockLocation!
+  updateStockLocation(input: UpdateStockLocationInput!): StockLocation!
+  deleteStockLocation(input: DeleteStockLocationInput!): DeletionResponse!
+  deleteStockLocations(input: [DeleteStockLocationInput!]!): [DeletionResponse!]!
+
+  """Assigns StockLocations to the specified Channel"""
+  assignStockLocationsToChannel(input: AssignStockLocationsToChannelInput!): [StockLocation!]!
+
+  """Removes StockLocations from the specified Channel"""
+  removeStockLocationsFromChannel(input: RemoveStockLocationsFromChannelInput!): [StockLocation!]!
+
+  """Create a new Tag"""
+  createTag(input: CreateTagInput!): Tag!
+
+  """Update an existing Tag"""
+  updateTag(input: UpdateTagInput!): Tag!
+
+  """Delete an existing Tag"""
+  deleteTag(id: ID!): DeletionResponse!
+
+  """Create a new TaxCategory"""
+  createTaxCategory(input: CreateTaxCategoryInput!): TaxCategory!
+
+  """Update an existing TaxCategory"""
+  updateTaxCategory(input: UpdateTaxCategoryInput!): TaxCategory!
+
+  """Deletes a TaxCategory"""
+  deleteTaxCategory(id: ID!): DeletionResponse!
+
+  """Deletes multiple TaxCategories"""
+  deleteTaxCategories(ids: [ID!]!): [DeletionResponse!]!
+
+  """Create a new TaxRate"""
+  createTaxRate(input: CreateTaxRateInput!): TaxRate!
+
+  """Update an existing TaxRate"""
+  updateTaxRate(input: UpdateTaxRateInput!): TaxRate!
+
+  """Delete a TaxRate"""
+  deleteTaxRate(id: ID!): DeletionResponse!
+
+  """Delete multiple TaxRates"""
+  deleteTaxRates(ids: [ID!]!): [DeletionResponse!]!
+
+  """Create a new Zone"""
+  createZone(input: CreateZoneInput!): Zone!
+
+  """Update an existing Zone"""
+  updateZone(input: UpdateZoneInput!): Zone!
+
+  """Delete a Zone"""
+  deleteZone(id: ID!): DeletionResponse!
+
+  """Delete a Zone"""
+  deleteZones(ids: [ID!]!): [DeletionResponse!]!
+
+  """Add members to a Zone"""
+  addMembersToZone(zoneId: ID!, memberIds: [ID!]!): Zone!
+
+  """Remove members from a Zone"""
+  removeMembersFromZone(zoneId: ID!, memberIds: [ID!]!): Zone!
+  marketAttendanceCommand(input: JSON!): JSON!
+  vendorSelfCheckIn(occurrenceId: Int!, expectedRevision: Int!): JSON!
+  applicantApplicationCommand(action: String!, input: JSON!): JSON!
+  marketOperationsCommand(input: MarketOperationsCommand!): JSON!
+  respondToVendorLink(id: Int!, expectedRevision: Int!, confirm: Boolean!): JSON!
+  correctMarketVendorLink(marketId: Int!, directoryId: Int!, expectedRevision: Int!, vendorId: Int, reason: String!): JSON!
+  saveOwnMarketPickupOption(membershipId: ID!, optionId: ID, input: MarketPickupOptionInput): [MarketPickupOption!]!
+  saveOwnVendorTaxSettings(input: VendorTaxSettingsInput!): VendorTaxSettings!
+  createOwnCatalogProduct(input: OwnCatalogProductInput!): CatalogCommandResult!
+  createOwnCatalogVariant(input: OwnCatalogVariantInput!): CatalogCommandResult!
+  updateOwnCatalogProduct(id: ID!, input: OwnCatalogProductInput!): CatalogCommandResult!
+  updateOwnCatalogVariant(id: ID!, input: OwnCatalogVariantMetadataInput!): CatalogCommandResult!
+  updateOwnVariantPrice(id: ID!, price: Int!): CatalogCommandResult!
+  publishMarketListing(listingId: ID!): MarketPublicationResult!
+  unpublishMarketListing(listingId: ID!): MarketPublicationResult!
+  configureOwnMarketStorefront(marketId: ID!, input: ConfigureVendorStorefrontInput!): MarketCatalogStorefront!
+  provisionMarketStorefront(marketId: ID!, input: ConfigureVendorStorefrontInput!): MarketCatalogStorefront!
+  adjustOwnPhysicalInventory(input: OwnInventoryAdjustmentInput!): InventoryCommandReceipt!
+  restockOwnPhysicalInventory(input: OwnInventoryAdjustmentInput!): InventoryCommandReceipt!
+  fulfillOwnExistingOrder(input: OwnOperationalInventoryInput!): InventoryCommandReceipt!
+  cancelOwnUnfulfilledQuantity(input: OwnOperationalInventoryInput!): InventoryCommandReceipt!
+  cancelOwnExistingFulfillment(input: OwnOperationalInventoryInput!): InventoryCommandReceipt!
+  createOwnVendorCoupon(input: OwnVendorCouponInput!): OwnVendorCoupon!
+  editOwnVendorCoupon(id: ID!, value: Int!, minimum: Int!, status: String!): OwnVendorCoupon!
+  requestOwnOriginalUnitRefund(input: OriginalUnitRefundInput!): OriginalUnitRefund!
+  retryOwnOriginalUnitRefund(id: ID!): OriginalUnitRefund!
+  saveOwnProductSale(input: ProductSaleInput!, publish: Boolean!, id: ID, revision: Int): VendorProductSale!
+  endOwnProductSale(id: ID!, revision: Int!, archive: Boolean!): VendorProductSale!
+  prepareBoothInvoicePayment(invoiceId: Int!): JSON!
+  boothInvoicePayment(invoiceId: Int!, action: String!, consent: String): JSON
+  beginOwnStripeOnboarding: StripeOAuthStart!
+  completeOwnStripeOnboarding(nonce: String!, refresh: Boolean!): StripeOAuthStart
+  ownStripeDashboard: String!
+  beginOwnStripeConnect(mode: StripeAccountMode!): StripeOAuthStart!
+  completeOwnStripeConnect(state: String!, code: String!): OwnPaymentAccount!
+  refreshOwnPaymentAccount(mode: StripeAccountMode!): OwnPaymentAccount!
+  disconnectOwnPaymentAccount(mode: StripeAccountMode!): OwnPaymentAccount!
+  saveOwnPreorderFeeSettings(input: OwnPreorderFeeInput!): OwnPreorderFeeSettings!
+  createOwnCommunicationCampaign(input: CommunicationCampaignInput!): CommunicationCampaignResult!
+  cancelOwnCommunicationCampaign(id: ID!): CommunicationCampaignResult!
+  reviewPlatformRoleOnboarding(id: ID!, revision: Int!, decision: String!, slug: String!, note: String!): JSON!
+  platformSignOut(everywhere: Boolean = false): Boolean!
+  exchangePlatformAdminHandoff(code: String!, correlation: String!): Boolean!
+  inviteBusinessEmployee(input: InviteBusinessEmployeeInput!): BusinessEmployeeInvitation!
+  resendBusinessEmployeeInvitation(id: ID!): BusinessEmployeeInvitation!
+  cancelBusinessEmployeeInvitation(id: ID!): BusinessEmployeeInvitation!
+  changeBusinessEmployee(input: ChangeBusinessEmployeeInput!): Boolean!
+  updateOwnMarketPacking(input: VendorPackingCommandInput!): JSON!
+  provisionVendorIdentity(input: ProvisionVendorIdentityInput!): VendorIdentity!
+  setVendorMembership(input: SetVendorMembershipInput!): VendorMembership!
+  revokeOwnVendorMembership(id: ID!): VendorMembership!
+  configureOwnVendorStorefront(input: ConfigureVendorStorefrontInput!): VendorStorefront!
+  provisionVendorStorefront(vendorId: ID!, channelId: ID!, input: ConfigureVendorStorefrontInput!): VendorStorefront!
+  assignProtectedOwnership(type: OwnershipAssignmentType!, resourceId: ID!, vendorId: ID!, purpose: String!): Boolean!
+  setProtectedCanonicalSource(variantId: ID!, sourceId: ID!, purpose: String!): Boolean!
+  saveOwnVendorCategory(input: JSON!): JSON!
+  deleteOwnVendorCategory(id: ID!): Boolean!
+  uploadOwnVendorCategoryImage(input: JSON!, file: Upload!): JSON!
+  uploadOwnStorefrontImage(input: JSON!, file: Upload!): JSON!
+  createStorefrontWebsite(storefrontId: ID!, name: String!, templateId: String!, sourceId: ID): JSON!
+  changeStorefrontWebsite(storefrontId: ID!, id: ID!, version: Int!, action: String!, input: JSON, publicationVersion: Int, templateConfig: JSON): JSON!
+  startStorefrontPreview(id: ID!, websiteId: ID): JSON!
+  saveOwnStorefrontAppearance(id: ID!, version: Int!, config: JSON!): JSON!
+  publishOwnStorefrontAppearance(id: ID!, version: Int!): JSON!
+  saveOwnFinanceExpense(input: JSON!): JSON!
+  setOwnProductionCost(input: JSON!): JSON!
+  createOwnCostedVariant(input: JSON!): JSON!
+  uploadOwnFinanceReceipt(input: JSON!, file: Upload!): JSON!
+  downloadOwnFinanceReceipt(id: String!): JSON!
+  startOwnPosDraft(key: String!, occurrenceId: ID, variantId: ID): JSON!
+  commandOwnPosDraft(id: String!, version: Int!, key: String!, input: JSON!): JSON!
+  setOwnPosFavorite(productId: ID!, value: Boolean!): Boolean!
+  payOwnPosSale(input: JSON!): JSON!
+  reconcileOwnPosPayment(id: String!): JSON!
+  refundOwnPosSale(id: String!, input: JSON!): JSON!
+  retryOwnPosRefund(id: String!, refundId: ID!): JSON!
+  beginOwnSquareConnection: JSON!
+  completeOwnSquareConnection(state: String!, code: String!): JSON!
+  importOwnSquareSandbox: JSON!
+  disconnectOwnSquare: JSON!
+  selectOwnSquareLocation(id: String!): JSON!
+  addOwnSquareTerminal(input: JSON!): JSON!
+  commandOwnSquareTerminal(id: String!, action: String!): JSON!
+  cancelOwnSquarePayment(id: String!): JSON!
+  reconcileOwnSquareMobileCallback(state: String!, transactionId: String): JSON!
+  beginOwnCloverConnection: JSON!
+  finishOwnCloverConnection(state: String!): JSON!
+  completeOwnCloverConnection(state: String!, code: String!, merchantId: String!, clientId: String!): JSON!
+  disconnectOwnClover: JSON!
+  addOwnCloverDevice(input: JSON!): JSON!
+  commandOwnCloverDevice(id: String!, action: String!): JSON!
+  cancelOwnCloverPayment(id: String!): JSON!
+  controlOwnCloverPayment(id: String!, outcome: String!): JSON!
+  createOwnPosNativeHandoff(input: JSON!): JSON!
+  ownPosNativeAction(input: JSON!): JSON!
+  createVendorManagedMarket(input: VendorManagedMarketInput!): MarketDomain!
+  provisionMarket(input: ProvisionMarketInput!): MarketDomain!
+  setMarketAdminMembership(marketId: ID!, principalId: ID!, status: VendorMembershipStatus!): MarketAdminMembership!
+  configureOwnMarket(input: ConfigureMarketInput!): MarketDomain!
+  reviseMarketRecurrence(marketId: ID!, expectedVersion: Int!, recurrence: WeeklyRecurrenceInput): MarketDomain!
+  saveMarketSchedule(marketId: ID!, expectedVersion: Int!, schedule: MarketScheduleInput!): MarketDomain!
+  deleteMarketSchedule(marketId: ID!, expectedVersion: Int!, scheduleId: String!): MarketDomain!
+  generateMarketOccurrences(marketId: ID!, from: String!, through: String!, scheduleIds: [String!]): [MarketSession!]!
+  enqueueMarketOccurrenceGeneration(marketId: ID!, from: String!, through: String!): MarketGenerationJob!
+  createManualMarketOccurrence(marketId: ID!, scheduleDate: String!, generationKey: String!, input: MarketSessionInput!): MarketSession!
+  reviseMarketOccurrence(id: ID!, expectedVersion: Int!, input: MarketSessionInput!): MarketSession!
+  cancelMarketOccurrence(id: ID!, expectedVersion: Int!): MarketSession!
+  setMarketVendorMembership(marketId: ID!, vendorId: ID!, status: MarketBusinessMembershipStatus!, expectedVersion: Int): MarketBusinessMembership!
+  requestOwnMarketMembership(marketId: ID!, expectedVersion: Int): MarketBusinessMembership!
+  configureOwnMarketMembershipDefault(id: ID!, expectedVersion: Int!, rule: MarketPreorderRuleInput): MarketBusinessMembership!
+  configureOwnMarketMembershipAutoEnroll(id: ID!, expectedVersion: Int!, enabled: Boolean!): MarketBusinessMembership!
+  configureMarketParticipation(input: MarketAttendanceInput!): MarketAttendance!
+  requestOwnMarketListing(membershipId: ID!, variantId: ID!): MarketVariantListing!
+  approveMarketListing(id: ID!, expectedVersion: Int!, status: MarketListingApprovalStatus!): MarketVariantListing!
+  configureMarketOffering(input: MarketOfferingInput!): MarketVariantOffering!
+  rematerializeMarketOfferingWindow(id: ID!, expectedVersion: Int!): MarketVariantOffering!
+  beginOwnPosAuthorization(input: BeginPosAuthorizationInput!): JSON!
+  completeOwnPosAuthorization(input: CompletePosAuthorizationInput!): JSON!
+  connectOwnPosPartner(providerCode: String!, mode: PosMode!, accountId: String!): JSON!
+  revokeOwnPosConnection(connectionId: ID!): JSON!
+  confirmOwnPosMapping(input: ConfirmPosMappingInput!): JSON!
+  configureOwnPosPolicies(connectionId: ID!, expectedVersion: Int!, policies: JSON!): JSON!
+  discoverOwnPosLocations(connectionId: ID!): JSON!
+  discoverOwnPosCatalog(connectionId: ID!, cursor: String): JSON!
+  importOwnPosCatalogItem(connectionId: ID!, externalId: String!, locationId: String!, operationKey: String!): JSON!
+  syncOwnPos(connectionId: ID!, stream: PosStream!, operationKey: String!): JSON!
+  importOwnPosCatalog(connectionId: ID!, locationId: String!, operationKey: String!): JSON!
+  beginSubscriptionCheckout(subject: BillingSubjectInput!, offerId: ID!, providerCode: String!, mode: String!, key: String!): BillingSession
+  createBillingPortalSession(subject: BillingSubjectInput!, key: String!): BillingSession
+  requestSubscriptionChange(subject: BillingSubjectInput!, offerId: ID!, key: String!): BillingSession
+  cancelSubscription(subject: BillingSubjectInput!, key: String!): BillingSession
+  createSaasPlan(code: String!, displayName: String!, description: String): SaasPlanResult!
+  createSaasPlanVersion(planId: ID!, versionNumber: Int!, policyVersion: String!): SaasVersionResult!
+  setDraftSaasRule(input: SaasRuleInput!): SaasRuleResult!
+  publishSaasPlanVersion(id: ID!): SaasVersionResult!
+  setDefaultSaasPlanVersion(planId: ID!, versionId: ID!): SaasPlanResult!
+  registerSaasFeature(code: String!): SaasDefinitionResult!
+  editSaasPlan(id: ID!, displayName: String!, status: String!): SaasPlanResult!
+  retireSaasPlanVersion(id: ID!): SaasVersionResult!
+  createSaasBillingOffer(input: SaasOfferInput!): SaasOffer!
+  mapSaasBillingOffer(offerId: ID!, providerCode: String!, mode: String!, externalPriceId: String!): SaasDefinitionResult!
+  createSaasUsageMetric(input: SaasMetricInput!): SaasDefinitionResult!
+  createSaasAccessPolicy(code: String!, version: String!, stateAccess: JSON!): SaasDefinitionResult!
+  createSaasChangePolicy(input: SaasChangePolicyInput!): SaasDefinitionResult!
+  assignInternalSaasSubscription(subject: BillingSubjectInput!, offerId: ID!): OwnSaasSubscription!
+  migrateInternalSaasSubscription(subscriptionId: ID!, offerId: ID!, key: String!): SaasDefinitionResult!
+  grantSaasEntitlementOverride(input: SaasOverrideInput!): SaasDefinitionResult!
+  revokeSaasEntitlementOverride(id: ID!): SaasDefinitionResult!
+  savePlatformEmailCreditPackage(input: SavePlatformCreditPackageInput!): PlatformCreditPackage!
+  startEmailCreditPurchase(input: StartEmailCreditPurchaseInput!): PlatformPurchaseCheckout!
+  resumeEmailCreditCheckout(reference: String!): PlatformPurchaseCheckout!
+  updateOwnBusinessEmailSender(input: BusinessSenderCommand!): String!
+  ownEmailAutomationCommand(input: EmailAutomationCommandInput!): EmailAutomationCommandResult!
+  saveOwnEmailAudienceSegment(input: EmailAudienceSegmentInput!): EmailAudienceSegment!
+  archiveOwnEmailAudienceSegment(id: ID!, revision: Int!): Boolean!
+  withdrawOwnEmailAudienceConsent(audience: EmailAudienceType!, reference: String!, purpose: CommunicationPurpose!): Boolean!
+  saveOwnEmailCampaign(input: EmailCampaignDraftInput!): EmailCampaignDraftRef!
+  duplicateOwnEmailCampaign(id: String!): EmailCampaignDraftRef!
+  changeOwnEmailCampaign(id: String!, action: EmailCampaignAction!): Boolean!
+  confirmOwnEmailCampaign(id: String!, revision: Int!, reviewToken: String!, quietHoursAcknowledged: Boolean): EmailCampaignConfirmation!
+  releaseDeferredOwnEmailCampaign(id: String!, revision: Int!, quietHoursAcknowledged: Boolean!): Boolean!
+  saveOwnMarketingMailingAddress(revision: Int!, address: MarketingMailingAddressInput, confirmed: Boolean!): Boolean!
+  saveOwnEmailTemplate(key: String!, revision: Int!, config: JSON!, name: String): EmailTemplateSaveResult!
+  publishOwnEmailTemplate(key: String!, revision: Int!): EmailTemplatePublishResult!
+  resetOwnEmailTemplate(key: String!, revision: Int!): EmailTemplateSaveResult!
+  createOwnCampaignDesign(name: String!, from: String): String!
+  archiveOwnCampaignDesign(key: String!): Boolean!
+  sendOwnEmailTemplateTest(key: String!): String!
+  uploadOwnEmailTemplateImage(input: JSON!, file: Upload!): JSON!
+  rebuildAnalytics: AnalyticsRebuildResult!
+  reconcileAnalytics: AnalyticsReconciliationResult!
+  platformBeginStripeConnect(target: PlatformStripeBusinessInput!): PlatformStripeOAuthStart!
+  platformCompleteStripeConnect(state: String!, code: String, cancelled: Boolean!): PlatformStripeOAuthCompletion!
+  platformRefreshStripeConnection(target: PlatformStripeBusinessInput!): AdminPaymentAccount!
+  platformCreateTestAccount(input: PlatformCreateTestAccountInput!, password: String!, confirmPassword: String!): PlatformCreateTestAccountResult!
+  platformProvisionVendor(input: PlatformProvisionVendorInput!): PlatformTenantSummary!
+  platformProvisionMarket(input: PlatformProvisionMarketInput!): PlatformTenantSummary!
+  uploadComplianceDocument(input: JSON!, file: Upload!): JSON!
+  complianceDocumentCommand(input: ComplianceCommandInput!): JSON!
+  downloadComplianceDocument(fileId: String!): JSON!
+  setOwnNotificationPreferences(input: JSON!): JSON!
+  setVendorContactRead(id: String!, read: Boolean!): JSON!
+  setMarketContactRead(id: String!, read: Boolean!): JSON!
+}
+
 input AdministratorListOptions {
   """Skips the first n results, for use in pagination"""
   skip: Int
@@ -4192,6 +4334,7 @@ type Administrator implements Node {
   firstName: String!
   lastName: String!
   emailAddress: String!
+  avatar: Asset
   user: User!
   customFields: JSON
 }
@@ -4411,9 +4554,56 @@ input AuthenticationInput {
   native: NativeAuthInput
 }
 
+"""
+Returned if the token used to reset an Administrator's password is either
+invalid or does not match any expected tokens.
+"""
+type PasswordResetTokenInvalidError implements ErrorResult {
+  errorCode: ErrorCode!
+  message: String!
+}
+
+"""
+Returned if the token used to reset an Administrator's password is valid, but has
+expired according to the `verificationTokenDuration` setting in the AuthOptions.
+"""
+type PasswordResetTokenExpiredError implements ErrorResult {
+  errorCode: ErrorCode!
+  message: String!
+}
+
+"""
+Returned when attempting to register or verify a customer account without a password, when one is required.
+"""
+type MissingPasswordError implements ErrorResult {
+  errorCode: ErrorCode!
+  message: String!
+}
+
+"""
+Returned when attempting to register or verify a customer account where the given password fails password validation.
+"""
+type PasswordValidationError implements ErrorResult {
+  errorCode: ErrorCode!
+  message: String!
+  validationErrorMessage: String!
+}
+
+"""
+Returned when attempting to verify a customer account with a password, when a password has already been set.
+"""
+type PasswordAlreadySetError implements ErrorResult {
+  errorCode: ErrorCode!
+  message: String!
+}
+
 union NativeAuthenticationResult = CurrentUser | InvalidCredentialsError | NativeAuthStrategyError
 
 union AuthenticationResult = CurrentUser | InvalidCredentialsError
+
+union RequestPasswordResetResult = Success | NativeAuthStrategyError
+
+union ResetPasswordResult = CurrentUser | PasswordResetTokenInvalidError | PasswordResetTokenExpiredError | PasswordValidationError | NativeAuthStrategyError
 
 type ChannelList implements PaginatedList {
   items: [Channel!]!
@@ -4682,9 +4872,11 @@ input UpdateCustomerNoteInput {
   note: String!
 }
 
-union CreateCustomerResult = Customer | EmailAddressConflictError
+union CreateCustomerResult = Customer | EmailAddressConflictError | PasswordValidationError
 
 union UpdateCustomerResult = Customer | EmailAddressConflictError
+
+union VerifyCustomerAccountResult = Customer | MissingPasswordError | PasswordAlreadySetError | PasswordValidationError
 
 type EntityDuplicatorDefinition {
   code: String!
@@ -5104,6 +5296,55 @@ input RefundOrderInput {
   amount: Money
   paymentId: ID!
   reason: String
+
+  """
+  Optional refund destination code. When omitted, refunds to the original
+  payment method. Use the `refundDestinations` query to discover available
+  destinations for an order.
+  
+  Ignored when `targets` is specified.
+  """
+  destination: String
+
+  """
+  Splits the refund across multiple payments and/or refund destinations. The sum of the
+  `amount` of each target is the total amount refunded, and the top-level `amount` and
+  `destination` fields are ignored.
+  
+  All targets are validated before any refund is created, and every target must draw on a
+  Payment in the `Settled` state. If a target fails once earlier targets have already been
+  refunded, the Refunds created for the earlier targets are kept and a `RefundIncompleteError`
+  is returned.
+  """
+  targets: [RefundTargetInput!]
+}
+
+"""
+Specifies a single portion of a refund: how much to refund, which Payment's refundable
+balance it is drawn from, and where the funds are directed.
+"""
+input RefundTargetInput {
+  """
+  The Payment whose refundable balance is drawn on. Defaults to the top-level `paymentId`
+  of the RefundOrderInput when omitted.
+  """
+  paymentId: ID
+
+  """The amount to refund to this target."""
+  amount: Money!
+
+  """
+  The refund destination code. When omitted, the funds are refunded to the original
+  payment method.
+  """
+  destination: String
+
+  """
+  Arbitrary configuration passed to the RefundDestinationStrategy's `createRefund()` method,
+  for example an expiry date for a store credit refund. Has no effect when `destination`
+  is omitted.
+  """
+  arguments: JSON
 }
 
 input OrderLineInput {
@@ -5335,6 +5576,36 @@ type RefundAmountError implements ErrorResult {
   maximumRefundable: Int!
 }
 
+"""
+Returned if the specified refund destination does not exist, or is not available for the specified Payment
+"""
+type RefundDestinationError implements ErrorResult {
+  errorCode: ErrorCode!
+  message: String!
+  destinationCode: String!
+}
+
+"""
+Returned when a refund split over several `targets` fails after one or more of the earlier
+targets have already been refunded. The Refunds created before the failure are kept, since their
+funds may already have been moved, and are listed in `refunds`.
+"""
+type RefundIncompleteError implements ErrorResult {
+  errorCode: ErrorCode!
+  message: String!
+
+  """
+  The Refunds created by this operation, including one whose state transition failed.
+  """
+  refunds: [Refund!]!
+
+  """
+  The zero-based index of the target in `RefundOrderInput.targets` which failed.
+  """
+  failedTargetIndex: Int!
+  failureReason: String!
+}
+
 """Returned when there is an error in transitioning the Refund state"""
 type RefundStateTransitionError implements ErrorResult {
   errorCode: ErrorCode!
@@ -5403,6 +5674,19 @@ type ManualPaymentStateError implements ErrorResult {
   message: String!
 }
 
+"""Represents an available refund destination for an order."""
+type RefundDestination {
+  code: String!
+  description: String!
+
+  """
+  The IDs of the Payments on this Order for which this destination is available, as
+  determined by the strategy's `isAvailable()` method. A refund to this destination must
+  draw its balance from one of these Payments.
+  """
+  availableForPaymentIds: [ID!]!
+}
+
 union TransitionOrderToStateResult = Order | OrderStateTransitionError
 
 union SettlePaymentResult = Payment | SettlePaymentError | PaymentStateTransitionError | OrderStateTransitionError
@@ -5413,7 +5697,7 @@ union AddFulfillmentToOrderResult = Fulfillment | EmptyOrderLineSelectionError |
 
 union CancelOrderResult = Order | EmptyOrderLineSelectionError | QuantityTooGreatError | MultipleOrderError | CancelActiveOrderError | OrderStateTransitionError
 
-union RefundOrderResult = Refund | QuantityTooGreatError | NothingToRefundError | OrderStateTransitionError | MultipleOrderError | PaymentOrderMismatchError | RefundOrderStateError | AlreadyRefundedError | RefundStateTransitionError | RefundAmountError
+union RefundOrderResult = Refund | QuantityTooGreatError | NothingToRefundError | OrderStateTransitionError | MultipleOrderError | PaymentOrderMismatchError | RefundOrderStateError | AlreadyRefundedError | RefundStateTransitionError | RefundAmountError | RefundDestinationError | RefundIncompleteError
 
 union SettleRefundResult = Refund | RefundStateTransitionError
 
@@ -5976,6 +6260,7 @@ input CreateRoleInput {
   description: String!
   permissions: [Permission!]!
   channelIds: [ID!]
+  customFields: JSON
 }
 
 input UpdateRoleInput {
@@ -5984,6 +6269,7 @@ input UpdateRoleInput {
   description: String
   permissions: [Permission!]
   channelIds: [ID!]
+  customFields: JSON
 }
 
 input UpdateScheduledTaskInput {
@@ -5996,6 +6282,7 @@ type ScheduledTask {
   description: String!
   schedule: String!
   scheduleDescription: String!
+  timezone: String
   lastExecutedAt: DateTime
   nextExecutionAt: DateTime
   isRunning: Boolean!
@@ -6027,14 +6314,22 @@ input SellerListOptions {
   filterOperator: LogicalOperator
 }
 
+input SellerTranslationInput {
+  id: ID
+  languageCode: LanguageCode!
+  customFields: JSON
+}
+
 input CreateSellerInput {
   name: String!
+  translations: [SellerTranslationInput!]
   customFields: JSON
 }
 
 input UpdateSellerInput {
   id: ID!
   name: String
+  translations: [SellerTranslationInput!]
   customFields: JSON
 }
 
@@ -7067,6 +7362,7 @@ type CustomFields {
   Promotion: [CustomFieldConfig!]!
   Refund: [CustomFieldConfig!]!
   Region: [CustomFieldConfig!]!
+  Role: [CustomFieldConfig!]!
   Seller: [CustomFieldConfig!]!
   Session: [CustomFieldConfig!]!
   ShippingLine: [CustomFieldConfig!]!
@@ -7235,17 +7531,6 @@ type InventoryCommandReceipt {
   fulfillmentId: ID
 }
 
-type MarketPickupOption {
-  id: ID!
-  name: String!
-  instructions: String!
-}
-
-input MarketPickupOptionInput {
-  name: String!
-  instructions: String!
-}
-
 type VendorTaxMarket {
   id: ID!
   name: String!
@@ -7268,6 +7553,17 @@ input VendorTaxSettingsInput {
   defaultRate: Float
   version: Int!
   markets: [VendorTaxMarketInput!]!
+}
+
+type MarketPickupOption {
+  id: ID!
+  name: String!
+  instructions: String!
+}
+
+input MarketPickupOptionInput {
+  name: String!
+  instructions: String!
 }
 
 type CommercePickupPromise {
@@ -7354,6 +7650,7 @@ type OwnedPickupOption {
   methodId: ID!
   vendorId: ID!
   name: String!
+  instructions: String
   price: Int!
   currencyCode: CurrencyCode!
 }
@@ -7476,6 +7773,95 @@ input OwnVendorCouponInput {
   value: Int!
   minimum: Int
   eligibleVariantIds: [ID!]
+}
+
+enum ProductSaleKind {
+  PERCENTAGE
+  FIXED
+}
+
+enum ProductSaleStatus {
+  DRAFT
+  SCHEDULED
+  ACTIVE
+  ENDED
+  CANCELLED
+  ARCHIVED
+}
+
+enum ProductSaleContext {
+  ALL
+  VENDOR_STOREFRONT
+  MARKET_PICKUP
+}
+
+enum ProductSaleScope {
+  ALL
+  PRODUCTS
+  VARIANTS
+  CATEGORIES
+}
+
+input ProductSaleInput {
+  name: String!
+  label: String
+  kind: ProductSaleKind!
+  value: Int!
+  currency: CurrencyCode!
+  context: ProductSaleContext!
+  scope: ProductSaleScope!
+  scopeIds: [ID!]
+  occurrenceIds: [ID!]
+  localStart: String!
+  localEnd: String!
+  timezone: String!
+}
+
+type VendorProductSale {
+  id: ID!
+  revision: Int!
+  name: String!
+  label: String
+  kind: ProductSaleKind!
+  value: Int!
+  currency: CurrencyCode!
+  context: ProductSaleContext!
+  scope: ProductSaleScope!
+  scopeIds: [ID!]!
+  occurrenceIds: [ID!]!
+  startsAt: DateTime!
+  endsAt: DateTime!
+  timezone: String!
+  status: ProductSaleStatus!
+}
+
+type VendorProductSalePage {
+  items: [VendorProductSale!]!
+  totalItems: Int!
+}
+
+type VendorProductSaleOccurrence {
+  id: ID!
+  market: String!
+  date: String!
+}
+
+type VendorProductSaleChoices {
+  currency: CurrencyCode!
+  occurrences: [VendorProductSaleOccurrence!]!
+}
+
+type VendorProductSaleSample {
+  variantId: ID!
+  name: String!
+  regular: Int!
+  price: Int!
+  currency: CurrencyCode!
+}
+
+type VendorProductSalePreview {
+  items: [VendorProductSaleSample!]!
+  invalid: Int!
 }
 
 input RelationshipPageOptions {
@@ -7613,6 +7999,10 @@ enum CommunicationPurpose {
   RESTOCK
   VENDOR_ANNOUNCEMENT
   MARKET_ANNOUNCEMENT
+  APPLICATION_OPPORTUNITY
+  LOYALTY_NOTIFICATION
+  PURCHASE_REMINDER
+  SALES_AND_PROMOTIONS
 }
 
 type CommunicationPreference {
@@ -8007,7 +8397,9 @@ input OwnMarketVendorOptions {
   status: MarketBusinessMembershipStatus
 }
 
-"""Listing approval status: pending, approved or withdrawn (shown as denied)."""
+"""
+Listing approval status: pending, approved or withdrawn (shown as denied).
+"""
 input OwnMarketListingOptions {
   take: Int
   skip: Int
@@ -8427,6 +8819,7 @@ input SaasRuleInput {
   unlimited: Boolean!
   metricId: ID
   allowanceAmount: Int
+  emailLowThreshold: Int
   windowPolicy: String
   policyVersion: String!
 }
@@ -8478,12 +8871,1030 @@ input SaasOverrideInput {
   unlimited: Boolean!
   metricId: ID
   allowanceAmount: Int
+  emailLowThreshold: Int
   windowPolicy: String
   policyVersion: String!
   startsAt: DateTime!
   endsAt: DateTime
   reasonCode: String!
   source: String!
+}
+
+enum EmailCreditCapacityState {
+  UNAVAILABLE
+  AVAILABLE
+  LOW
+  EXHAUSTED
+}
+
+enum EmailCreditFunding {
+  INCLUDED
+  PURCHASED
+}
+
+enum EmailCreditActivityStatus {
+  GRANTED
+  ADJUSTED
+  RESERVED
+  COMMITTED
+  RELEASED
+}
+
+type BusinessEmailCredits {
+  enabled: Boolean!
+  configured: Boolean!
+  simulated: Boolean!
+  includedAllowance: Int!
+  includedConsumed: Int!
+  includedReserved: Int!
+  includedRemaining: Int!
+  purchasedAvailable: Int!
+  purchasedReserved: Int!
+  purchasedConsumed: Int!
+  purchasedAllowance: Int!
+  previousIncludedReserved: Int!
+  totalAvailable: Int!
+  totalRemaining: Int!
+  availableState: EmailCreditCapacityState!
+  periodStart: DateTime
+  periodEnd: DateTime
+  nextRenewal: DateTime
+}
+
+input EmailCreditActivityFilter {
+  skip: Int
+  take: Int
+  funding: EmailCreditFunding
+}
+
+type EmailCreditActivityItem {
+  id: ID!
+  funding: EmailCreditFunding!
+  status: EmailCreditActivityStatus!
+  amount: Int!
+  date: DateTime!
+  purpose: String
+  activityId: String
+}
+
+type EmailCreditActivityPage {
+  total: Int!
+  items: [EmailCreditActivityItem!]!
+}
+
+enum PlatformCreditPackageStatus {
+  ENABLED
+  DISABLED
+  ARCHIVED
+}
+
+enum PlatformCreditBusinessType {
+  VENDOR
+  MARKET
+}
+
+enum PlatformPurchasePaymentStatus {
+  PENDING
+  PAID
+  FAILED
+  EXPIRED
+}
+
+enum PlatformPurchaseFulfillmentStatus {
+  PENDING
+  GRANTED
+  WITHHELD
+}
+
+enum PlatformPurchaseReconciliation {
+  CLEAR
+  REFUNDED
+  REVIEW
+  EVIDENCE_MISMATCH
+}
+
+enum PlatformCheckoutState {
+  PREPARING
+  READY
+  RETRYABLE
+  UNAVAILABLE
+  EXPIRED
+  FAILED
+  INELIGIBLE
+  PROCESSING
+  REVIEW
+}
+
+type PlatformCreditOffer {
+  id: ID!
+  name: String!
+  description: String!
+  quantity: Int!
+  currency: String!
+  amount: Int!
+  revision: Int!
+}
+
+type PlatformCreditPackage {
+  id: ID!
+  code: String!
+  name: String!
+  description: String!
+  quantity: Int!
+  currency: String!
+  amount: Int!
+  revision: Int!
+  status: PlatformCreditPackageStatus!
+  displayOrder: Int!
+  businessTypes: [PlatformCreditBusinessType!]!
+  planIds: [ID!]!
+  updatedAt: DateTime!
+  updatedBy: ID
+}
+
+type OwnEmailCreditOffers {
+  canManage: Boolean!
+  canPurchase: Boolean!
+  packages: [PlatformCreditOffer!]!
+}
+
+type OwnEmailCreditPurchase {
+  reference: String!
+  createdAt: DateTime!
+  packageName: String!
+  packageRevision: Int!
+  quantity: Int!
+  currency: String!
+  amount: Int!
+  taxAmount: Int
+  totalPaid: Int
+  refundedAmount: Int!
+  paymentStatus: PlatformPurchasePaymentStatus!
+  fulfillmentStatus: PlatformPurchaseFulfillmentStatus!
+  reconciliation: PlatformPurchaseReconciliation!
+  receiptUrl: String
+  fulfilledAt: DateTime
+}
+
+type OwnEmailCreditPurchaseList {
+  total: Int!
+  items: [OwnEmailCreditPurchase!]!
+}
+
+type PlatformPurchaseCheckout {
+  reference: String!
+  state: PlatformCheckoutState!
+  url: String
+}
+
+input SavePlatformCreditPackageInput {
+  id: ID
+  expectedRevision: Int
+  code: String!
+  name: String!
+  description: String!
+  quantity: Int!
+  currency: String!
+  amount: Int!
+  status: PlatformCreditPackageStatus!
+  displayOrder: Int!
+  businessTypes: [PlatformCreditBusinessType!]!
+  planIds: [ID!]!
+}
+
+input StartEmailCreditPurchaseInput {
+  packageId: ID!
+  packageRevision: Int!
+  requestKey: String!
+}
+
+enum BusinessSenderAction {
+  SAVE
+  VERIFY
+  RESEND
+  CONFIRM
+  CANCEL
+  REMOVE
+  TEST
+}
+
+input BusinessSenderCommand {
+  action: BusinessSenderAction!
+  revision: Int
+  prefix: String
+  displayName: String
+  address: String
+  capability: String
+}
+
+type BusinessEmailSenderSettings {
+  domain: String
+  suggestedDisplayName: String!
+  suggestedPrefix: String!
+  suggestedReplyTo: String
+  displayName: String
+  prefix: String
+  fromAddress: String
+  status: String!
+  revision: Int!
+  verifiedReplyTo: String
+  pendingReplyTo: String
+  replyToStatus: String!
+  verificationAvailable: Boolean!
+  testRecipient: String
+}
+
+enum BusinessEmailCategory {
+  TRANSACTIONAL
+  MARKETING
+}
+
+enum BusinessEmailPurpose {
+  PURCHASE_CONFIRMATION
+  REFUND_SETTLED
+  ORDER_CANCELLED
+  PICKUP_STATUS
+  PREORDER_WINDOW_OPEN
+  RESTOCK
+  VENDOR_ANNOUNCEMENT
+  MARKET_ANNOUNCEMENT
+  APPLICATION_OPPORTUNITY
+  LOYALTY_NOTIFICATION
+  PURCHASE_REMINDER
+  SALES_AND_PROMOTIONS
+  PICKUP_REMINDER
+  INVOICE_ISSUED
+  INVOICE_DUE_SOON
+  INVOICE_OVERDUE
+  INVOICE_PAYMENT
+  INVOICE_PAID
+  INVOICE_REFUNDED
+  INVOICE_CANCELLED
+  MARKET_REMINDER
+  MARKET_RESCHEDULED
+  MARKET_CANCELLED
+  APPLICATION_SUBMITTED
+  APPLICATION_ACCEPTED
+  APPLICATION_DECLINED
+  APPLICATION_INFO_REQUESTED
+  BOOTH_ASSIGNED
+  BOOTH_CHANGED
+  DOCUMENT_REQUESTED
+}
+
+enum BusinessEmailStatus {
+  SCHEDULED
+  QUEUED
+  PROCESSING
+  CAPTURED
+  ACCEPTED
+  DELIVERED
+  FAILED
+  SUPPRESSED
+  CANCELLED
+  UNKNOWN
+  RECONCILIATION_REQUIRED
+  CREDIT_BLOCKED
+}
+
+enum BusinessEmailGrouping {
+  DAY
+  WEEK
+}
+
+input BusinessEmailDateRange {
+  from: String!
+  through: String!
+}
+
+input BusinessEmailActivityFilter {
+  range: BusinessEmailDateRange!
+  status: BusinessEmailStatus
+  category: BusinessEmailCategory
+  purpose: BusinessEmailPurpose
+  search: String
+  skip: Int
+  take: Int
+}
+
+type BusinessEmailActivityItem {
+  id: String!
+  purpose: BusinessEmailPurpose!
+  label: String!
+  category: BusinessEmailCategory!
+  status: BusinessEmailStatus!
+  createdAt: DateTime!
+}
+
+type BusinessEmailActivityPage {
+  total: Int!
+  items: [BusinessEmailActivityItem!]!
+}
+
+type BusinessEmailVolume {
+  date: String!
+  transactional: Int!
+  marketing: Int!
+}
+
+type BusinessEmailOverview {
+  total: Int!
+  delivered: Int!
+  captured: Int!
+  pending: Int!
+  failed: Int!
+  creditBlocked: Int!
+  transactional: Int!
+  marketing: Int!
+  captureMode: Boolean!
+  deliveryRate: Float
+  grouping: BusinessEmailGrouping!
+  volume: [BusinessEmailVolume!]!
+}
+
+type BusinessEmailRelatedRecord {
+  label: String!
+  reference: String!
+  vendorOrderId: ID
+  path: String
+}
+
+type BusinessEmailAutomationReference {
+  automationId: ID!
+  executionId: ID!
+  name: String!
+}
+
+enum BusinessEmailCreditUsage {
+  INCLUDED
+  MONTHLY
+  PURCHASED
+}
+
+type BusinessEmailActivityDetail {
+  id: String!
+  purpose: BusinessEmailPurpose!
+  label: String!
+  category: BusinessEmailCategory!
+  status: BusinessEmailStatus!
+  createdAt: DateTime!
+  senderName: String
+  senderAddress: String
+  replyTo: String
+  scheduledAt: DateTime!
+  batchedAt: DateTime
+  submittedAt: DateTime
+  acceptedAt: DateTime
+  deliveredAt: DateTime
+  capturedAt: DateTime
+  skippedAt: DateTime
+  retryAt: DateTime
+  submissions: Int!
+  creditUsage: BusinessEmailCreditUsage
+  explanation: String
+  related: BusinessEmailRelatedRecord
+  automations: [BusinessEmailAutomationReference!]!
+}
+
+input EmailAutomationFilter {
+  search: String
+  status: EmailAutomationFilterStatus
+  take: Int
+  skip: Int
+}
+
+enum EmailAutomationFilterStatus {
+  ACTIVE
+  ENABLED
+  DISABLED
+  BLOCKED
+  ARCHIVED
+}
+
+input EmailAutomationPage {
+  take: Int
+  skip: Int
+  executionId: ID
+}
+
+enum EmailAutomationOperation {
+  CREATE
+  EDIT
+  ENABLE
+  DISABLE
+  DUPLICATE
+  ARCHIVE
+}
+
+input EmailAutomationConditionInput {
+  key: String!
+  fields: JSON!
+}
+
+input EmailAutomationActionInput {
+  key: String!
+  timing: JSON!
+}
+
+input EmailAutomationConfigurationInput {
+  trigger: String!
+  fields: JSON!
+  conditions: [EmailAutomationConditionInput!]!
+  recipient: String!
+  actions: [EmailAutomationActionInput!]!
+}
+
+input EmailAutomationCommandInput {
+  operation: EmailAutomationOperation!
+  id: ID
+  version: Int
+  name: String
+  description: String
+  configuration: EmailAutomationConfigurationInput
+}
+
+type EmailAutomationCommandResult {
+  id: ID!
+  version: Int!
+}
+
+type EmailAutomationFieldOption {
+  value: String!
+  label: String!
+}
+
+type EmailAutomationField {
+  key: String!
+  label: String!
+  type: String!
+  defaultValue: JSON!
+  options: [EmailAutomationFieldOption!]
+  min: Int
+  max: Int
+}
+
+type EmailAutomationConditionDefinition {
+  key: String!
+  version: Int!
+  label: String!
+  description: String!
+  fields: [EmailAutomationField!]!
+}
+
+type EmailAutomationRecipientDefinition {
+  key: String!
+  version: Int!
+  label: String!
+  description: String!
+  purpose: String!
+  kind: String!
+  classification: String!
+}
+
+type EmailAutomationBuiltInRule {
+  key: String!
+  label: String!
+  description: String!
+  category: String!
+  purpose: String!
+  trigger: String!
+  recipient: String!
+  credits: String!
+  coexistence: String!
+}
+
+type EmailAutomationActionDefinition {
+  key: String!
+  version: Int!
+  label: String!
+  description: String!
+  purpose: String!
+  contentLabel: String!
+  credits: String!
+  classification: String!
+  permissions: [String!]!
+}
+
+type EmailAutomationTriggerDefinition {
+  key: String!
+  version: Int!
+  label: String!
+  description: String!
+  pattern: String!
+  sourceType: String!
+  canPublish: Boolean!
+  fields: [EmailAutomationField!]!
+  conditions: [EmailAutomationConditionDefinition!]!
+  recipients: [EmailAutomationRecipientDefinition!]!
+  actions: [EmailAutomationActionDefinition!]!
+  timing: [String!]!
+  followUps: Boolean!
+  category: String!
+  unavailableReason: String
+  dayRange: [Int!]
+  followUpTiming: [String!]
+}
+
+type EmailAutomationItem {
+  id: ID!
+  version: Int!
+  revision: Int!
+  name: String!
+  description: String
+  status: String!
+  blockedReason: String
+  triggerKey: String!
+  triggerLabel: String!
+  lastExecution: DateTime
+  nextExecution: DateTime
+  executions: Int!
+  configuration: JSON!
+  canPublish: Boolean!
+}
+
+type EmailAutomationList {
+  total: Int!
+  items: [EmailAutomationItem!]!
+  definitions: [EmailAutomationTriggerDefinition!]!
+  builtIns: [EmailAutomationBuiltInRule!]!
+  canManage: Boolean!
+}
+
+type EmailAutomationPlannedAction {
+  step: Int!
+  label: String!
+  status: String!
+  reason: String
+  scheduledAt: DateTime
+  submittedAt: DateTime
+  generatedEmails: Int!
+  activityIds: [String!]!
+}
+
+type EmailAutomationExecutionItem {
+  id: ID!
+  revision: Int!
+  triggerLabel: String!
+  sourceReference: String
+  createdAt: DateTime!
+  scheduledAt: DateTime
+  status: String!
+  actions: [EmailAutomationPlannedAction!]!
+}
+
+type EmailAutomationExecutionList {
+  total: Int!
+  items: [EmailAutomationExecutionItem!]!
+  automation: EmailAutomationItem!
+}
+
+type EmailAutomationSummary {
+  active: Int!
+  scheduled: Int!
+  recentStatus: String
+}
+
+enum EmailAudienceType {
+  CUSTOMERS
+  VENDORS
+  EXTERNAL
+}
+
+enum EmailSegmentMode {
+  DYNAMIC
+  MANUAL
+}
+
+type EmailAudienceCounts {
+  contacts: Int!
+  subscribers: Int!
+  withdrawn: Int!
+}
+
+type EmailAudienceFilterDefinition {
+  key: String!
+  label: String!
+  kind: String!
+  operators: [String!]!
+  choices: [String!]
+}
+
+type EmailAudienceTypeInfo {
+  audience: EmailAudienceType!
+  counts: EmailAudienceCounts!
+  purposes: [CommunicationPurpose!]!
+  filters: [EmailAudienceFilterDefinition!]!
+  segments: Int!
+}
+
+type EmailAudienceMeta {
+  types: [EmailAudienceTypeInfo!]!
+  canManage: Boolean!
+}
+
+type EmailAudienceSubscription {
+  purpose: CommunicationPurpose!
+  status: String!
+  occurredAt: DateTime
+  noticeVersion: String
+}
+
+type EmailAudienceConsentEvent {
+  purpose: CommunicationPurpose!
+  action: String!
+  source: String!
+  occurredAt: DateTime!
+  noticeVersion: String!
+}
+
+type EmailAudienceContact {
+  reference: String!
+  name: String
+  businessName: String
+  email: String
+  kind: String!
+  customerId: ID
+  vendorId: ID
+  crmId: ID
+  directoryId: ID
+  firstRelationshipAt: DateTime
+  lastRelationshipAt: DateTime
+  relationships: [String!]!
+  subscriptions: [EmailAudienceSubscription!]!
+}
+
+type EmailAudienceContactDetail {
+  contact: EmailAudienceContact!
+  history: [EmailAudienceConsentEvent!]!
+  purchase: EmailAudiencePurchaseAttributes
+}
+
+type EmailAudiencePurchaseAttributes {
+  count: Int!
+  firstAt: DateTime
+  lastAt: DateTime
+}
+
+type EmailAudienceEligibility {
+  matching: Int!
+  eligible: Int!
+  withoutConsent: Int!
+  withoutDestination: Int!
+  excluded: Int!
+}
+
+type EmailAudiencePage {
+  items: [EmailAudienceContact!]!
+  totalItems: Int!
+  eligibility: EmailAudienceEligibility
+}
+
+type EmailAudienceFilterOption {
+  id: ID!
+  label: String!
+}
+
+type EmailAudienceFilterOptions {
+  items: [EmailAudienceFilterOption!]!
+  selected: EmailAudienceFilterOption
+  total: Int!
+}
+
+type EmailAudienceSegment {
+  id: ID!
+  name: String!
+  description: String!
+  audience: EmailAudienceType!
+  mode: EmailSegmentMode!
+  revision: Int!
+  createdAt: DateTime!
+  updatedAt: DateTime!
+  createdBy: ID!
+  updatedBy: ID!
+  archivedAt: DateTime
+}
+
+type EmailAudienceSegmentDetail {
+  id: ID!
+  name: String!
+  description: String!
+  audience: EmailAudienceType!
+  mode: EmailSegmentMode!
+  revision: Int!
+  createdAt: DateTime!
+  updatedAt: DateTime!
+  createdBy: ID!
+  updatedBy: ID!
+  archivedAt: DateTime
+  filters: [EmailAudienceFilter!]!
+  references: [String!]!
+}
+
+type EmailAudienceFilter {
+  key: String!
+  operator: String!
+  value: String!
+  start: String
+  end: String
+  currency: String
+  purpose: CommunicationPurpose
+}
+
+type EmailAudienceSegments {
+  items: [EmailAudienceSegment!]!
+  totalItems: Int!
+}
+
+input EmailAudienceFilterInput {
+  key: String!
+  operator: String!
+  value: String!
+  start: String
+  end: String
+  currency: String
+  purpose: CommunicationPurpose
+}
+
+input EmailAudiencePreviewInput {
+  mode: EmailSegmentMode!
+  filters: [EmailAudienceFilterInput!]
+  references: [String!]
+}
+
+input EmailAudiencePageInput {
+  audience: EmailAudienceType!
+  search: String
+  relationship: String
+  purpose: CommunicationPurpose
+  status: String
+  subscriberOnly: Boolean
+  segmentId: ID
+  preview: EmailAudiencePreviewInput
+  take: Int
+  skip: Int
+}
+
+input EmailAudienceSegmentInput {
+  audience: EmailAudienceType!
+  name: String!
+  description: String
+  id: ID
+  revision: Int
+  mode: EmailSegmentMode!
+  filters: [EmailAudienceFilterInput!]
+  references: [String!]
+}
+
+enum EmailCampaignPurpose {
+  VENDOR_ANNOUNCEMENT
+  SALES_AND_PROMOTIONS
+  MARKET_ANNOUNCEMENT
+  APPLICATION_OPPORTUNITY
+}
+
+enum EmailCampaignStatus {
+  DRAFT
+  SCHEDULED
+  PREPARING
+  SENDING
+  COMPLETED
+  PARTIALLY_COMPLETED
+  CANCELLED
+  FAILED
+  RECONCILIATION_REQUIRED
+}
+
+enum EmailCampaignAction {
+  CANCEL
+  ARCHIVE
+}
+
+enum MarketingAddressKind {
+  STREET
+  PO_BOX
+  PRIVATE_MAILBOX
+}
+
+type MarketingMailingAddress {
+  kind: MarketingAddressKind!
+  line1: String!
+  line2: String!
+  city: String!
+  region: String!
+  postalCode: String!
+  country: String!
+}
+
+input MarketingMailingAddressInput {
+  kind: MarketingAddressKind!
+  line1: String!
+  line2: String!
+  city: String!
+  region: String!
+  postalCode: String!
+  country: String!
+}
+
+type MarketingEmailSettings {
+  revision: Int!
+  address: MarketingMailingAddress
+  senderReady: Boolean!
+  deliveryConfigured: Boolean!
+}
+
+type EmailCampaignCategory {
+  purpose: EmailCampaignPurpose!
+  audience: EmailAudienceType!
+  description: String!
+}
+
+type EmailCampaignMeta {
+  categories: [EmailCampaignCategory!]!
+  canManage: Boolean!
+  timezone: String!
+}
+
+input EmailCampaignPageInput {
+  skip: Int
+  take: Int
+  status: EmailCampaignStatus
+  search: String
+  archived: Boolean
+}
+
+input EmailCampaignDraftInput {
+  id: String
+  revision: Int
+  name: String!
+  purpose: EmailCampaignPurpose!
+  subject: String!
+  message: String!
+  allSubscribers: Boolean!
+  segmentIds: [String!]!
+  references: [String!]!
+  localSchedule: String
+  design: String
+}
+
+type EmailCampaignDraftRef {
+  id: String!
+  revision: Int!
+}
+
+type EmailCampaignSelection {
+  allSubscribers: Boolean!
+  segmentIds: [String!]!
+  references: [String!]!
+}
+
+type EmailCampaignCounts {
+  matching: Int!
+  eligible: Int!
+  withoutConsent: Int!
+  withoutDestination: Int!
+  excluded: Int!
+  withdrawnOrSuppressed: Int!
+  duplicates: Int!
+  other: Int!
+}
+
+type EmailCampaignSender {
+  name: String!
+  address: String!
+  replyTo: String
+}
+
+type EmailCampaignQuietHoursWarning {
+  recommendedStartHour: Int!
+  recommendedEndHour: Int!
+  timezone: String!
+}
+
+type EmailCampaignReview {
+  id: String!
+  reviewToken: String!
+  counts: EmailCampaignCounts!
+  available: Int
+  remaining: Int
+  blockers: [String!]!
+  subject: String!
+  message: String!
+  footer: String
+  sender: EmailCampaignSender
+  scheduledAt: DateTime
+  earliest: DateTime
+  quietHoursWarning: EmailCampaignQuietHoursWarning
+  timezone: String!
+  design: String!
+  html: String
+}
+
+type EmailCampaignConfirmation {
+  id: String!
+  confirmed: Boolean!
+}
+
+type EmailCampaignRow {
+  id: String!
+  purpose: EmailCampaignPurpose!
+  name: String!
+  revision: Int!
+  status: EmailCampaignStatus!
+  createdAt: DateTime!
+  scheduledAt: DateTime
+  confirmedAt: DateTime
+  archivedAt: DateTime
+  approved: Int!
+  generated: Int!
+  submitted: Int!
+}
+
+type EmailCampaignList {
+  total: Int!
+  items: [EmailCampaignRow!]!
+}
+
+type EmailCampaignMetrics {
+  approved: Int!
+  pending: Int!
+  captured: Int!
+  accepted: Int!
+  delivered: Int!
+  failed: Int!
+  skipped: Int!
+  ineligible: Int!
+  creditBlocked: Int!
+  cancelled: Int!
+  reconciliation: Int!
+  creditsConsumed: Int!
+}
+
+type EmailCampaignRecipient {
+  activityId: String!
+  submittedAt: DateTime
+  outcome: String!
+  reason: String
+}
+
+type EmailCampaignDetail {
+  id: String!
+  purpose: EmailCampaignPurpose!
+  name: String!
+  revision: Int!
+  status: EmailCampaignStatus!
+  createdAt: DateTime!
+  scheduledAt: DateTime
+  confirmedAt: DateTime
+  archivedAt: DateTime
+  validUntil: DateTime
+  localSchedule: String
+  deferredWarning: EmailCampaignQuietHoursWarning
+  subject: String!
+  message: String!
+  selection: EmailCampaignSelection!
+  design: String!
+  approval: EmailCampaignCounts
+  metrics: EmailCampaignMetrics!
+  recipients: [EmailCampaignRecipient!]!
+  timezone: String!
+}
+
+type EmailTemplateIssue {
+  path: String!
+  message: String!
+  line: Int
+}
+
+type EmailTemplateSaveResult {
+  revision: Int!
+  issues: [EmailTemplateIssue!]!
+}
+
+type EmailTemplatePublishResult {
+  version: Int
+  issues: [EmailTemplateIssue!]!
+}
+
+type EmailTemplatePreview {
+  subject: String!
+  html: String!
+  text: String!
+  issues: [EmailTemplateIssue!]!
+  warnings: [EmailTemplateIssue!]!
+  fallback: Boolean!
+}
+
+type EmailDesignOption {
+  value: String!
+  label: String!
+}
+
+type EmailTemplateImage {
+  id: String!
+  name: String!
+  preview: String!
+  width: Int
+  height: Int
 }
 
 input AnalyticsRangeInput {
@@ -8899,6 +10310,18 @@ type PlatformTenantPage {
   totalItems: Int!
 }
 
+type PlatformSubscriptionSummary {
+  id: ID!
+  source: String!
+  status: String!
+  planVersionId: ID!
+  offerId: ID!
+  version: Int!
+  accessAllowed: Boolean!
+  accessConfigured: Boolean!
+  accessPolicyVersion: String!
+}
+
 enum PlatformStripeConnectionFilter {
   CONNECTED
   NOT_CONNECTED
@@ -8970,18 +10393,6 @@ type PlatformStripeOAuthCompletion {
   targetId: ID
   businessName: String
   account: AdminPaymentAccount
-}
-
-type PlatformSubscriptionSummary {
-  id: ID!
-  source: String!
-  status: String!
-  planVersionId: ID!
-  offerId: ID!
-  version: Int!
-  accessAllowed: Boolean!
-  accessConfigured: Boolean!
-  accessPolicyVersion: String!
 }
 
 type PlatformTenantDetail {
@@ -9074,6 +10485,7 @@ type PlatformCatalogRecord {
   unlimited: Boolean
   metricId: ID
   allowanceAmount: Int
+  emailLowThreshold: Int
   windowPolicy: String
   currency: String
   amount: Int

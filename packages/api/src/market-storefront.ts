@@ -4,17 +4,32 @@ import { transport, type TransportOptions } from './transport';
 import { AppError } from './errors';
 import { parse } from 'graphql';
 import type { TypedDocumentNode } from '@graphql-typed-document-node/core';
-import type { PublicProduct } from './storefront';
+import type { PublicProduct, WithProductSaleDiscount } from './storefront';
 
 export type PublicMarketOccurrence = shop.MarketPublicOccurrenceFieldsFragment;
 export type MarketCatalog = Omit<
   shop.MarketStorefrontCatalogQuery['marketOccurrenceCatalog'],
-  'taxonomy'
-> & { taxonomy: StorefrontTaxonomy };
-export type MarketItem = shop.MarketPublicItemFragment;
-export type MarketCart = NonNullable<
+  'taxonomy' | 'items'
+> & { taxonomy: StorefrontTaxonomy; items: readonly MarketItem[] };
+type MarketItemResult = shop.MarketPublicItemFragment;
+type MarketVariant = MarketItemResult['productVariants'][number];
+export type MarketItem = Omit<
+  MarketItemResult,
+  'salePrice' | 'productVariants'
+> & {
+  salePrice?: MarketItemResult['salePrice'];
+  productVariants: readonly (Omit<MarketVariant, 'salePrice'> &
+    Partial<Pick<MarketVariant, 'salePrice'>>)[];
+};
+type MarketCartResult = NonNullable<
   shop.MarketActiveCartSnapshotQuery['marketActiveCart']
 >;
+type MarketCartGroup = MarketCartResult['groups'][number];
+export type MarketCart = Omit<MarketCartResult, 'groups'> & {
+  groups: readonly (Omit<MarketCartGroup, 'lines'> & {
+    lines: readonly WithProductSaleDiscount<MarketCartGroup['lines'][number]>[];
+  })[];
+};
 export type MarketBootstrap = { signedIn: boolean; cart: MarketCart | null };
 export type MarketCatalogOptions = shop.OccurrenceCatalogOptions;
 /** Confirmed vendors for one public market date (public facts only). */

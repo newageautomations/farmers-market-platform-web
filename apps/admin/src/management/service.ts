@@ -1,12 +1,16 @@
 import {
   AppError,
   createManagementApi,
+  createPlatformEmailCreditCatalogApi,
   safeError,
   type ManagementApi,
   type Permission,
 } from '@market/api';
 import type { AdminContext } from '@market/admin-core';
-export type ManagementService = ManagementApi & { context: AdminContext };
+export type ManagementService = ManagementApi &
+  ReturnType<typeof createPlatformEmailCreditCatalogApi> & {
+    context: AdminContext;
+  };
 export function createManagementService(
   context: AdminContext,
   endpoint: string,
@@ -39,7 +43,11 @@ export function createManagementService(
   ];
   const reads = ['payments', 'pos', 'posDetail', 'billing'];
   return new Proxy(
-    { ...api, context },
+    {
+      ...api,
+      ...createPlatformEmailCreditCatalogApi({ endpoint, channelToken }),
+      context,
+    },
     {
       get(target, key: keyof ManagementService) {
         if (key === 'context') return context;

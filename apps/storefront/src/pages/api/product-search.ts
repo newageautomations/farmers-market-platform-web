@@ -1,5 +1,6 @@
 import type { APIRoute } from 'astro';
 import { requestShop } from '../../lib/shop';
+import { pricePresentation } from '@market/storefront-core';
 
 /** Public, host/channel-scoped suggestions. No Admin data or mutable commerce state. */
 export const GET: APIRoute = async (context) => {
@@ -46,6 +47,7 @@ export const GET: APIRoute = async (context) => {
       .map((product) => ({
         name: product.name,
         href: '/products/' + encodeURIComponent(product.slug),
+        price: pricePresentation(product.variants),
       }));
     return new Response(JSON.stringify({ items }), { headers });
   } catch {

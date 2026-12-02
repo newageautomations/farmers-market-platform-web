@@ -84,13 +84,25 @@ export const POST: APIRoute = async (context) => {
         result = await checkout.stripeEnabled();
         break;
       case 'stripe-checkout-prepare':
-        result = await checkout.stripePrepare();
+        if (
+          typeof input.reviewedTotal !== 'number' ||
+          !Number.isSafeInteger(input.reviewedTotal) ||
+          input.reviewedTotal < 0
+        )
+          throw new AppError('validation');
+        result = await checkout.stripePrepare(input.reviewedTotal);
         break;
       case 'stripe-checkout-start':
-        if (input.consent !== 'checkout-vendors-once-v1')
+        if (
+          input.consent !== 'checkout-vendors-once-v1' ||
+          typeof input.reviewedTotal !== 'number' ||
+          !Number.isSafeInteger(input.reviewedTotal) ||
+          input.reviewedTotal < 0
+        )
           throw new AppError('validation');
         result = await checkout.stripeStart(
           input.consent,
+          input.reviewedTotal,
           typeof input.termsToken === 'string' ? input.termsToken : undefined,
         );
         break;
@@ -159,6 +171,10 @@ export const POST: APIRoute = async (context) => {
               'RESTOCK',
               'VENDOR_ANNOUNCEMENT',
               'MARKET_ANNOUNCEMENT',
+              'APPLICATION_OPPORTUNITY',
+              'LOYALTY_NOTIFICATION',
+              'PURCHASE_REMINDER',
+              'SALES_AND_PROMOTIONS',
             ].includes(String(input.purpose)) ||
             typeof input.subscribed !== 'boolean' ||
             typeof input.noticeVersion !== 'string' ||
@@ -171,7 +187,11 @@ export const POST: APIRoute = async (context) => {
               | 'PREORDER_WINDOW_OPEN'
               | 'RESTOCK'
               | 'VENDOR_ANNOUNCEMENT'
-              | 'MARKET_ANNOUNCEMENT',
+              | 'MARKET_ANNOUNCEMENT'
+              | 'APPLICATION_OPPORTUNITY'
+              | 'LOYALTY_NOTIFICATION'
+              | 'PURCHASE_REMINDER'
+              | 'SALES_AND_PROMOTIONS',
             subscribed: input.subscribed,
             noticeVersion: input.noticeVersion,
           });
@@ -227,8 +247,15 @@ export const POST: APIRoute = async (context) => {
         const current = await checkout.status();
         if (!current || current.availability.state !== 'AVAILABLE')
           throw new AppError('unavailable');
+        if (
+          typeof input.reviewedTotal !== 'number' ||
+          !Number.isSafeInteger(input.reviewedTotal) ||
+          input.reviewedTotal < 0
+        )
+          throw new AppError('validation');
         result = await checkout.begin(
           current.availability.mode,
+          input.reviewedTotal,
           typeof input.termsToken === 'string' ? input.termsToken : undefined,
         );
         break;

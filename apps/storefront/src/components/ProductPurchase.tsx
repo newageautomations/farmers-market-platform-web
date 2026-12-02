@@ -6,7 +6,7 @@ import {
   type PublicProduct,
   type VendorPreorderAvailability,
 } from '@market/api';
-import { formatMoney } from '@market/config';
+import { StorefrontPrice } from './StorefrontPrice';
 import {
   isOutOfStock,
   lowStock,
@@ -22,7 +22,6 @@ export function ProductPurchase({
   availability: initialAvailability = [],
   initialVariantId,
   priceTarget,
-  priceFallback = '',
   preview = false,
   presentation = 'default',
   market = false,
@@ -35,7 +34,6 @@ export function ProductPurchase({
   availability?: VendorPreorderAvailability;
   initialVariantId?: string;
   priceTarget?: string;
-  priceFallback?: string;
   preview?: boolean;
   presentation?: 'default' | 'editorial-market';
   market?: boolean;
@@ -66,7 +64,6 @@ export function ProductPurchase({
     availability: initialAvailability,
     initialVariantId,
     priceTarget,
-    priceFallback,
     preview,
     market,
   });
@@ -116,7 +113,7 @@ export function ProductPurchase({
       </div>
       {selected && (
         <p className="product-price" data-variant-price hidden={!!priceTarget}>
-          {formatMoney(selected.price, selected.currencyCode)}
+          <StorefrontPrice variants={[selected]} />
         </p>
       )}
       <div className="field em-product-quantity-field">
@@ -196,7 +193,7 @@ export function ProductPurchase({
           {!selected
             ? 'Choose a product option to check availability.'
             : !occurrenceId
-              ? 'Choose an upcoming pickup market on the Shop page.'
+              ? 'Choose an upcoming pickup market on the Shop page to see pricing and availability for that date.'
               : (availability.find((a) => a.variantId === variantId)?.reason ??
                 'Availability could not be confirmed.')}{' '}
           <a

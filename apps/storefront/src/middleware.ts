@@ -176,8 +176,10 @@ const renderRequest = defineMiddleware(async (context, next) => {
       response.headers.set('Content-Security-Policy', hardenedFallbackCsp);
     if (
       deployment === 'staging' &&
-      /^\/checkout\/?$/.test(context.url.pathname) &&
-      context.locals.storefront?.published &&
+      ((/^\/checkout\/?$/.test(context.url.pathname) &&
+        context.locals.storefront?.published) ||
+        (/^\/auth\/invoice\/?$/.test(context.url.pathname) &&
+          isCentral(context.url))) &&
       !context.locals.editorPreview &&
       response.ok &&
       response.headers.get('Content-Type')?.includes('text/html')
@@ -209,7 +211,6 @@ const renderRequest = defineMiddleware(async (context, next) => {
         import.meta.env.DEV ? 'development' : 'production',
       );
     context.locals.shopApiUrl = shopTransportEndpoint(config.shopApiUrl);
-    context.locals.stagingPublicAdmission = config.stagingPublicAdmission;
     // Astro allowedDomains is empty. Security decisions never consume forwarded headers.
     if (production && context.url.protocol !== 'https:')
       return finish(new Response('HTTPS is required.', { status: 400 }));
@@ -224,17 +225,8 @@ const renderRequest = defineMiddleware(async (context, next) => {
     const central = isCentral(context.url);
     if (hosted && central && !centralAccountPath(context.url.pathname))
       return finish(new Response('Page unavailable.', { status: 404 }));
-    if (config.stagingPublicAdmission) {
+    if (config.stagingPublicAdmission)
       headers.set('Cache-Control', 'private, no-store');
-      if (
-        /^\/account\/(?:signup|application-signup|verify|onboarding)(?:\/|$)/.test(
-          context.url.pathname,
-        )
-      )
-        return finish(
-          new Response('Use an existing staging account.', { status: 403 }),
-        );
-    }
     if (
       context.url.pathname.startsWith('/api/') &&
       !allowed(

@@ -1,5 +1,6 @@
 import { Button, Input } from '@market/ui';
 import { StepperGlyph } from './StepperGlyph';
+import { CartLineAmount } from './StorefrontPrice';
 import type { PublicCart } from '@market/api';
 import { formatMoney } from '@market/config';
 import { safeAsset } from '@market/storefront-core/catalog';
@@ -24,6 +25,7 @@ export function HarvestCartLine({
     | 'discountedLinePrice'
     | 'featuredAsset'
     | 'productVariant'
+    | 'productSaleDiscount'
   >;
   currency: string;
   productHref: string;
@@ -66,7 +68,18 @@ export function HarvestCartLine({
           <a href={productHref}>{line.productVariant.product.name}</a>
         </h2>
         <p>{line.productVariant.name}</p>
-        <p>{formatMoney(line.unitPrice, currency)} each</p>
+        {line.productSaleDiscount ? (
+          <p>
+            <CartLineAmount
+              current={line.discountedLinePrice / line.quantity}
+              currency={currency}
+              productSaleDiscount={line.productSaleDiscount / line.quantity}
+            />{' '}
+            each
+          </p>
+        ) : (
+          <p>{formatMoney(line.unitPrice, currency)} each</p>
+        )}
         {warning && (
           <p
             id={`availability-${line.id}`}

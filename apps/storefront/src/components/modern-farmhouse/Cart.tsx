@@ -1,3 +1,4 @@
+import { CartLineAmount } from '../StorefrontPrice';
 import type { PublicCart } from '@market/api';
 import { formatMoney } from '@market/config';
 import { safeAsset } from '@market/storefront-core/catalog';
@@ -83,7 +84,18 @@ function CartView(props: Parameters<typeof Cart>[0]) {
                       </h2>
                       <p>{line.productVariant.name}</p>
                       <p>
-                        {formatMoney(line.unitPrice, cart.currencyCode)} each
+                        {line.productSaleDiscount ? (
+                          <CartLineAmount
+                            current={line.discountedLinePrice / line.quantity}
+                            currency={cart.currencyCode}
+                            productSaleDiscount={
+                              line.productSaleDiscount / line.quantity
+                            }
+                          />
+                        ) : (
+                          formatMoney(line.unitPrice, cart.currencyCode)
+                        )}{' '}
+                        each
                       </p>
                       {warning && (
                         <p id={`farmhouse-line-${line.id}`} role="status">

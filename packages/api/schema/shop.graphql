@@ -1,316 +1,3 @@
-type Query {
-  """The active Channel"""
-  activeChannel: Channel!
-
-  """The active Customer"""
-  activeCustomer: Customer
-
-  """
-  The active Order. Will be `null` until an Order is created via `addItemToOrder`. Once an Order reaches the
-  state of `PaymentAuthorized` or `PaymentSettled`, then that Order is no longer considered "active" and this
-  query will once again return `null`.
-  """
-  activeOrder: Order
-
-  """An array of supported Countries"""
-  availableCountries: [Country!]!
-
-  """A list of Collections available to the shop"""
-  collections(options: CollectionListOptions): CollectionList!
-
-  """
-  Returns a Collection either by its id or slug. If neither 'id' nor 'slug' is specified, an error will result.
-  """
-  collection(id: ID, slug: String): Collection
-
-  """
-  Returns a list of eligible shipping methods based on the current active Order
-  """
-  eligibleShippingMethods: [ShippingMethodQuote!]!
-
-  """
-  Returns a list of payment methods and their eligibility based on the current active Order
-  """
-  eligiblePaymentMethods: [PaymentMethodQuote!]!
-
-  """A list of Facets available to the shop"""
-  facets(options: FacetListOptions): FacetList!
-
-  """Returns a Facet by its id"""
-  facet(id: ID!): Facet
-
-  """Returns information about the current authenticated User"""
-  me: CurrentUser
-
-  """
-  Returns the possible next states that the activeOrder can transition to
-  """
-  nextOrderStates: [String!]!
-
-  """
-  Returns an Order based on the id. Note that in the Shop API, only orders belonging to the
-  currently-authenticated User may be queried.
-  """
-  order(id: ID!): Order
-
-  """
-  Returns an Order based on the order `code`. For guest Orders (i.e. Orders placed by non-authenticated Customers)
-  this query will only return the Order within 2 hours of the Order being placed. This allows an Order confirmation
-  screen to be shown immediately after completion of a guest checkout, yet prevents security risks of allowing
-  general anonymous access to Order data.
-  """
-  orderByCode(code: String!): Order
-
-  """
-  Get a Product either by id or slug. If neither 'id' nor 'slug' is specified, an error will result.
-  """
-  product(id: ID, slug: String): Product
-
-  """Get a list of Products"""
-  products(options: ProductListOptions): ProductList!
-
-  """Search Products based on the criteria set by the `SearchInput`"""
-  search(input: SearchInput!): SearchResponse!
-
-  """Get active payment methods"""
-  activePaymentMethods: [PublicPaymentMethod]!
-
-  """Get active shipping methods"""
-  activeShippingMethods: [PublicShippingMethod]!
-  applicantApplications(input: JSON): JSON!
-  marketApplicationApplicant: JSON!
-  publicMarketApplication(slug: String): JSON!
-  publicMarketApplications: JSON!
-  publicMarketOccurrenceMap(occurrenceId: Int!): JSON!
-  vendorStorefrontTaxonomy(categoryIds: [ID!], tagIds: [ID!]): JSON!
-  vendorMarketAppearances: [VendorMarketAppearance!]!
-  vendorPreorderOccurrences: [VendorPreorderOccurrence!]!
-  vendorPreorderAvailability(occurrenceId: ID!, variantIds: [ID!]!): [VendorPreorderAvailability!]!
-  marketOccurrenceCatalog(occurrenceId: ID!, options: OccurrenceCatalogOptions): OccurrenceCatalog!
-  marketOccurrenceAvailability(occurrenceId: ID!, variantIds: [ID!]!): [VendorPreorderAvailability!]!
-  marketStorefrontOccurrences(options: MarketPublicOccurrenceOptions): MarketPublicOccurrencePage!
-  marketStorefrontOccurrence(id: ID!): MarketPublicOccurrence
-  marketOccurrenceVendors(occurrenceId: ID!): [MarketOccurrenceVendor!]!
-  marketActiveCart: MarketActiveCart
-  customerOrderTopology(orderId: ID!): CommerceTopology!
-  availableOwnedPickup: [OwnedPickupOption!]!
-  customerPaidPurchase(orderId: ID!): CustomerPaidPurchase!
-  myPurchases(options: PurchasePageOptions): CustomerPurchasePage!
-  myPurchase(orderId: ID!): CustomerPurchaseProjection!
-  myStorefrontCommunicationPreferences: StorefrontCommunicationPreferences!
-  myCommunicationPreferences: [CommunicationPreference!]!
-  customerDashboard(section: String, skip: Int, eventSkip: Int): CustomerDashboard!
-  customerFollowSubjects(kind: String!, search: String, skip: Int): CustomerSubjectPage!
-  customerDashboardLayout: JSON
-  currentCheckoutStatus(orderId: ID): CustomerCheckoutView
-  customerAccountProfile: CheckoutContactView
-  platformAccountContexts: JSON!
-  employeeInvitation(token: String!): EmployeeInvitationPreview!
-}
-
-type Mutation {
-  """
-  Adds an item to the Order. If custom fields are defined on the OrderLine entity, a third argument 'customFields' will be available.
-  """
-  addItemToOrder(productVariantId: ID!, quantity: Int!): UpdateOrderItemsResult!
-
-  """
-  Adds mutliple items to the Order. Returns a list of errors for each item that failed to add. It will still add successful items.
-  """
-  addItemsToOrder(inputs: [AddItemInput!]!): UpdateMultipleOrderItemsResult!
-
-  """Remove an OrderLine from the Order"""
-  removeOrderLine(orderLineId: ID!): RemoveOrderItemsResult!
-
-  """Remove all OrderLine from the Order"""
-  removeAllOrderLines: RemoveOrderItemsResult!
-
-  """
-  Adjusts an OrderLine. If custom fields are defined on the OrderLine entity, a third argument 'customFields' of type `OrderLineCustomFieldsInput` will be available.
-  """
-  adjustOrderLine(orderLineId: ID!, quantity: Int!): UpdateOrderItemsResult!
-
-  """Applies the given coupon code to the active Order"""
-  applyCouponCode(couponCode: String!): ApplyCouponCodeResult!
-
-  """Removes the given coupon code from the active Order"""
-  removeCouponCode(couponCode: String!): Order
-
-  """
-  Transitions an Order to a new state. Valid next states can be found by querying `nextOrderStates`
-  """
-  transitionOrderToState(state: String!): TransitionOrderToStateResult
-
-  """Sets the shipping address for the active Order"""
-  setOrderShippingAddress(input: CreateAddressInput!): ActiveOrderResult!
-
-  """Sets the billing address for the active Order"""
-  setOrderBillingAddress(input: CreateAddressInput!): ActiveOrderResult!
-
-  """
-  Unsets the shipping address for the active Order. Available since version 3.1.0
-  """
-  unsetOrderShippingAddress: ActiveOrderResult!
-
-  """
-  Unsets the billing address for the active Order. Available since version 3.1.0
-  """
-  unsetOrderBillingAddress: ActiveOrderResult!
-
-  """Allows any custom fields to be set for the active Order"""
-  setOrderCustomFields(input: UpdateOrderInput!): ActiveOrderResult!
-
-  """
-  Sets the shipping method by id, which can be obtained with the `eligibleShippingMethods` query.
-  An Order can have multiple shipping methods, in which case you can pass an array of ids. In this case,
-  you should configure a custom ShippingLineAssignmentStrategy in order to know which OrderLines each
-  shipping method will apply to.
-  """
-  setOrderShippingMethod(shippingMethodId: [ID!]!): SetOrderShippingMethodResult!
-
-  """Sets the currency code for the active Order"""
-  setCurrencyCodeForOrder(currencyCode: CurrencyCode!): UpdateOrderItemsResult!
-
-  """Add a Payment to the Order"""
-  addPaymentToOrder(input: PaymentInput!): AddPaymentToOrderResult!
-
-  """
-  Set the Customer for the Order. Required only if the Customer is not currently logged in
-  """
-  setCustomerForOrder(input: CreateCustomerInput!): SetCustomerForOrderResult!
-
-  """
-  Authenticates the user using the native authentication strategy. This mutation is an alias for authenticate({ native: { ... }})
-  
-  The `rememberMe` option applies when using cookie-based sessions, and if `true` it will set the maxAge of the session cookie
-  to 1 year.
-  """
-  login(username: String!, password: String!, rememberMe: Boolean): NativeAuthenticationResult!
-
-  """Authenticates the user using a named authentication strategy"""
-  authenticate(input: AuthenticationInput!, rememberMe: Boolean): AuthenticationResult!
-
-  """End the current authenticated session"""
-  logout: Success!
-
-  """
-  Register a Customer account with the given credentials. There are four possible registration flows:
-  
-  _If `authOptions.requireVerification` is set to `true`:_
-  
-  1. **The Customer is registered _with_ a password**. A verificationToken will be created (and typically emailed to the Customer). That
-     verificationToken would then be passed to the `verifyCustomerAccount` mutation _without_ a password. The Customer is then
-     verified and authenticated in one step.
-  2. **The Customer is registered _without_ a password**. A verificationToken will be created (and typically emailed to the Customer). That
-     verificationToken would then be passed to the `verifyCustomerAccount` mutation _with_ the chosen password of the Customer. The Customer is then
-     verified and authenticated in one step.
-  
-  _If `authOptions.requireVerification` is set to `false`:_
-  
-  3. The Customer _must_ be registered _with_ a password. No further action is needed - the Customer is able to authenticate immediately.
-  
-  _Whatever the setting, if an account already exists for the email address through another authentication strategy
-  (for example an SSO provider) and has no password yet:_
-  
-  4. **The supplied password is never stored.** A verificationToken is created and emailed to the address, and this mutation
-     answers with a generic success so that it does not reveal whether the account exists. The password is set only when that
-     token is passed to the `verifyCustomerAccount` mutation _with_ the chosen password, which proves the caller controls the
-     mailbox. This holds even when `requireVerification` is `false`, so the Customer cannot be authenticated straight after
-     registering. Registering again issues a fresh token and sends the email again.
-  
-  In every flow the caller-supplied `firstName`, `lastName`, `phoneNumber` and custom fields are ignored whenever a User already
-  exists for the email address, since the caller has not proven they own it. This includes an account an administrator created
-  earlier. A Customer with no User, such as one left by a guest checkout, is not an account and its details are still filled in.
-  """
-  registerCustomerAccount(input: RegisterCustomerInput!): RegisterCustomerAccountResult!
-
-  """
-  Regenerate and send a verification token for a new Customer registration. Only applicable if `authOptions.requireVerification` is set to true.
-  """
-  refreshCustomerVerification(emailAddress: String!): RefreshCustomerVerificationResult!
-
-  """Update an existing Customer"""
-  updateCustomer(input: UpdateCustomerInput!): Customer!
-
-  """Create a new Customer Address"""
-  createCustomerAddress(input: CreateAddressInput!): Address!
-
-  """Update an existing Address"""
-  updateCustomerAddress(input: UpdateAddressInput!): Address!
-
-  """Delete an existing Address"""
-  deleteCustomerAddress(id: ID!): Success!
-
-  """
-  Verify a Customer email address with the token sent to that address. Applicable whenever a verificationToken was issued:
-  that is when `authOptions.requireVerification` is set to true, and also when a password was registered against an account
-  that already existed through another authentication strategy, whatever that setting is.
-  
-  If the Customer was not registered with a password in the `registerCustomerAccount` mutation, the password _must_ be
-  provided here.
-  """
-  verifyCustomerAccount(token: String!, password: String): VerifyCustomerAccountResult!
-
-  """Update the password of the active Customer"""
-  updateCustomerPassword(currentPassword: String!, newPassword: String!): UpdateCustomerPasswordResult!
-
-  """
-  Request to update the emailAddress of the active Customer. If `authOptions.requireVerification` is enabled
-  (as is the default), then the `identifierChangeToken` will be assigned to the current User and
-  a IdentifierChangeRequestEvent will be raised. This can then be used e.g. by the EmailPlugin to email
-  that verification token to the Customer, which is then used to verify the change of email address.
-  """
-  requestUpdateCustomerEmailAddress(password: String!, newEmailAddress: String!): RequestUpdateCustomerEmailAddressResult!
-
-  """
-  Confirm the update of the emailAddress with the provided token, which has been generated by the
-  `requestUpdateCustomerEmailAddress` mutation.
-  """
-  updateCustomerEmailAddress(token: String!): UpdateCustomerEmailAddressResult!
-
-  """Requests a password reset email to be sent"""
-  requestPasswordReset(emailAddress: String!): RequestPasswordResetResult
-
-  """Resets a Customer's password based on the provided token"""
-  resetPassword(token: String!, password: String!): ResetPasswordResult!
-  applicantApplicationCommand(action: String!, input: JSON!): JSON!
-  submitMarketApplication(input: MarketApplicationSubmissionInput!): JSON!
-  addVendorPreorderItem(occurrenceId: ID!, variantId: ID!, quantity: Int!): UpdateOrderItemsResult!
-  selectCommerceContext(occurrenceId: ID): CommerceContext!
-  selectOwnedPickup(methodIds: [ID!]!): OwnedPickupSelection!
-  beginLocalCheckout(termsToken: String): LocalCheckoutResult!
-  finalizeLocalCheckout(attemptId: ID!): LocalCheckoutResult!
-  releaseLocalCheckout(attemptId: ID!): LocalCheckoutResult!
-  requestOriginalUnitRefund(input: OriginalUnitRefundInput!): OriginalUnitRefund!
-  retryOriginalUnitRefund(id: ID!): OriginalUnitRefund!
-  stripeCheckoutEnabled: Boolean!
-  prepareStripeCheckout: StripeCheckoutStatus!
-  startStripeCheckout(consent: String!, termsToken: String): StripeCheckoutStatus!
-  advanceStripeCheckout(groupId: ID!): StripeCheckoutStatus!
-  cancelStripeCheckout(groupId: ID!): StripeCheckoutStatus!
-  stripeCheckoutStatus(orderId: ID!): StripeCheckoutStatus
-  beginProviderCheckout(termsToken: String): ProviderCheckoutResult!
-  finalizeProviderCheckout(attemptId: ID!): ProviderCheckoutResult!
-  releaseProviderCheckout(attemptId: ID!): ProviderCheckoutResult!
-  clearTestPreorderFeeQuote: Boolean!
-  freezeTestPreorderFeeQuote: CheckoutPreorderFee!
-  setMyStorefrontCommunicationPreference(medium: CommunicationMedium!, purpose: CommunicationPurpose!, subscribed: Boolean!, noticeVersion: String!): StorefrontCommunicationPreferences!
-  subscribeVendorCommunications(vendorId: ID!, medium: CommunicationMedium!, purpose: CommunicationPurpose!, noticeVersion: String!): CommunicationPreference!
-  unsubscribeVendorCommunications(vendorId: ID!, medium: CommunicationMedium!, purpose: CommunicationPurpose!, noticeVersion: String!): CommunicationPreference!
-  subscribeMarketCommunications(marketId: ID!, medium: CommunicationMedium!, purpose: CommunicationPurpose!, noticeVersion: String!): CommunicationPreference!
-  unsubscribeMarketCommunications(marketId: ID!, medium: CommunicationMedium!, purpose: CommunicationPurpose!, noticeVersion: String!): CommunicationPreference!
-  applicationCompliance(input: JSON!): JSON!
-  uploadApplicationCompliance(input: JSON!, file: Upload!): JSON!
-  setCustomerFollow(kind: String!, id: ID!, following: Boolean!): CustomerFollowResult!
-  saveCustomerDashboardLayout(layout: JSON!): Boolean!
-  customerSignOut(everywhere: Boolean = false): CustomerHandoffResult!
-  setCheckoutContact(input: CheckoutContactInput!): CheckoutContactView!
-  requestPurchaseAccountLink(orderId: ID!, origin: String!): PurchaseAccountLinkReceipt!
-  exchangeCustomerHandoff(code: String!, origin: String!, correlation: String!): CustomerHandoffResult!
-  acceptEmployeeInvitation(token: String!): EmployeeInvitationAcceptance!
-  submitStorefrontContact(input: JSON!): JSON!
-}
-
 type Address implements Node {
   id: ID!
   createdAt: DateTime!
@@ -519,6 +206,11 @@ enum Permission {
 
   """Grants permission to update GlobalSettings"""
   UpdateGlobalSettings
+
+  """
+  Grants permission to read the decrypted value of custom fields and config args marked as `secret`
+  """
+  ReadSecret
 
   """Grants permission to create Products, Facets, Assets, Collections"""
   CreateCatalog
@@ -853,6 +545,11 @@ enum Permission {
   ReadOwnVendorAnalytics
   ReadOwnMarketAnalytics
   ReadPlatformAnalytics
+  ReadOwnCommunications
+  ManageOwnMarketing
+  ManageOwnEmailSender
+  ManageOwnEmailAutomations
+  ManageOwnEmailTemplates
 }
 
 enum SortOrder {
@@ -1074,6 +771,7 @@ type ConfigArgDefinition {
   label: String
   description: String
   ui: JSON
+  secret: Boolean
 }
 
 type ConfigurableOperation {
@@ -1802,6 +1500,7 @@ interface CustomField {
   internal: Boolean
   nullable: Boolean
   requiresPermission: [Permission!]
+  secret: Boolean
   deprecated: Boolean
   deprecationReason: String
   ui: JSON
@@ -1818,6 +1517,7 @@ type StringCustomFieldConfig implements CustomField {
   internal: Boolean
   nullable: Boolean
   requiresPermission: [Permission!]
+  secret: Boolean
   deprecated: Boolean
   deprecationReason: String
   pattern: String
@@ -1841,6 +1541,7 @@ type LocaleStringCustomFieldConfig implements CustomField {
   internal: Boolean
   nullable: Boolean
   requiresPermission: [Permission!]
+  secret: Boolean
   deprecated: Boolean
   deprecationReason: String
   pattern: String
@@ -1857,6 +1558,7 @@ type IntCustomFieldConfig implements CustomField {
   internal: Boolean
   nullable: Boolean
   requiresPermission: [Permission!]
+  secret: Boolean
   deprecated: Boolean
   deprecationReason: String
   min: Int
@@ -1875,6 +1577,7 @@ type FloatCustomFieldConfig implements CustomField {
   internal: Boolean
   nullable: Boolean
   requiresPermission: [Permission!]
+  secret: Boolean
   deprecated: Boolean
   deprecationReason: String
   min: Float
@@ -1893,6 +1596,7 @@ type BooleanCustomFieldConfig implements CustomField {
   internal: Boolean
   nullable: Boolean
   requiresPermission: [Permission!]
+  secret: Boolean
   deprecated: Boolean
   deprecationReason: String
   ui: JSON
@@ -1912,6 +1616,7 @@ type DateTimeCustomFieldConfig implements CustomField {
   internal: Boolean
   nullable: Boolean
   requiresPermission: [Permission!]
+  secret: Boolean
   deprecated: Boolean
   deprecationReason: String
   min: String
@@ -1930,6 +1635,7 @@ type RelationCustomFieldConfig implements CustomField {
   internal: Boolean
   nullable: Boolean
   requiresPermission: [Permission!]
+  secret: Boolean
   deprecated: Boolean
   deprecationReason: String
   entity: String!
@@ -1947,6 +1653,7 @@ type TextCustomFieldConfig implements CustomField {
   internal: Boolean
   nullable: Boolean
   requiresPermission: [Permission!]
+  secret: Boolean
   deprecated: Boolean
   deprecationReason: String
   ui: JSON
@@ -1962,6 +1669,7 @@ type LocaleTextCustomFieldConfig implements CustomField {
   internal: Boolean
   nullable: Boolean
   requiresPermission: [Permission!]
+  secret: Boolean
   deprecated: Boolean
   deprecationReason: String
   ui: JSON
@@ -2059,6 +1767,7 @@ type StructCustomFieldConfig implements CustomField {
   internal: Boolean
   nullable: Boolean
   requiresPermission: [Permission!]
+  secret: Boolean
   deprecated: Boolean
   deprecationReason: String
   ui: JSON
@@ -2956,6 +2665,7 @@ type OrderLine implements Node {
   order: Order!
   fulfillmentLines: [FulfillmentLine!]
   customFields: JSON
+  productSaleDiscount: Int
 }
 
 type Payment implements Node {
@@ -2989,6 +2699,12 @@ type Refund implements Node {
   adjustment: Money!
   total: Money!
   method: String
+
+  """
+  The refund destination code, if a non-default destination was used.
+  When null, the refund was directed to the original payment method.
+  """
+  destination: String
   state: String!
   transactionId: String
   reason: String
@@ -3239,6 +2955,7 @@ type ProductVariant implements Node {
   facetValues: [FacetValue!]!
   translations: [ProductVariantTranslation!]!
   customFields: JSON
+  salePrice(occurrenceId: ID): StorefrontSalePrice
   catalogDetails: VariantCatalogDetails
 }
 
@@ -3358,6 +3075,7 @@ type Role implements Node {
   description: String!
   permissions: [Permission!]!
   channels: [Channel!]!
+  customFields: JSON
 }
 
 type RoleList implements PaginatedList {
@@ -3370,7 +3088,19 @@ type Seller implements Node {
   createdAt: DateTime!
   updatedAt: DateTime!
   name: String!
+  translations: [SellerTranslation!]!
   customFields: JSON
+}
+
+"""
+Holds a Seller's localized custom field values for one language.
+The Seller's own fields, such as `name`, are not translated.
+"""
+type SellerTranslation {
+  id: ID!
+  createdAt: DateTime!
+  updatedAt: DateTime!
+  languageCode: LanguageCode!
 }
 
 type ShippingMethod implements Node {
@@ -3615,6 +3345,118 @@ type NotVerifiedError implements ErrorResult {
   message: String!
 }
 
+type Query {
+  """The active Channel"""
+  activeChannel: Channel!
+
+  """The active Customer"""
+  activeCustomer: Customer
+
+  """
+  The active Order. Will be `null` until an Order is created via `addItemToOrder`. Once an Order reaches the
+  state of `PaymentAuthorized` or `PaymentSettled`, then that Order is no longer considered "active" and this
+  query will once again return `null`.
+  """
+  activeOrder: Order
+
+  """An array of supported Countries"""
+  availableCountries: [Country!]!
+
+  """A list of Collections available to the shop"""
+  collections(options: CollectionListOptions): CollectionList!
+
+  """
+  Returns a Collection either by its id or slug. If neither 'id' nor 'slug' is specified, an error will result.
+  """
+  collection(id: ID, slug: String): Collection
+
+  """
+  Returns a list of eligible shipping methods based on the current active Order
+  """
+  eligibleShippingMethods: [ShippingMethodQuote!]!
+
+  """
+  Returns a list of payment methods and their eligibility based on the current active Order
+  """
+  eligiblePaymentMethods: [PaymentMethodQuote!]!
+
+  """A list of Facets available to the shop"""
+  facets(options: FacetListOptions): FacetList!
+
+  """Returns a Facet by its id"""
+  facet(id: ID!): Facet
+
+  """Returns information about the current authenticated User"""
+  me: CurrentUser
+
+  """
+  Returns the possible next states that the activeOrder can transition to
+  """
+  nextOrderStates: [String!]!
+
+  """
+  Returns an Order based on the id. Note that in the Shop API, only orders belonging to the
+  currently-authenticated User may be queried.
+  """
+  order(id: ID!): Order
+
+  """
+  Returns an Order based on the order `code`. For guest Orders (i.e. Orders placed by non-authenticated Customers)
+  this query will only return the Order within 2 hours of the Order being placed. This allows an Order confirmation
+  screen to be shown immediately after completion of a guest checkout, yet prevents security risks of allowing
+  general anonymous access to Order data.
+  """
+  orderByCode(code: String!): Order
+
+  """
+  Get a Product either by id or slug. If neither 'id' nor 'slug' is specified, an error will result.
+  """
+  product(id: ID, slug: String): Product
+
+  """Get a list of Products"""
+  products(options: ProductListOptions): ProductList!
+
+  """Search Products based on the criteria set by the `SearchInput`"""
+  search(input: SearchInput!): SearchResponse!
+
+  """Get active payment methods"""
+  activePaymentMethods: [PublicPaymentMethod]!
+
+  """Get active shipping methods"""
+  activeShippingMethods: [PublicShippingMethod]!
+  applicantApplications(input: JSON): JSON!
+  marketApplicationApplicant: JSON!
+  publicMarketApplication(slug: String): JSON!
+  publicMarketApplications: JSON!
+  publicMarketOccurrenceMap(occurrenceId: Int!): JSON!
+  vendorStorefrontTaxonomy(categoryIds: [ID!], tagIds: [ID!]): JSON!
+  vendorMarketAppearances: [VendorMarketAppearance!]!
+  vendorPreorderOccurrences: [VendorPreorderOccurrence!]!
+  vendorPreorderAvailability(occurrenceId: ID!, variantIds: [ID!]!): [VendorPreorderAvailability!]!
+  marketOccurrenceCatalog(occurrenceId: ID!, options: OccurrenceCatalogOptions): OccurrenceCatalog!
+  marketOccurrenceAvailability(occurrenceId: ID!, variantIds: [ID!]!): [VendorPreorderAvailability!]!
+  marketStorefrontOccurrences(options: MarketPublicOccurrenceOptions): MarketPublicOccurrencePage!
+  marketStorefrontOccurrence(id: ID!): MarketPublicOccurrence
+  marketOccurrenceVendors(occurrenceId: ID!): [MarketOccurrenceVendor!]!
+  marketActiveCart: MarketActiveCart
+  customerOrderTopology(orderId: ID!): CommerceTopology!
+  availableOwnedPickup: [OwnedPickupOption!]!
+  customerPaidPurchase(orderId: ID!): CustomerPaidPurchase!
+  publicProductSalePrices(variantIds: [ID!]!, occurrenceId: ID): [StorefrontSalePrice!]!
+  customerMarketDay(input: JSON!): JSON!
+  myPurchases(options: PurchasePageOptions): CustomerPurchasePage!
+  myPurchase(orderId: ID!): CustomerPurchaseProjection!
+  myStorefrontCommunicationPreferences: StorefrontCommunicationPreferences!
+  myCommunicationPreferences: [CommunicationPreference!]!
+  customerDashboard(section: String, skip: Int, eventSkip: Int): CustomerDashboard!
+  customerFollowSubjects(kind: String!, search: String, skip: Int): CustomerSubjectPage!
+  customerDashboardLayout: JSON
+  currentCheckoutStatus(orderId: ID): CustomerCheckoutView
+  customerAccountProfile: CheckoutContactView
+  platformAccountContexts: JSON!
+  employeeInvitation(token: String!): EmployeeInvitationPreview!
+}
+
 type PublicPaymentMethod {
   id: ID!
   code: String!
@@ -3631,6 +3473,209 @@ type PublicShippingMethod {
   description: String
   translations: [ShippingMethodTranslation!]!
   customFields: JSON
+}
+
+type Mutation {
+  """
+  Adds an item to the Order. If custom fields are defined on the OrderLine entity, a third argument 'customFields' will be available.
+  """
+  addItemToOrder(productVariantId: ID!, quantity: Int!): UpdateOrderItemsResult!
+
+  """
+  Adds mutliple items to the Order. Returns a list of errors for each item that failed to add. It will still add successful items.
+  """
+  addItemsToOrder(inputs: [AddItemInput!]!): UpdateMultipleOrderItemsResult!
+
+  """Remove an OrderLine from the Order"""
+  removeOrderLine(orderLineId: ID!): RemoveOrderItemsResult!
+
+  """Remove all OrderLine from the Order"""
+  removeAllOrderLines: RemoveOrderItemsResult!
+
+  """
+  Adjusts an OrderLine. If custom fields are defined on the OrderLine entity, a third argument 'customFields' of type `OrderLineCustomFieldsInput` will be available.
+  """
+  adjustOrderLine(orderLineId: ID!, quantity: Int!): UpdateOrderItemsResult!
+
+  """Applies the given coupon code to the active Order"""
+  applyCouponCode(couponCode: String!): ApplyCouponCodeResult!
+
+  """Removes the given coupon code from the active Order"""
+  removeCouponCode(couponCode: String!): Order
+
+  """
+  Transitions an Order to a new state. Valid next states can be found by querying `nextOrderStates`
+  """
+  transitionOrderToState(state: String!): TransitionOrderToStateResult
+
+  """Sets the shipping address for the active Order"""
+  setOrderShippingAddress(input: CreateAddressInput!): ActiveOrderResult!
+
+  """Sets the billing address for the active Order"""
+  setOrderBillingAddress(input: CreateAddressInput!): ActiveOrderResult!
+
+  """
+  Unsets the shipping address for the active Order. Available since version 3.1.0
+  """
+  unsetOrderShippingAddress: ActiveOrderResult!
+
+  """
+  Unsets the billing address for the active Order. Available since version 3.1.0
+  """
+  unsetOrderBillingAddress: ActiveOrderResult!
+
+  """Allows any custom fields to be set for the active Order"""
+  setOrderCustomFields(input: UpdateOrderInput!): ActiveOrderResult!
+
+  """
+  Sets the shipping method by id, which can be obtained with the `eligibleShippingMethods` query.
+  An Order can have multiple shipping methods, in which case you can pass an array of ids. In this case,
+  you should configure a custom ShippingLineAssignmentStrategy in order to know which OrderLines each
+  shipping method will apply to.
+  """
+  setOrderShippingMethod(shippingMethodId: [ID!]!): SetOrderShippingMethodResult!
+
+  """Sets the currency code for the active Order"""
+  setCurrencyCodeForOrder(currencyCode: CurrencyCode!): UpdateOrderItemsResult!
+
+  """Add a Payment to the Order"""
+  addPaymentToOrder(input: PaymentInput!): AddPaymentToOrderResult!
+
+  """
+  Set the Customer for the Order. Required only if the Customer is not currently logged in
+  """
+  setCustomerForOrder(input: CreateCustomerInput!): SetCustomerForOrderResult!
+
+  """
+  Authenticates the user using the native authentication strategy. This mutation is an alias for authenticate({ native: { ... }})
+  
+  The `rememberMe` option applies when using cookie-based sessions, and if `true` it will set the maxAge of the session cookie
+  to 1 year.
+  """
+  login(username: String!, password: String!, rememberMe: Boolean): NativeAuthenticationResult!
+
+  """Authenticates the user using a named authentication strategy"""
+  authenticate(input: AuthenticationInput!, rememberMe: Boolean): AuthenticationResult!
+
+  """End the current authenticated session"""
+  logout: Success!
+
+  """
+  Register a Customer account with the given credentials. There are four possible registration flows:
+  
+  _If `authOptions.requireVerification` is set to `true`:_
+  
+  1. **The Customer is registered _with_ a password**. A verificationToken will be created (and typically emailed to the Customer). That
+     verificationToken would then be passed to the `verifyCustomerAccount` mutation _without_ a password. The Customer is then
+     verified and authenticated in one step.
+  2. **The Customer is registered _without_ a password**. A verificationToken will be created (and typically emailed to the Customer). That
+     verificationToken would then be passed to the `verifyCustomerAccount` mutation _with_ the chosen password of the Customer. The Customer is then
+     verified and authenticated in one step.
+  
+  _If `authOptions.requireVerification` is set to `false`:_
+  
+  3. The Customer _must_ be registered _with_ a password. No further action is needed - the Customer is able to authenticate immediately.
+  
+  _Whatever the setting, if an account already exists for the email address through another authentication strategy
+  (for example an SSO provider) and has no password yet:_
+  
+  4. **The supplied password is never stored.** A verificationToken is created and emailed to the address, and this mutation
+     answers with a generic success so that it does not reveal whether the account exists. The password is set only when that
+     token is passed to the `verifyCustomerAccount` mutation _with_ the chosen password, which proves the caller controls the
+     mailbox. This holds even when `requireVerification` is `false`, so the Customer cannot be authenticated straight after
+     registering. Registering again issues a fresh token and sends the email again.
+  
+  In every flow the caller-supplied `firstName`, `lastName`, `phoneNumber` and custom fields are ignored whenever a User already
+  exists for the email address, since the caller has not proven they own it. This includes an account an administrator created
+  earlier. A Customer with no User, such as one left by a guest checkout, is not an account and its details are still filled in.
+  """
+  registerCustomerAccount(input: RegisterCustomerInput!): RegisterCustomerAccountResult!
+
+  """
+  Regenerate and send a verification token for a new Customer registration. Only applicable if `authOptions.requireVerification` is set to true.
+  """
+  refreshCustomerVerification(emailAddress: String!): RefreshCustomerVerificationResult!
+
+  """Update an existing Customer"""
+  updateCustomer(input: UpdateCustomerInput!): Customer!
+
+  """Create a new Customer Address"""
+  createCustomerAddress(input: CreateAddressInput!): Address!
+
+  """Update an existing Address"""
+  updateCustomerAddress(input: UpdateAddressInput!): Address!
+
+  """Delete an existing Address"""
+  deleteCustomerAddress(id: ID!): Success!
+
+  """
+  Verify a Customer email address with the token sent to that address. Applicable whenever a verificationToken was issued:
+  that is when `authOptions.requireVerification` is set to true, and also when a password was registered against an account
+  that already existed through another authentication strategy, whatever that setting is.
+  
+  If the Customer was not registered with a password in the `registerCustomerAccount` mutation, the password _must_ be
+  provided here.
+  """
+  verifyCustomerAccount(token: String!, password: String): VerifyCustomerAccountResult!
+
+  """Update the password of the active Customer"""
+  updateCustomerPassword(currentPassword: String!, newPassword: String!): UpdateCustomerPasswordResult!
+
+  """
+  Request to update the emailAddress of the active Customer. If `authOptions.requireVerification` is enabled
+  (as is the default), then the `identifierChangeToken` will be assigned to the current User and
+  a IdentifierChangeRequestEvent will be raised. This can then be used e.g. by the EmailPlugin to email
+  that verification token to the Customer, which is then used to verify the change of email address.
+  """
+  requestUpdateCustomerEmailAddress(password: String!, newEmailAddress: String!): RequestUpdateCustomerEmailAddressResult!
+
+  """
+  Confirm the update of the emailAddress with the provided token, which has been generated by the
+  `requestUpdateCustomerEmailAddress` mutation.
+  """
+  updateCustomerEmailAddress(token: String!): UpdateCustomerEmailAddressResult!
+
+  """Requests a password reset email to be sent"""
+  requestPasswordReset(emailAddress: String!): RequestPasswordResetResult
+
+  """Resets a Customer's password based on the provided token"""
+  resetPassword(token: String!, password: String!): ResetPasswordResult!
+  applicantApplicationCommand(action: String!, input: JSON!): JSON!
+  submitMarketApplication(input: MarketApplicationSubmissionInput!): JSON!
+  addVendorPreorderItem(occurrenceId: ID!, variantId: ID!, quantity: Int!): UpdateOrderItemsResult!
+  selectCommerceContext(occurrenceId: ID): CommerceContext!
+  selectOwnedPickup(methodIds: [ID!]!): OwnedPickupSelection!
+  beginLocalCheckout(termsToken: String, reviewedTotal: Int): LocalCheckoutResult!
+  finalizeLocalCheckout(attemptId: ID!): LocalCheckoutResult!
+  releaseLocalCheckout(attemptId: ID!): LocalCheckoutResult!
+  requestOriginalUnitRefund(input: OriginalUnitRefundInput!): OriginalUnitRefund!
+  retryOriginalUnitRefund(id: ID!): OriginalUnitRefund!
+  stripeCheckoutEnabled: Boolean!
+  prepareStripeCheckout(reviewedTotal: Int!): StripeCheckoutStatus!
+  startStripeCheckout(consent: String!, termsToken: String, reviewedTotal: Int!): StripeCheckoutStatus!
+  advanceStripeCheckout(groupId: ID!): StripeCheckoutStatus!
+  cancelStripeCheckout(groupId: ID!): StripeCheckoutStatus!
+  stripeCheckoutStatus(orderId: ID!): StripeCheckoutStatus
+  beginProviderCheckout(termsToken: String, reviewedTotal: Int!): ProviderCheckoutResult!
+  finalizeProviderCheckout(attemptId: ID!): ProviderCheckoutResult!
+  releaseProviderCheckout(attemptId: ID!): ProviderCheckoutResult!
+  clearTestPreorderFeeQuote: Boolean!
+  freezeTestPreorderFeeQuote: CheckoutPreorderFee!
+  setMyStorefrontCommunicationPreference(medium: CommunicationMedium!, purpose: CommunicationPurpose!, subscribed: Boolean!, noticeVersion: String!): StorefrontCommunicationPreferences!
+  subscribeVendorCommunications(vendorId: ID!, medium: CommunicationMedium!, purpose: CommunicationPurpose!, noticeVersion: String!): CommunicationPreference!
+  unsubscribeVendorCommunications(vendorId: ID!, medium: CommunicationMedium!, purpose: CommunicationPurpose!, noticeVersion: String!): CommunicationPreference!
+  subscribeMarketCommunications(marketId: ID!, medium: CommunicationMedium!, purpose: CommunicationPurpose!, noticeVersion: String!): CommunicationPreference!
+  unsubscribeMarketCommunications(marketId: ID!, medium: CommunicationMedium!, purpose: CommunicationPurpose!, noticeVersion: String!): CommunicationPreference!
+  applicationCompliance(input: JSON!): JSON!
+  uploadApplicationCompliance(input: JSON!, file: Upload!): JSON!
+  setCustomerFollow(kind: String!, id: ID!, following: Boolean!): CustomerFollowResult!
+  saveCustomerDashboardLayout(layout: JSON!): Boolean!
+  customerSignOut(everywhere: Boolean = false): CustomerHandoffResult!
+  setCheckoutContact(input: CheckoutContactInput!): CheckoutContactView!
+  requestPurchaseAccountLink(orderId: ID!, origin: String!): PurchaseAccountLinkReceipt!
+  exchangeCustomerHandoff(code: String!, origin: String!, correlation: String!): CustomerHandoffResult!
+  acceptEmployeeInvitation(token: String!): EmployeeInvitationAcceptance!
+  submitStorefrontContact(input: JSON!): JSON!
 }
 
 input AuthenticationInput {
@@ -4122,6 +4167,7 @@ type OccurrenceProductVariant {
   name: String!
   price: Int!
   currencyCode: CurrencyCode!
+  salePrice: StorefrontSalePrice
 }
 
 type OccurrenceCatalogItem {
@@ -4144,6 +4190,7 @@ type OccurrenceCatalogItem {
   primaryCategoryId: ID
   categoryIds: [ID!]!
   tagIds: [ID!]!
+  salePrice: StorefrontSalePrice
 }
 
 type MarketPublicAsset {
@@ -4191,6 +4238,7 @@ type MarketPublicOccurrencePage {
 
 type MarketCartDiscount {
   description: String!
+  amount: Money!
   amountWithTax: Money!
 }
 
@@ -4210,6 +4258,7 @@ type MarketCartLine {
   discountedLinePrice: Money!
   discountedLinePriceWithTax: Money!
   featuredAsset: MarketPublicAsset
+  productSaleDiscount: Int
 }
 
 type MarketCartVendorGroup {
@@ -4446,6 +4495,19 @@ input OwnVendorCouponInput {
   eligibleVariantIds: [ID!]
 }
 
+type StorefrontSalePrice {
+  saleId: ID!
+  variantId: ID!
+  currency: CurrencyCode!
+  regular: Int!
+  price: Int!
+  discount: Int!
+  percent: Int
+  label: String
+  startsAt: DateTime!
+  endsAt: DateTime!
+}
+
 input PurchasePageOptions {
   skip: Int
   take: Int
@@ -4527,6 +4589,10 @@ enum CommunicationPurpose {
   RESTOCK
   VENDOR_ANNOUNCEMENT
   MARKET_ANNOUNCEMENT
+  APPLICATION_OPPORTUNITY
+  LOYALTY_NOTIFICATION
+  PURCHASE_REMINDER
+  SALES_AND_PROMOTIONS
 }
 
 type CommunicationPreference {
@@ -4653,6 +4719,9 @@ type CheckoutAttemptView {
 type CheckoutDisplayAmount {
   name: String!
   total: Int!
+
+  """Before tax; set on discounts, null on taxes."""
+  totalBeforeTax: Int
 }
 
 type CheckoutDisplayLine {
@@ -4663,6 +4732,7 @@ type CheckoutDisplayLine {
 
   """The line after discounts, before tax. The order summary adds tax once."""
   totalBeforeTax: Int!
+  productSaleDiscount: Int
 }
 
 type CheckoutPickupView {

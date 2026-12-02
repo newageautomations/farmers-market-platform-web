@@ -74,6 +74,18 @@ export default defineConfig({
     server: { strictPort: true },
     envDir,
     plugins: [tailwind()],
+    // Islands reach these through linked workspace sources (@market/ui, @market/api, @market/config), which the
+    // startup dependency scan does not follow. Pre-bundling them at startup avoids runtime re-optimization, whose
+    // stale "Outdated Optimize Dep" (504) responses left every island unhydrated after a cache reset.
+    optimizeDeps: {
+      include: [
+        'graphql',
+        'zod',
+        'konva',
+        'react-konva',
+        'libphonenumber-js/max',
+      ],
+    },
     build: {
       sourcemap: false,
       // Load the same request-local registry context as the hosted launcher.

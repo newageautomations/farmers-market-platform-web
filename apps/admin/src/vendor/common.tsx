@@ -61,7 +61,8 @@ export function RouteLink({
 }: {
   to: string;
   children: ReactNode;
-  variant?: 'button' | 'tab';
+  /** `text` is the Farmstand text action used for inline "View all" links. */
+  variant?: 'button' | 'tab' | 'text';
   current?: boolean;
 }) {
   return (
@@ -70,10 +71,12 @@ export function RouteLink({
       className={
         variant === 'tab'
           ? 'ui-route-tab'
-          : buttonClassName({
-              variant: 'secondary',
-              className: 'route-button',
-            })
+          : variant === 'text'
+            ? 'farmstand-text-action'
+            : buttonClassName({
+                variant: 'secondary',
+                className: 'route-button',
+              })
       }
       href={to}
       onClick={(e) => {

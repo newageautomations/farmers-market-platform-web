@@ -1,0 +1,71 @@
+fragment VendorSale on VendorProductSale {
+  id
+  revision
+  name
+  label
+  kind
+  value
+  currency
+  context
+  scope
+  scopeIds
+  occurrenceIds
+  startsAt
+  endsAt
+  timezone
+  status
+}
+query VendorProductSales(
+  $search: String
+  $status: ProductSaleStatus
+  $skip: Int
+) {
+  ownProductSales(search: $search, status: $status, skip: $skip) {
+    items {
+      ...VendorSale
+    }
+    totalItems
+  }
+}
+query VendorProductSaleChoices {
+  ownProductSaleChoices {
+    currency
+    occurrences {
+      id
+      market
+      date
+    }
+  }
+}
+query VendorProductSalePreview($input: ProductSaleInput!) {
+  ownProductSalePreview(input: $input) {
+    invalid
+    items {
+      variantId
+      name
+      regular
+      price
+      currency
+    }
+  }
+}
+mutation VendorProductSaleSave(
+  $input: ProductSaleInput!
+  $publish: Boolean!
+  $id: ID
+  $revision: Int
+) {
+  saveOwnProductSale(
+    input: $input
+    publish: $publish
+    id: $id
+    revision: $revision
+  ) {
+    ...VendorSale
+  }
+}
+mutation VendorProductSaleEnd($id: ID!, $revision: Int!, $archive: Boolean!) {
+  endOwnProductSale(id: $id, revision: $revision, archive: $archive) {
+    ...VendorSale
+  }
+}

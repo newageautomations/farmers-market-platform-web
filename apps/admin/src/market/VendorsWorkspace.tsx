@@ -200,9 +200,12 @@ export function VendorsWorkspace({
   });
   const [readinessFilter, setReadinessFilter] = useState('all');
   const [page, setPage] = useState(0);
-  const [selected, setSelected] = useState<string>();
+  const [selected, setSelected] = useState<string | undefined>(() => {
+    const id = new URLSearchParams(window.location.search).get('directory');
+    return id && /^[1-9]\d{0,9}$/.test(id) ? `directory:${id}` : undefined;
+  });
   // Phones and tablets open the selected record's details in a sheet.
-  const [detailOpen, setDetailOpen] = useState(false);
+  const [detailOpen, setDetailOpen] = useState(!!selected);
   const select = (value: string) => {
     setSelected(value);
     setDetailOpen(true);
@@ -275,7 +278,11 @@ export function VendorsWorkspace({
   );
   const current =
     shown.find((row) => row.key === selected) ??
-    rows.find((row) => row.key === selected) ??
+    rows.find(
+      (row) =>
+        row.key === selected ||
+        (row.directory && `directory:${row.directory.id}` === selected),
+    ) ??
     shown[0];
   const profileImages = useProfileImages(service.profileImage, {
     vendors: shown.map((row) => row.vendorId),

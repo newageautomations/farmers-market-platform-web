@@ -46,7 +46,9 @@ const cart: PublicCart = {
   subTotalWithTax: 1285,
   totalWithTax: 1199,
   shippingWithTax: 0,
-  discounts: [{ description: 'Existing adjustment', amountWithTax: -86 }],
+  discounts: [
+    { description: 'Existing adjustment', amount: -80, amountWithTax: -86 },
+  ],
   surcharges: [],
   taxSummary: [{ description: 'Sales tax', taxTotal: 85 }],
   lines: [

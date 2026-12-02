@@ -28,6 +28,7 @@ const paths: Record<string, string> = {
   inventory: 'M3 5h18v4H3V5Zm2 4v12h14V9m-10 4h6',
 
   integrations: 'M8 3v5m8-5v5M5 8h14v3a7 7 0 0 1-7 7v3m0-3a7 7 0 0 1-7-7V8',
+  email: 'M3 5h18v14H3V5Zm0 0 9 7 9-7',
 };
 export function NavigationIcon({ path }: { path: string }) {
   if (path === '/platform/stripe-connections')
@@ -42,11 +43,19 @@ export function NavigationIcon({ path }: { path: string }) {
         <FarmstandIcon name="package" />
       </span>
     );
+  if (path === '/vendor/products/sales')
+    return (
+      <span className="navigation-icon">
+        <FarmstandIcon name="percent" />
+      </span>
+    );
   const segments = path.split('/').filter(Boolean);
   const name =
     segments[0] === 'notifications'
       ? 'notifications'
-      : (segments[1] ?? 'overview');
+      : segments[1] === 'email'
+        ? 'email'
+        : (segments[1] ?? 'overview');
   const key =
     name === 'contact-submissions'
       ? 'notifications'

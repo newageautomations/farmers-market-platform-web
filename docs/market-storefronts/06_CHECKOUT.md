@@ -46,6 +46,7 @@ Confirmation (/checkout/success?order=<id>)   PurchaseSuccess island
 
 - `pages/cart.astro` reads the market cart on the server and renders `MarketCart` (`client:load`).
 - The cart shows the chosen date banner, **Your Cart**, one group per vendor (vendor name heading, lines with image, quantity steppers and Remove), **Continue Shopping**, and an **Order Summary** with totals, loyalty (`CheckoutLoyalty`) and **Continue to checkout** (`/checkout`).
+- A line on sale shows only the regular price struck through and the sale price in red, with no "Sale" word, exactly like the shop cards and product page. The Order Summary (and the checkout summary) reads Subtotal before discounts, then **Discount** `-$X` only when the order has one, then Tax, Preorder fee and Total due. The rule and its components are in [vendor storefront Pages](../vendor-storefronts/02_PAGES.md) (Sale prices, Order summary).
 - An empty cart shows "Your cart is empty".
 - In the editor preview the cart is not rendered ("Cart preview is not available in the visual editor.").
 

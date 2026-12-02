@@ -447,7 +447,7 @@ export function TenantDetail({
               <RouteLink
                 to={`/platform/billing/overrides?account=${data.billingAccountId}`}
               >
-                Manage this tenant's entitlement overrides
+                Manage billing exceptions for this business
               </RouteLink>
             </p>
           )}

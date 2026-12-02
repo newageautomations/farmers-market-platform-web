@@ -277,7 +277,8 @@ export default function CheckoutLoyalty({
               ))}
             </fieldset>
             <p>
-              One reward per vendor order. No points are deducted until payment
+              One reward per vendor order. A reward replaces automatic sale
+              pricing on the items it covers. Points are reserved when payment
               begins.
             </p>
           </>

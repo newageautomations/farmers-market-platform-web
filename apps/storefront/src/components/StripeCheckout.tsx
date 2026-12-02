@@ -85,9 +85,10 @@ export function StripeCheckout({
   const [uncertain, setUncertain] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
   const [acceptedTerms, setAcceptedTerms] = useState<string>();
+  const [priceChanged, setPriceChanged] = useState(false);
+  const [priceReviewRequired, setPriceReviewRequired] = useState(false);
   const termsToken = view.termsDisclosure?.token;
   const termsAccepted = !!termsToken && acceptedTerms === termsToken;
-  useEffect(() => setAcceptedTerms(undefined), [termsToken]);
   const cardHost = useRef<HTMLDivElement>(null),
     elements = useRef<StripePaymentElements | null>(null),
     client = useRef<StripePaymentClient | null>(null);
@@ -108,12 +109,11 @@ export function StripeCheckout({
   const phone = contact?.phoneNumber || undefined;
   const paymentAccount = status?.paymentAccount;
   const showCardEntry = !confirmed && status?.state === 'SETUP_REQUIRED';
-  const entrySecret =
-    showCardEntry
-      ? paymentAccount
-        ? status.paymentSecret
-        : status.setupSecret
-      : null;
+  const entrySecret = showCardEntry
+    ? paymentAccount
+      ? status.paymentSecret
+      : status.setupSecret
+    : null;
   const publishableKey = status?.publishableKey;
   const [entryRetry, setEntryRetry] = useState(0);
   useEffect(() => {
@@ -157,6 +157,17 @@ export function StripeCheckout({
       if (mounted.current) {
         setProcessing(false);
         if (
+          cause instanceof AppError &&
+          cause.code === 'CART_PRICE_REQUOTE_REQUIRED'
+        ) {
+          setPriceChanged(true);
+          setPriceReviewRequired(false);
+          setSubmitted(false);
+          setUncertain(false);
+          setAcceptedTerms(undefined);
+          setShowPaymentDialog(false);
+          setError(cause.message);
+        } else if (
           cause instanceof AppError &&
           ['VENDOR_TERMS_CHANGED', 'VENDOR_TERMS_ACCEPTANCE_REQUIRED'].includes(
             cause.code ?? '',
@@ -210,11 +221,9 @@ export function StripeCheckout({
         { orderId: view.orderId },
       );
     return prepareStripeForm(storefrontId, view.orderId, () =>
-      shopCall<StripeCheckoutStatus>(
-        storefrontId,
-        'stripe-checkout-prepare',
-        {},
-      ),
+      shopCall<StripeCheckoutStatus>(storefrontId, 'stripe-checkout-prepare', {
+        reviewedTotal: view.preorderFee?.total ?? view.total,
+      }),
     );
   }
   useEffect(() => {
@@ -358,13 +367,22 @@ export function StripeCheckout({
         const paymentElements = elements.current;
         const stripe = client.current;
         if (
-          !paymentElements || !stripe || !complete || !entrySecret || !termsAccepted
-        ) return;
+          !paymentElements ||
+          !stripe ||
+          !complete ||
+          !entrySecret ||
+          !termsAccepted
+        )
+          return;
         setSubmitted(true);
         next = await shopCall<StripeCheckoutStatus>(
           storefrontId,
           'stripe-checkout-start',
-          { consent: 'checkout-vendors-once-v1', termsToken },
+          {
+            consent: 'checkout-vendors-once-v1',
+            termsToken,
+            reviewedTotal: view.preorderFee?.total ?? view.total,
+          },
         );
         if (next.orderId !== view.orderId || next.groupId !== status.groupId)
           throw new Error('Checkout changed');
@@ -486,7 +504,8 @@ export function StripeCheckout({
     >
       <Dialog
         open={
-          showPaymentDialog && (processing || checkingOutcome || !!paymentProblem)
+          showPaymentDialog &&
+          (processing || checkingOutcome || !!paymentProblem)
         }
         title={
           error
@@ -605,6 +624,8 @@ export function StripeCheckout({
             variant="primary"
             disabled={
               disabled ||
+              priceChanged ||
+              priceReviewRequired ||
               uncertain ||
               loading ||
               pending ||
@@ -631,12 +652,36 @@ export function StripeCheckout({
           disabled={pending}
           onClick={() =>
             void run(async () => {
+              if (priceChanged) {
+                const current = await shopCall<CheckoutView>(
+                  storefrontId,
+                  'checkout-status',
+                  { orderId: view.orderId },
+                );
+                if (!current.preorderFee)
+                  await shopCall(storefrontId, 'checkout-test-preorder-fee');
+                await onTermsChanged?.();
+                setStatus(null);
+                setPriceChanged(false);
+                setPriceReviewRequired(true);
+                setError(
+                  'Review the updated total before continuing to payment.',
+                );
+                return;
+              }
               accept(await readPayment());
+              setPriceReviewRequired(false);
               setEntryRetry((retry) => retry + 1);
             })
           }
         >
-          {submitted ? 'Check payment status' : 'Retry secure payment'}
+          {priceChanged
+            ? 'Review updated total'
+            : priceReviewRequired
+              ? 'Continue to secure payment'
+              : submitted
+                ? 'Check payment status'
+                : 'Retry secure payment'}
         </Button>
       )}
       {status && terminal.includes(status.state) && (

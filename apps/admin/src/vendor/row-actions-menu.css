@@ -1,0 +1,85 @@
+/* RowActionsMenu (moved from loyalty-rewards.css). Class and keyframe names
+ * are kept so existing loyalty checks continue to match. */
+.reward-actions {
+  position: relative;
+  --ui-disclosure-summary-padding: 0;
+  --ui-disclosure-radius: 8px;
+  --ui-disclosure-border-color: var(
+    --loyalty-border,
+    color-mix(in srgb, var(--brand-primary) 16%, var(--brand-surface))
+  );
+}
+.reward-actions .dropdown {
+  margin: 0;
+  width: 104px;
+  background: var(--brand-surface);
+}
+.reward-actions summary {
+  min-height: 36px;
+  justify-content: center;
+  gap: 8px;
+  font-size: 13px;
+  cursor: pointer;
+}
+.reward-actions summary::after {
+  display: none;
+}
+.reward-actions .ui-disclosure-content {
+  position: fixed;
+  left: var(--reward-menu-left);
+  top: var(--reward-menu-top);
+  width: 180px;
+  z-index: 100;
+  display: grid;
+  gap: 6px;
+  padding: 8px;
+  background: var(--brand-surface);
+  border: 1px solid
+    var(
+      --loyalty-border,
+      color-mix(in srgb, var(--brand-primary) 16%, var(--brand-surface))
+    );
+  border-radius: 10px;
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--brand-muted) 18%, transparent);
+  animation: reward-menu-enter 160ms ease-out;
+  transform-origin: top right;
+}
+.reward-actions .ui-disclosure-content .farmstand-button {
+  justify-content: flex-start;
+  min-height: 40px;
+  width: 100%;
+  padding-inline: 14px;
+  gap: 10px;
+}
+.reward-actions summary svg {
+  width: 14px;
+  height: 14px;
+}
+.reward-actions .ui-disclosure-content :is(svg, .farmstand-icon) {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+.reward-actions .ui-disclosure::details-content {
+  overflow: visible;
+  transition: none;
+}
+@keyframes reward-menu-enter {
+  from {
+    opacity: 0;
+    transform: scale(0.94) translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reward-actions .ui-disclosure-content {
+    animation: none;
+  }
+}
+.reward-actions details:not([open]) .ui-disclosure-content {
+  display: none;
+}

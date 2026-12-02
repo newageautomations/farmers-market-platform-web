@@ -70,6 +70,7 @@ export function marketProduct(item: MarketItem): PublicProduct {
           name: item.name,
           price: item.price,
           currencyCode: item.currencyCode,
+          salePrice: item.salePrice,
         },
       ];
   return {
@@ -88,6 +89,7 @@ export function marketProduct(item: MarketItem): PublicProduct {
       sku: '',
       price: variant.price,
       currencyCode: variant.currencyCode,
+      salePrice: variant.salePrice,
       assets: [],
       featuredAsset: null,
       options: [],

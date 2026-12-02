@@ -1,9 +1,15 @@
 import * as shop from './generated/shop';
 import { transport, type TransportOptions } from './transport';
+import type { WithProductSaleDiscount } from './storefront';
 export type CheckoutTermsDisclosure = NonNullable<
   shop.CheckoutViewFragment['termsDisclosure']
 >;
-export type CheckoutView = shop.CheckoutViewFragment;
+type CheckoutGroup = shop.CheckoutViewFragment['groups'][number];
+export type CheckoutView = Omit<shop.CheckoutViewFragment, 'groups'> & {
+  groups: readonly (Omit<CheckoutGroup, 'lines'> & {
+    lines: readonly WithProductSaleDiscount<CheckoutGroup['lines'][number]>[];
+  })[];
+};
 export type StripeCheckoutStatus = shop.StripeCheckoutFragment;
 export type CheckoutPaymentCoverage = NonNullable<CheckoutView['paymentGroup']>;
 export type VendorPaymentObligation =
@@ -35,18 +41,22 @@ export function createCheckoutApi(
           {},
         )
       ).stripeCheckoutEnabled,
-    stripePrepare: async () =>
+    stripePrepare: async (reviewedTotal: number) =>
       (
         await execute(
           { api: 'shop', document: shop.PrepareStripeCheckoutDocument },
-          {},
+          { reviewedTotal },
         )
       ).prepareStripeCheckout,
-    stripeStart: async (consent: string, termsToken?: string) =>
+    stripeStart: async (
+      consent: string,
+      reviewedTotal: number,
+      termsToken?: string,
+    ) =>
       (
         await execute(
           { api: 'shop', document: shop.StartStripeCheckoutDocument },
-          { consent, termsToken },
+          { consent, termsToken, reviewedTotal },
           stripePaymentDeadline,
         )
       ).startStripeCheckout,
@@ -120,18 +130,18 @@ export function createCheckoutApi(
         { api: 'shop', document: shop.CheckoutSelectPickupDocument },
         { methodIds },
       ),
-    begin: async (mode: string, termsToken?: string) =>
+    begin: async (mode: string, reviewedTotal: number, termsToken?: string) =>
       mode === 'LOCAL'
         ? (
             await execute(
               { api: 'shop', document: shop.CheckoutBeginLocalDocument },
-              { termsToken },
+              { termsToken, reviewedTotal },
             )
           ).beginLocalCheckout
         : (
             await execute(
               { api: 'shop', document: shop.CheckoutBeginProviderDocument },
-              { termsToken },
+              { termsToken, reviewedTotal },
             )
           ).beginProviderCheckout,
     finalize: async (mode: string, attemptId: string) =>

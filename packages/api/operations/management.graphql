@@ -388,6 +388,7 @@ query PlatformCatalog(
       unlimited
       metricId
       allowanceAmount
+      emailLowThreshold
       windowPolicy
       currency
       amount

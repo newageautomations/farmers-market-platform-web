@@ -30,7 +30,7 @@ const cart: MarketCart = {
   totalWithTax: 1800,
   shippingWithTax: 0,
   couponCodes: ['A'],
-  discounts: [{ description: 'A', amountWithTax: -200 }],
+  discounts: [{ description: 'A', amount: -200, amountWithTax: -200 }],
   taxSummary: [],
   groups: [
     {

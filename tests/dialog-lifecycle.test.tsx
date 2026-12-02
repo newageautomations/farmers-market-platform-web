@@ -69,6 +69,45 @@ describe('shared DLG-02 lifecycle', () => {
     expect(onClose).toHaveBeenCalledTimes(2);
   });
 
+  it('hides the scrollbar until 3 seconds after the open animation finishes', () => {
+    Object.defineProperty(HTMLElement.prototype, 'getAnimations', {
+      configurable: true,
+      value: () => [{}],
+    });
+    try {
+      render(<Harness onClose={vi.fn()} />);
+      const dialog = openExample();
+      expect(dialog).toHaveClass('is-settling');
+      // The animation has not finished, however long it takes.
+      act(() => vi.advanceTimersByTime(5000));
+      expect(dialog).toHaveClass('is-settling');
+      // A child's animation ending does not count.
+      fireEvent.animationEnd(screen.getByRole('textbox', { name: 'Draft' }));
+      act(() => vi.advanceTimersByTime(5000));
+      expect(dialog).toHaveClass('is-settling');
+      fireEvent.animationEnd(dialog);
+      act(() => vi.advanceTimersByTime(2999));
+      expect(dialog).toHaveClass('is-settling');
+      act(() => vi.advanceTimersByTime(1));
+      expect(dialog).not.toHaveClass('is-settling');
+    } finally {
+      Reflect.deleteProperty(HTMLElement.prototype, 'getAnimations');
+    }
+  });
+
+  it('without an open animation, shows the scrollbar 3 seconds after opening', () => {
+    render(<Harness onClose={vi.fn()} />);
+    const dialog = openExample();
+    expect(dialog).toHaveClass('is-settling');
+    act(() => vi.advanceTimersByTime(2999));
+    expect(dialog).toHaveClass('is-settling');
+    act(() => vi.advanceTimersByTime(1));
+    expect(dialog).not.toHaveClass('is-settling');
+    escape(dialog);
+    settleClose();
+    expect(openExample()).toHaveClass('is-settling');
+  });
+
   it('programmatic element.close respects the animation and notifies exactly once', () => {
     vi.spyOn(HTMLDialogElement.prototype, 'close').mockImplementation(function (
       this: HTMLDialogElement,

@@ -108,6 +108,23 @@ describe('Phase 13G safe contracts', () => {
         '/platform/billing',
       ),
     ).toBe(false);
+    const packagePath = '/platform/billing/email-credits';
+    expect(
+      routeAllowed(
+        { ...vendor, scope: 'PLATFORM', permissions: ['SuperAdmin'] },
+        packagePath,
+      ),
+    ).toBe(true);
+    expect(
+      routeAllowed(
+        { ...vendor, scope: 'PLATFORM', permissions: ['ManageBillingCatalog'] },
+        packagePath,
+      ),
+    ).toBe(false);
+    expect(routeAllowed(vendor, packagePath)).toBe(false);
+    expect(routeAllowed({ ...vendor, scope: 'MARKET' }, packagePath)).toBe(
+      false,
+    );
   });
   it('sanitizes protected management refusal and revalidates current authority', async () => {
     const denied = vi.fn(),
@@ -214,9 +231,7 @@ describe('Phase 13G safe contracts', () => {
     expect(
       screen.getByText(/Stripe test setup is not configured/),
     ).toBeVisible();
-    expect(
-      screen.getByRole('button', { name: 'Refresh' }),
-    ).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Refresh' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Disconnect' })).toBeDisabled();
     expect(screen.getAllByText('Not ready')).toHaveLength(2);
     expect(

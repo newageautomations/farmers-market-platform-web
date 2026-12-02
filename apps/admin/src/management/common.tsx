@@ -3,13 +3,34 @@ import { managementStatusTone } from './status-presentation';
 import { type ReactNode } from 'react';
 import { Pagination, SelectField } from '@market/ui';
 import { FarmstandPanel } from '@market/ui/farmstand';
-import type { ManagementEntitlement, ModuleReadiness } from '@market/api';
+import {
+  AppError,
+  type ManagementEntitlement,
+  type ModuleReadiness,
+} from '@market/api';
 import { date } from '../vendor/common';
+
+export function priceInMinorUnits(price: string, currency: string) {
+  if (!/^[A-Z]{3}$/.test(currency)) throw new AppError('validation');
+  const digits =
+    new Intl.NumberFormat('en', {
+      style: 'currency',
+      currency,
+    }).resolvedOptions().maximumFractionDigits ?? 2;
+  const [whole, fraction = ''] = price.split('.');
+  if (!/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(price) || fraction.length > digits)
+    throw new AppError('validation');
+  const amount = Number(whole + fraction.padEnd(digits, '0'));
+  if (!Number.isInteger(amount) || amount > 2147483647)
+    throw new AppError('validation');
+  return amount;
+}
 export function Choice({
   name,
   label,
   children,
   value,
+  defaultValue,
   onChange,
   required = true,
 }: {
@@ -17,6 +38,7 @@ export function Choice({
   label: string;
   children: ReactNode;
   value?: string;
+  defaultValue?: string;
   onChange?: (value: string) => void;
   required?: boolean;
 }) {
@@ -26,6 +48,7 @@ export function Choice({
       name={name}
       required={required}
       value={value}
+      defaultValue={defaultValue}
       onChange={onChange ? (e) => onChange(e.target.value) : undefined}
     >
       {children}

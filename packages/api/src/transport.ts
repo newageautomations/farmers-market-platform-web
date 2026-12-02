@@ -3,6 +3,8 @@ import type { TypedDocumentNode } from '@graphql-typed-document-node/core';
 import {
   AppError,
   backendError,
+  emailAutomationValidationCodes,
+  emailCreditPurchaseValidationCodes,
   marketGenerationValidationCodes,
 } from './errors';
 import { RequestTimeoutError, withRequestTimeout } from './request-timeout';
@@ -105,6 +107,8 @@ export function transport<K extends ApiKind>(
                     'message' in first &&
                     typeof first.message === 'string' &&
                     [
+                      ...emailAutomationValidationCodes,
+                      ...emailCreditPurchaseValidationCodes,
                       'PREORDER_FEE_REQUOTE_REQUIRED',
                       'VENDOR_TERMS_ACCEPTANCE_REQUIRED',
                       'VENDOR_TERMS_CHANGED',

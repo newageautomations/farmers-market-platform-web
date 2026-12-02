@@ -1,0 +1,203 @@
+query EmailCampaignMeta {
+  ownEmailCampaignMeta {
+    canManage
+    timezone
+    categories {
+      purpose
+      audience
+      description
+    }
+  }
+}
+
+query EmailCampaignList($page: EmailCampaignPageInput) {
+  ownEmailCampaigns(page: $page) {
+    total
+    items {
+      id
+      purpose
+      name
+      revision
+      status
+      createdAt
+      scheduledAt
+      confirmedAt
+      archivedAt
+      approved
+      generated
+      submitted
+    }
+  }
+}
+
+fragment CampaignRecipientCounts on EmailCampaignCounts {
+  matching
+  eligible
+  withoutConsent
+  withoutDestination
+  excluded
+  withdrawnOrSuppressed
+  duplicates
+  other
+}
+
+fragment CampaignQuietHours on EmailCampaignQuietHoursWarning {
+  recommendedStartHour
+  recommendedEndHour
+  timezone
+}
+
+query EmailCampaignDetail($id: String!, $skip: Int, $take: Int) {
+  ownEmailCampaign(id: $id, skip: $skip, take: $take) {
+    id
+    purpose
+    name
+    revision
+    status
+    createdAt
+    scheduledAt
+    confirmedAt
+    archivedAt
+    validUntil
+    localSchedule
+    deferredWarning {
+      ...CampaignQuietHours
+    }
+    subject
+    message
+    timezone
+    design
+    selection {
+      allSubscribers
+      segmentIds
+      references
+    }
+    approval {
+      ...CampaignRecipientCounts
+    }
+    metrics {
+      approved
+      pending
+      captured
+      accepted
+      delivered
+      failed
+      skipped
+      ineligible
+      creditBlocked
+      cancelled
+      reconciliation
+      creditsConsumed
+    }
+    recipients {
+      activityId
+      submittedAt
+      outcome
+      reason
+    }
+  }
+}
+
+query EmailCampaignReview($id: String!, $revision: Int!) {
+  ownEmailCampaignReview(id: $id, revision: $revision) {
+    id
+    reviewToken
+    available
+    remaining
+    blockers
+    subject
+    message
+    footer
+    scheduledAt
+    quietHoursWarning {
+      ...CampaignQuietHours
+    }
+    timezone
+    design
+    html
+    counts {
+      ...CampaignRecipientCounts
+    }
+    sender {
+      name
+      address
+      replyTo
+    }
+  }
+}
+
+mutation EmailCampaignSave($input: EmailCampaignDraftInput!) {
+  saveOwnEmailCampaign(input: $input) {
+    id
+    revision
+  }
+}
+
+mutation EmailCampaignDuplicate($id: String!) {
+  duplicateOwnEmailCampaign(id: $id) {
+    id
+    revision
+  }
+}
+
+mutation EmailCampaignChange($id: String!, $action: EmailCampaignAction!) {
+  changeOwnEmailCampaign(id: $id, action: $action)
+}
+
+mutation EmailCampaignConfirm(
+  $id: String!
+  $revision: Int!
+  $reviewToken: String!
+  $quietHoursAcknowledged: Boolean
+) {
+  confirmOwnEmailCampaign(
+    id: $id
+    revision: $revision
+    reviewToken: $reviewToken
+    quietHoursAcknowledged: $quietHoursAcknowledged
+  ) {
+    id
+    confirmed
+  }
+}
+
+mutation EmailCampaignReleaseDeferred(
+  $id: String!
+  $revision: Int!
+  $quietHoursAcknowledged: Boolean!
+) {
+  releaseDeferredOwnEmailCampaign(
+    id: $id
+    revision: $revision
+    quietHoursAcknowledged: $quietHoursAcknowledged
+  )
+}
+
+query MarketingEmailSettings {
+  ownMarketingEmailSettings {
+    revision
+    senderReady
+    deliveryConfigured
+    address {
+      kind
+      line1
+      line2
+      city
+      region
+      postalCode
+      country
+    }
+  }
+}
+
+mutation MarketingEmailAddressSave(
+  $revision: Int!
+  $address: MarketingMailingAddressInput
+  $confirmed: Boolean!
+) {
+  saveOwnMarketingMailingAddress(
+    revision: $revision
+    address: $address
+    confirmed: $confirmed
+  )
+}

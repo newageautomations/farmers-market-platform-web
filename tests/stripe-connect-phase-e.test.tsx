@@ -31,8 +31,20 @@ const view = {
   termsDisclosure: {
     token: 'a'.repeat(64),
     sellers: [
-      { vendorId: '1', vendorName: 'Orchard', version: 'b'.repeat(64), pickupRefundNotice: null, policies: [] },
-      { vendorId: '2', vendorName: 'Garden', version: 'c'.repeat(64), pickupRefundNotice: null, policies: [] },
+      {
+        vendorId: '1',
+        vendorName: 'Orchard',
+        version: 'b'.repeat(64),
+        pickupRefundNotice: null,
+        policies: [],
+      },
+      {
+        vendorId: '2',
+        vendorName: 'Garden',
+        version: 'c'.repeat(64),
+        pickupRefundNotice: null,
+        policies: [],
+      },
     ],
   },
   groups: [
@@ -103,7 +115,7 @@ describe('Phase E secure checkout', () => {
         ),
       });
       await expect(
-        checkout.stripeStart('checkout-vendors-once-v1'),
+        checkout.stripeStart('checkout-vendors-once-v1', 1200),
       ).rejects.toMatchObject({
         code: 'ACCOUNT_NOT_READY',
         kind: 'validation',
@@ -123,7 +135,60 @@ describe('Phase E secure checkout', () => {
     expect(
       screen.getByRole('button', { name: 'Retry secure payment' }),
     ).toBeEnabled();
-    expect(api).toHaveBeenCalledWith('store', 'stripe-checkout-prepare', {});
+    expect(api).toHaveBeenCalledWith('store', 'stripe-checkout-prepare', {
+      reviewedTotal: view.total,
+    });
+  });
+  it('requires a fresh price review after the server rejects the displayed total', async () => {
+    const updated = {
+      ...view,
+      total: view.total + 100,
+      preorderFee: { ...view.preorderFee!, total: view.total + 100 },
+    };
+    api
+      .mockReset()
+      .mockImplementation(async (_store, action) =>
+        action === 'checkout-status' ? updated : status('SETUP_REQUIRED'),
+      )
+      .mockRejectedValueOnce(
+        new AppError('conflict', 'CART_PRICE_REQUOTE_REQUIRED'),
+      );
+    const refresh = vi.fn(async () => updated);
+    const { rerender } = render(
+      <StripeCheckout
+        storefrontId="store"
+        view={view}
+        onTermsChanged={refresh}
+      />,
+    );
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'The order price changed',
+    );
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Review updated total' }),
+    );
+    await waitFor(() => expect(refresh).toHaveBeenCalledOnce());
+    rerender(
+      <StripeCheckout
+        storefrontId="store"
+        view={updated}
+        onTermsChanged={refresh}
+      />,
+    );
+    expect(
+      api.mock.calls.filter((args) => args[1] === 'stripe-checkout-prepare'),
+    ).toHaveLength(1);
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Continue to secure payment' }),
+    );
+    await waitFor(() =>
+      expect(api).toHaveBeenLastCalledWith('store', 'stripe-checkout-prepare', {
+        reviewedTotal: updated.total,
+      }),
+    );
+    expect(
+      api.mock.calls.some((args) => args[1] === 'stripe-checkout-start'),
+    ).toBe(false);
   });
   it('freezes the server fee quote after pickup and reviews the resulting total', async () => {
     const initial = {
@@ -224,7 +289,9 @@ describe('Phase E secure checkout', () => {
     ).toBeDisabled();
     stripe.change();
     expect(screen.getByRole('checkbox')).not.toBeChecked();
-    expect(screen.getByRole('button', { name: 'Complete purchase' })).toBeDisabled();
+    expect(
+      screen.getByRole('button', { name: 'Complete purchase' }),
+    ).toBeDisabled();
     await userEvent.click(screen.getByRole('checkbox'));
     expect(
       screen.getByRole('button', { name: 'Complete purchase' }),
@@ -327,19 +394,33 @@ describe('Phase E secure checkout', () => {
       return current;
     });
     const surface = (value: CheckoutView) => (
-      <StripeCheckout storefrontId="store" market view={value} loadSdk={stripe.loader} onTermsChanged={refresh} />
+      <StripeCheckout
+        storefrontId="store"
+        market
+        view={value}
+        loadSdk={stripe.loader}
+        onTermsChanged={refresh}
+      />
     );
     const checkout = render(surface(view));
     await waitFor(() => expect(stripe.card.mount).toHaveBeenCalledOnce());
     stripe.change();
     await userEvent.click(screen.getByRole('checkbox'));
-    await userEvent.click(screen.getByRole('button', { name: 'Complete purchase' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent(/Review the updated terms/);
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Complete purchase' }),
+    );
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      /Review the updated terms/,
+    );
     expect(refresh).toHaveBeenCalledOnce();
     expect(screen.getByRole('checkbox')).not.toBeChecked();
-    expect(screen.getByRole('link', { name: 'Orchard' }))
-      .toHaveAttribute('href', `/checkout/seller-terms/${'e'.repeat(64)}`);
-    expect(screen.getByRole('button', { name: 'Complete purchase' })).toBeDisabled();
+    expect(screen.getByRole('link', { name: 'Orchard' })).toHaveAttribute(
+      'href',
+      `/checkout/seller-terms/${'e'.repeat(64)}`,
+    );
+    expect(
+      screen.getByRole('button', { name: 'Complete purchase' }),
+    ).toBeDisabled();
     expect(stripe.client.confirmSetup).not.toHaveBeenCalled();
   });
   it('uses the original vendor account for additional authentication and verifies on backend', async () => {
@@ -431,6 +512,7 @@ describe('Phase E secure checkout', () => {
     expect(api).toHaveBeenNthCalledWith(2, 'store', 'stripe-checkout-start', {
       consent: 'checkout-vendors-once-v1',
       termsToken: view.termsDisclosure!.token,
+      reviewedTotal: view.total,
     });
     expect(api.mock.invocationCallOrder[1]).toBeLessThan(
       confirmPayment.mock.invocationCallOrder[0]!,
@@ -493,7 +575,8 @@ describe('Phase E secure checkout', () => {
     let committed = false;
     api.mockImplementation(async (_store, action) => {
       if (
-        action === 'stripe-checkout-prepare' || action === 'stripe-checkout-start'
+        action === 'stripe-checkout-prepare' ||
+        action === 'stripe-checkout-start'
       )
         return status('SETUP_REQUIRED');
       if (action === 'stripe-checkout-advance') {
@@ -533,7 +616,10 @@ describe('Phase E secure checkout', () => {
       vi.stubGlobal('location', { ...window.location, assign });
       committed = true;
       await waitFor(
-        () => expect(assign).toHaveBeenCalledExactlyOnceWith('/checkout/success?order=9'),
+        () =>
+          expect(assign).toHaveBeenCalledExactlyOnceWith(
+            '/checkout/success?order=9',
+          ),
         { timeout: 5000 },
       );
       expect(advance).toHaveBeenCalledOnce();

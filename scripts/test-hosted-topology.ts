@@ -128,9 +128,12 @@ const mock = createServer(async (req, res) => {
     bridgeCalls++;
     const chunks: Buffer[] = [];
     for await (const chunk of req) chunks.push(chunk);
-    const { action, central, kind } = JSON.parse(
+    const { action, central, kind, origin } = JSON.parse(
       Buffer.concat(chunks).toString(),
     );
+    if (action === 'unifiedTarget' && origin === 'https://' + market)
+      return json(200, {});
+    if (action === 'register') return json(503, { code: 'SMS_UNAVAILABLE' });
     if (central === customerSession) {
       if (action === 'centralProfile')
         return json(200, {
@@ -171,6 +174,23 @@ const mock = createServer(async (req, res) => {
     req.headers['x-storefront-bridge'] === accountKey
   ) {
     shopCalls++;
+    const chunks: Buffer[] = [];
+    for await (const chunk of req) chunks.push(chunk);
+    const { query, variables } = JSON.parse(Buffer.concat(chunks).toString());
+    if (/\bquery MarketApplicationApplicant\b/.test(query))
+      return json(200, {
+        errors: [{ extensions: { code: 'UNAUTHENTICATED' } }],
+      });
+    if (/\bmutation SubmitMarketApplication\b/.test(query)) {
+      assert.equal(req.headers.cookie, undefined);
+      assert.equal(variables.input.accountAnswer, 'NO');
+      assert.match(variables.input.claimSecret, /^[A-Za-z0-9_-]{43}$/);
+      return json(200, {
+        data: {
+          submitMarketApplication: { submitted: true, submissionId: 42 },
+        },
+      });
+    }
     return json(200, {
       data: {
         currentCheckoutStatus: null,
@@ -645,55 +665,104 @@ try {
   if (application) {
     assert.equal((await hit(inactive, '/')).status, 404);
     assert.equal((await hit(unpublished, '/shop')).status, 404);
-    assert.equal((await hit(auth, '/account/signup')).status, 403);
-    assert.equal((await hit(auth, '/account/onboarding/vendor')).status, 403);
-    const before = bridgeCalls;
-    for (const action of [
-      'register',
-      'resendPhoneRegistration',
-      'verifyPhoneRegistration',
-      'requestRecovery',
-      'requestRecoveryPhone',
-      'saveOnboarding',
-    ]) {
-      assert.equal(
-        (
-          await wire(gatewayPort, auth, '/api/account', {
-            method: 'POST',
-            headers: {
-              ...edge,
-              Origin: 'https://' + auth,
-              'Content-Type': 'application/x-www-form-urlencoded',
-            },
-            body: new URLSearchParams({ action }).toString(),
-          })
-        ).status,
-        403,
-      );
-    }
-    assert.equal(bridgeCalls, before);
+    assert.equal((await hit(auth, '/account/signup')).status, 200);
+    const register = await wire(gatewayPort, auth, '/api/account', {
+      method: 'POST',
+      headers: {
+        ...edge,
+        Origin: 'https://' + auth,
+        'Content-Type': 'application/x-www-form-urlencoded',
+        'X-Account-Form': 'json',
+      },
+      body: new URLSearchParams({
+        action: 'register',
+        password: 'SyntheticFixture1!',
+        confirmPassword: 'SyntheticFixture1!',
+      }).toString(),
+    });
+    assert.equal(register.status, 503);
+    assert.match(register.body, /SMS delivery is temporarily unavailable/);
+    const marketPost = (
+      path: string,
+      body: object,
+      origin = 'https://' + market,
+    ) =>
+      wire(gatewayPort, market, path, {
+        method: 'POST',
+        headers: {
+          ...edge,
+          Origin: origin,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(body),
+      });
+    const applicationInput = {
+      accountAnswer: 'NO',
+      slug: 'test',
+      versionId: 1,
+      idempotencyKey: 'test',
+      answers: {},
+      occurrenceIds: [],
+      rentals: [],
+    };
+    const guest = await marketPost('/api/market-application', applicationInput);
+    assert.equal(guest.status, 200);
+    assert.deepEqual(JSON.parse(guest.body), {
+      submitted: true,
+      submissionId: 42,
+    });
+    assert.ok(
+      guest.headers['set-cookie']?.some(
+        (cookie) =>
+          /^application-claim-42=/.test(cookie) &&
+          /HttpOnly/i.test(cookie) &&
+          /Secure/i.test(cookie),
+      ),
+    );
     assert.equal(
       (
-        await wire(gatewayPort, market, '/api/market-application', {
-          method: 'POST',
-          headers: {
-            ...edge,
-            Origin: 'https://' + market,
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            accountAnswer: 'NO',
-            slug: 'test',
-            versionId: 1,
-            idempotencyKey: 'test',
-            answers: {},
-            occurrenceIds: [],
-            rentals: [],
-          }),
-        })
+        await marketPost(
+          '/api/market-application',
+          applicationInput,
+          'https://' + auth,
+        )
       ).status,
       403,
     );
+    const progress = await marketPost('/api/application-progress', {
+      action: 'save',
+      path: '/apply/test',
+      progress: { answers: { firstName: 'Guest' } },
+    });
+    assert.equal(progress.status, 200, progress.body);
+    assert.ok(
+      progress.headers['set-cookie']?.some(
+        (cookie) =>
+          /^application-progress-data-0=/.test(cookie) &&
+          /HttpOnly/i.test(cookie) &&
+          /Secure/i.test(cookie),
+      ),
+    );
+    assert.equal(
+      (
+        await marketPost('/api/application-progress', {
+          action: 'restore',
+          path: '/apply/test',
+        })
+      ).status,
+      400,
+    );
+    const continuation = await hit(
+      market,
+      '/vendor/application-continue?slug=test',
+    );
+    assert.equal(continuation.status, 302);
+    const destination = new URL(continuation.headers.location!);
+    assert.equal(destination.origin, 'https://' + auth);
+    assert.equal(destination.pathname, '/account/vendor-applications');
+    const access = await hit(auth, destination.pathname + destination.search);
+    assert.equal(access.status, 200);
+    assert.match(access.body, /Sign in with my Vendor account/);
   }
   for (const host of [vendor, market, ...(application ? [unpublished] : [])]) {
     const published = await hit(host, '/');

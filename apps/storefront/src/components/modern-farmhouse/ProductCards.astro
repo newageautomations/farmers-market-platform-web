@@ -1,12 +1,10 @@
 ---
 import type { PublicCatalog, VendorPreorderAvailability } from '@market/api';
 import { FeaturedAdd } from '../FeaturedAdd';
+import { StorefrontPrice } from '../StorefrontPrice';
+import { pickupSalePrices } from '../../lib/storefront-sale-prices';
 import Button from '../ui/Button.astro';
-import {
-  safeAsset,
-  priceLabel,
-  productPreorder,
-} from '@market/storefront-core';
+import { safeAsset, productPreorder } from '@market/storefront-core';
 const {
   items,
   occurrenceId,
@@ -28,6 +26,7 @@ const {
   storefrontId?: string;
   fixture?: boolean;
 };
+const pricedItems = await pickupSalePrices(Astro, occurrenceId, items);
 ---
 
 <div
@@ -38,7 +37,7 @@ const {
   tabindex={carousel ? 0 : undefined}
   aria-label={carousel ? 'Featured products' : undefined}
 >
-  {items.map((product) => {
+  {pricedItems.map((product) => {
     const url = `/products/${encodeURIComponent(product.slug)}${occurrenceId && !preview ? '?occurrence=' + encodeURIComponent(occurrenceId) : ''}`;
     const image = safeAsset(product.featuredAsset?.preview);
     const status = productPreorder(product.variants, availability);
@@ -74,14 +73,18 @@ const {
             {featured && (
               <div class="farmhouse-product-caption">
                 <h3>{product.name}</h3>
-                <span>{priceLabel(product.variants)}</span>
+                <span>
+                  <StorefrontPrice variants={product.variants} />
+                </span>
               </div>
             )}
           </div>
           {!featured && (
             <div class="farmhouse-product-caption">
               <h2>{product.name}</h2>
-              <span>{priceLabel(product.variants)}</span>
+              <span>
+                <StorefrontPrice variants={product.variants} />
+              </span>
             </div>
           )}
         </a>

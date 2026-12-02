@@ -32,6 +32,16 @@ export const navigation: readonly NavItem[] = [
   { label: 'Notifications', path: '/vendor/notifications', scopes: ['VENDOR'] },
   { label: 'Notifications', path: '/market/notifications', scopes: ['MARKET'] },
   {
+    label: 'Email',
+    path: '/vendor/email/overview',
+    scopes: ['VENDOR'],
+  },
+  {
+    label: 'Email',
+    path: '/market/email/overview',
+    scopes: ['MARKET'],
+  },
+  {
     label: 'Notifications',
     path: '/platform/notifications',
     scopes: ['PLATFORM'],
@@ -275,6 +285,13 @@ export const navigation: readonly NavItem[] = [
     scopes: ['VENDOR'],
     permission: 'ReadOwnCRM',
   },
+  // Discounts (product sales), under Customers & Marketing; the route also needs ReadOwnCatalog.
+  {
+    label: 'Discounts',
+    path: '/vendor/products/sales',
+    scopes: ['VENDOR'],
+    permission: 'ManageOwnCoupon',
+  },
   {
     label: 'Finances',
     path: '/vendor/finances',
@@ -333,31 +350,50 @@ export const navigation: readonly NavItem[] = [
   },
 ];
 export function visibleNavigation(context: AdminContext) {
-  const items = navigation.filter(
-    (item) =>
-      (!item.path.endsWith('/team') ||
-        context.membershipRole === 'owner' ||
-        (context.membershipRole === 'administrator' &&
-          context.permissions.includes(
-            context.scope === 'VENDOR'
-              ? 'ManageOwnVendorMembership'
-              : 'ManageOwnMarketTeam',
-          ))) &&
-      (item.path !== '/vendor/applications' ||
-        context.permissions.includes('ManageOwnMarketParticipation')) &&
-      (item.path !== '/platform/test-accounts' ||
-        context.testAccountsAvailable === true) &&
-      item.scopes.includes(context.scope) &&
-      (!item.permission ||
-        hasPermission(context.permissions, item.permission) ||
-        (item.path === '/vendor/products' &&
-          hasPermission(context.permissions, 'ReadOwnInventory')) ||
-        // Finances also hosts the optional sales/market insights overview.
-        (item.path === '/vendor/finances' &&
-          hasPermission(context.permissions, 'ReadOwnVendorAnalytics')) ||
-        (item.path === '/market/finances' &&
-          hasPermission(context.permissions, 'ReadOwnMarketAnalytics'))),
-  );
+  const items = navigation
+    .filter(
+      (item) =>
+        (!item.path.endsWith('/team') ||
+          context.membershipRole === 'owner' ||
+          (context.membershipRole === 'administrator' &&
+            context.permissions.includes(
+              context.scope === 'VENDOR'
+                ? 'ManageOwnVendorMembership'
+                : 'ManageOwnMarketTeam',
+            ))) &&
+        (item.path !== '/vendor/applications' ||
+          context.permissions.includes('ManageOwnMarketParticipation')) &&
+        (item.path !== '/platform/test-accounts' ||
+          context.testAccountsAvailable === true) &&
+        // Same rule as routeAllowed, so the link never opens Access restricted.
+        (item.path !== '/vendor/products/sales' ||
+          (hasPermission(context.permissions, 'ReadOwnCatalog') &&
+            mayCommand(context, 'ManageOwnCoupon'))) &&
+        item.scopes.includes(context.scope) &&
+        (item.label !== 'Email' ||
+          emailViews.some((view) => emailViewAllowed(context, view))) &&
+        (!item.permission ||
+          hasPermission(context.permissions, item.permission) ||
+          (item.path === '/vendor/products' &&
+            hasPermission(context.permissions, 'ReadOwnInventory')) ||
+          // Finances also hosts the optional sales/market insights overview.
+          (item.path === '/vendor/finances' &&
+            hasPermission(context.permissions, 'ReadOwnVendorAnalytics')) ||
+          (item.path === '/market/finances' &&
+            hasPermission(context.permissions, 'ReadOwnMarketAnalytics'))),
+    )
+    .map((item) =>
+      item.label === 'Email' && !emailViewAllowed(context, 'overview')
+        ? {
+            ...item,
+            path: emailHref(
+              context.scope,
+              emailViews.find((view) => emailViewAllowed(context, view)) ??
+                'settings',
+            ),
+          }
+        : item,
+    );
   if (context.scope === 'VENDOR') {
     const order = [
       '/',
@@ -369,8 +405,10 @@ export function visibleNavigation(context: AdminContext) {
       '/vendor/orders/pickup',
       '/vendor/customers',
       '/vendor/loyalty',
+      '/vendor/products/sales',
       '/vendor/markets',
       '/vendor/documents',
+      '/vendor/email/overview',
       '/vendor/applications',
       '/vendor/storefront',
       '/vendor/finances',
@@ -378,7 +416,9 @@ export function visibleNavigation(context: AdminContext) {
       '/vendor/billing',
     ];
     const rank = (path: string) => {
-      const index = order.indexOf(path);
+      const index = order.indexOf(
+        path === '/vendor/email/settings' ? '/vendor/email/overview' : path,
+      );
       return index < 0 ? order.length : index;
     };
     return items
@@ -403,6 +443,7 @@ export function visibleNavigation(context: AdminContext) {
         'Finances',
         'Market Day',
         'Documents',
+        'Email',
         'Loyalty',
         'Subscription',
         'Website',
@@ -534,6 +575,8 @@ export function settingsViewAllowed(context: AdminContext, view: SettingsView) {
   }
 }
 export function routeAllowed(context: AdminContext, path: string) {
+  const email = emailView(context.scope, path);
+  if (email) return emailViewAllowed(context, email);
   if (
     context.scope === 'VENDOR' &&
     /^\/vendor\/preparation(?:\/[1-9][0-9]*)?$/.test(vendorPath(path))
@@ -575,7 +618,7 @@ export function routeAllowed(context: AdminContext, path: string) {
               canonical,
             )) ||
           (item.path === '/platform/billing' &&
-            /^\/platform\/billing\/(plans|versions|rules|offers|features|metrics|policies|change-policies|provider-mappings|overrides)$/.test(
+            /^\/platform\/billing\/(plans|versions|rules|offers|features|metrics|policies|change-policies|provider-mappings|overrides|email-credits)$/.test(
               canonical,
             )),
       )
@@ -708,6 +751,11 @@ export function routeAllowed(context: AdminContext, path: string) {
     );
   if (context.scope === 'VENDOR' && canonical === '/vendor/products/new')
     return mayCommand(context, 'ManageOwnCatalog');
+  if (context.scope === 'VENDOR' && canonical === '/vendor/products/sales')
+    return (
+      hasPermission(context.permissions, 'ReadOwnCatalog') &&
+      mayCommand(context, 'ManageOwnCoupon')
+    );
   // Market date pages inherit the Markets entry's visibility; commands stay backend-authorized.
   if (
     context.scope === 'VENDOR' &&
@@ -739,6 +787,91 @@ export function routeAllowed(context: AdminContext, path: string) {
       new RegExp(`^${item.path}/[^/]+$`).test(canonical)
     );
   });
+}
+export function isEmailSettingsRoute(scope: AdminScope, path: string) {
+  return emailView(scope, path) === 'settings';
+}
+
+export const emailViews = [
+  'overview',
+  'campaigns',
+  'automations',
+  'audience',
+  'templates',
+  'activity',
+  'credits',
+  'settings',
+] as const;
+export type EmailView = (typeof emailViews)[number];
+
+export function emailHref(scope: AdminScope, view: EmailView) {
+  return `/${scope.toLowerCase()}/email/${view}`;
+}
+
+export function emailView(scope: AdminScope, path: string) {
+  return scope === 'PLATFORM'
+    ? undefined
+    : emailViews.find((view) => path === emailHref(scope, view));
+}
+
+export function emailViewAllowed(context: AdminContext, view: EmailView) {
+  if (view === 'campaigns')
+    return (
+      context.permissions.includes('ReadOwnCommunications') &&
+      (context.scope === 'VENDOR'
+        ? context.permissions.includes('ReadOwnCRM')
+        : context.scope === 'MARKET' &&
+          context.permissions.includes('ReadOwnMarket') &&
+          context.permissions.some((permission) =>
+            ['ReadOwnMarketOrders', 'ReadOwnMarketApplications'].includes(
+              permission,
+            ),
+          ))
+    );
+  if (view === 'audience')
+    return (
+      context.permissions.includes('ReadOwnCommunications') &&
+      (context.scope === 'VENDOR'
+        ? context.permissions.includes('ReadOwnCRM')
+        : context.scope === 'MARKET' &&
+          context.permissions.includes('ReadOwnMarket') &&
+          context.permissions.some((permission) =>
+            [
+              'ReadOwnMarketOrders',
+              'ReadOwnMarketApplications',
+              'ReadOwnMarketAssignments',
+              'ReadOwnMarketBilling',
+            ].includes(permission),
+          ))
+    );
+  if (view === 'templates')
+    return (
+      context.scope !== 'PLATFORM' &&
+      context.permissions.some(
+        (permission) =>
+          permission === 'ReadOwnCommunications' ||
+          permission === 'ManageOwnEmailTemplates',
+      )
+    );
+  if (view === 'automations')
+    return (
+      context.scope !== 'PLATFORM' &&
+      context.permissions.some(
+        (permission) =>
+          permission === 'ReadOwnCommunications' ||
+          permission === 'ManageOwnEmailAutomations',
+      )
+    );
+  return (
+    context.scope !== 'PLATFORM' &&
+    context.permissions.includes(
+      view === 'credits'
+        ? 'ReadOwnBilling'
+        : view === 'settings'
+          ? 'ManageOwnEmailSender'
+          : 'ReadOwnCommunications',
+    )
+  );
 }
 export function marketPath(path: string) {
   return ['/', '/market', '/market/overview'].includes(path) ? '/market' : path;

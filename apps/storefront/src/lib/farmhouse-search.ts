@@ -1,4 +1,8 @@
-type Suggestion = { name: string; href: string };
+type Suggestion = {
+  name: string;
+  href: string;
+  price?: { regular: string; current: string; indicator: string };
+};
 
 /** Native Astro adapter for the shared SEL-07 popup and active-option contract.
  * Real anchors preserve ordinary navigation and the editor's capture-phase bridge. */
@@ -41,6 +45,15 @@ export function mountFarmhouseSearch(root: HTMLElement) {
       link.id = popup!.id + '-' + index;
       link.href = item.href;
       link.textContent = item.name;
+      if (item.price && typeof item.price.current === 'string') {
+        link.append(' · ');
+        if (typeof item.price.regular === 'string' && item.price.regular) {
+          const regular = document.createElement('del');
+          regular.textContent = item.price.regular;
+          link.append(regular, ' ');
+        }
+        link.append(item.price.current);
+      }
       link.tabIndex = -1;
       link.setAttribute('role', 'option');
       link.setAttribute('aria-selected', 'false');

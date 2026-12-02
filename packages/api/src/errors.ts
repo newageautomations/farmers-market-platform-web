@@ -26,8 +26,112 @@ export const marketGenerationValidationCodes = Object.keys(
   marketGenerationMessages,
 );
 
+const emailAutomationMessages: Record<string, string> = {
+  EMAIL_AUTOMATION_NOT_FOUND:
+    'This automation is unavailable in the current business.',
+  EMAIL_AUTOMATION_VERSION_CONFLICT:
+    'This automation changed. Refresh and reopen it before saving.',
+  EMAIL_AUTOMATION_PUBLISH_PERMISSION_REQUIRED:
+    'Publishing requires permission to manage the source and send the selected email.',
+  EMAIL_AUTOMATION_NAME_OR_DESCRIPTION_INVALID:
+    'Enter a name up to 100 characters and a description up to 500 characters.',
+  EMAIL_AUTOMATION_CONFIGURATION_INVALID:
+    'Review the selected trigger, recipients and email actions.',
+  EMAIL_AUTOMATION_FIELDS_INVALID:
+    'Check the values for the selected trigger and conditions.',
+  EMAIL_AUTOMATION_TIMING_INVALID: 'Choose a valid delay or sending time.',
+  EMAIL_AUTOMATION_ENABLED_LIMIT:
+    'Disable an existing automation before enabling another. Each business can have 20 enabled automations.',
+  EMAIL_AUTOMATION_ACTION_INVALID:
+    'Choose a supported email action and timing.',
+  EMAIL_AUTOMATION_CONDITION_INVALID: 'Choose a supported condition.',
+  EMAIL_AUTOMATION_RECURRENCE_INVALID: 'Choose a valid recurrence schedule.',
+  EMAIL_AUTOMATION_PAGE_INVALID: 'Choose a valid history page.',
+  EMAIL_AUDIENCE_FILTER_INVALID: 'Check the filter values and try again.',
+  EMAIL_AUDIENCE_QUERY_INVALID: 'Choose a supported audience filter.',
+  EMAIL_AUDIENCE_SEGMENT_INVALID:
+    'Check the segment name and membership settings.',
+  EMAIL_AUDIENCE_SEGMENT_CHANGED:
+    'This segment changed. Reopen it and try again.',
+  EMAIL_CAMPAIGN_DRAFT_INVALID:
+    'Check the bulk email name, delivery time and recipient selection.',
+  EMAIL_CAMPAIGN_USE_COMPOSER:
+    'Use Bulk to review and confirm a marketing email.',
+  EMAIL_CAMPAIGN_CONTENT_INVALID:
+    'Enter a meaningful subject and a plain-text message. Check for unsupported formatting or links.',
+  EMAIL_CAMPAIGN_SCHEDULE_INVALID:
+    'Choose an unambiguous local time within the next 90 days.',
+  EMAIL_CAMPAIGN_DESIGN_UNAVAILABLE:
+    'Choose a published email design. Saved designs must be published before a bulk email can use them.',
+  EMAIL_TEMPLATE_CHANGED:
+    'This email template changed in another session. Reload it before saving again.',
+  EMAIL_TEMPLATE_NAME_REQUIRED: 'Enter a name for the bulk email design.',
+  EMAIL_TEMPLATE_RENDER_FAILED:
+    'The approved bulk email design could not be rendered, so the email was not sent.',
+  EMAIL_CAMPAIGN_CHANGED:
+    'The bulk email changed. Reload it before taking another action.',
+  EMAIL_CAMPAIGN_REVIEW_CHANGED:
+    'The audience, sender or sending configuration changed. Review the updated bulk email and confirm again.',
+  EMAIL_CAMPAIGN_QUIET_HOURS_CONFIRMATION_REQUIRED:
+    'The requested delivery is outside recommended marketing hours. Review the bulk email again to confirm.',
+  EMAIL_CAMPAIGN_RELEASE_UNAVAILABLE:
+    'This bulk email no longer has emails waiting for quiet hours to end. Refresh the bulk email for its current status.',
+  EMAIL_CAMPAIGN_RELEASE_CHANGED:
+    'The worker is processing this bulk email. Refresh the bulk email before trying again.',
+  EMAIL_CAMPAIGN_AUDIENCE_TOO_LARGE:
+    'Choose a smaller audience. A bulk email can approve up to 5,000 recipients from up to 20,000 matching contacts.',
+  EMAIL_CAMPAIGN_NO_ELIGIBLE_RECIPIENTS:
+    'No eligible recipients match this selection.',
+  EMAIL_CAMPAIGN_CREDITS_UNAVAILABLE:
+    'Discretionary email credits are unavailable for this business.',
+  EMAIL_CAMPAIGN_INSUFFICIENT_CREDITS:
+    'The bulk email exceeds the available discretionary email credits.',
+  MARKETING_MAILING_ADDRESS_REQUIRED:
+    'Confirm a marketing mailing address in Email Settings.',
+  MARKETING_MAILING_ADDRESS_INVALID:
+    'Enter a complete mailing address with valid address lines.',
+  MARKETING_MAILING_ADDRESS_CHANGED:
+    'The mailing address settings changed. Reload before editing.',
+  MARKETING_MAILING_ADDRESS_CONFIRMATION_REQUIRED:
+    'Confirm that this address can appear publicly in marketing emails.',
+  MARKETING_SENDER_REQUIRED:
+    'Save an active business sender in Email Settings.',
+  MARKETING_DELIVERY_UNAVAILABLE:
+    'Marketing delivery is unavailable in this environment.',
+  EMAIL_AUTOMATION_SEARCH_INVALID:
+    'Use a search term of 100 characters or fewer.',
+};
+
+export const emailAutomationValidationCodes = Object.keys(
+  emailAutomationMessages,
+);
+
+const emailCreditPurchaseMessages: Record<string, string> = {
+  PLATFORM_PACKAGE_INVALID:
+    'Check the package code, price, quantity and business types.',
+  PLATFORM_PACKAGE_REVISION_CONFLICT:
+    'This package changed or the code is already in use. Reload the catalog before saving.',
+  PLATFORM_PACKAGE_PLAN_INVALID: 'Choose current subscription plans.',
+  PLATFORM_PACKAGE_UNAVAILABLE:
+    'This package changed or is unavailable. Choose from the current packages.',
+  PLATFORM_PURCHASE_INVALID: 'Choose a current credit package.',
+  PLATFORM_PURCHASE_REQUEST_CONFLICT:
+    'This request was already used for another package.',
+  PLATFORM_CHECKOUT_DISABLED:
+    'Stripe checkout is unavailable in this environment.',
+  PLATFORM_CUSTOMER_CONFIGURATION_CONFLICT:
+    'The business billing account needs a configuration review before purchase.',
+  EMAIL_CREDIT_METRIC_UNAVAILABLE:
+    'Email credit billing is unavailable for this business.',
+};
+export const emailCreditPurchaseValidationCodes = Object.keys(
+  emailCreditPurchaseMessages,
+);
+
 const catalogMessages: Record<string, string> = {
   ...marketGenerationMessages,
+  ...emailAutomationMessages,
+  ...emailCreditPurchaseMessages,
   STOREFRONT_ADDRESS_IN_USE:
     'That storefront address is already in use. Choose a different address.',
   STOREFRONT_ADDRESS_INVALID:
@@ -84,6 +188,23 @@ const catalogMessages: Record<string, string> = {
 
   PREORDER_FEE_REQUOTE_REQUIRED:
     'Your cart changed. Retry checkout to update its totals.',
+  CART_PRICE_REQUOTE_REQUIRED:
+    'The order price changed. Review the updated total before paying.',
+  SALE_NAME_INVALID: 'Enter a sale name of up to 100 characters.',
+  SALE_SCOPE_INVALID:
+    'Choose the products, variants, categories or pickup dates for this sale.',
+  SALE_CURRENCY_UNSUPPORTED:
+    'Use the sales currency configured for this Vendor.',
+  SALE_DISCOUNT_INVALID:
+    'Enter a whole percentage from 1 to 99 or a positive fixed amount.',
+  SALE_DATE_INVALID: 'Enter both a start and an end date and time.',
+  SALE_DATE_OR_TIMEZONE_INVALID:
+    'Choose a valid date, time and time zone. Check whether the time falls during a daylight-saving change.',
+  SALE_DATE_RANGE_INVALID: 'The sale must end after it starts.',
+  SALE_NO_VALID_PRICE_OR_END_DATE:
+    'Choose a future end date and a discount that leaves a positive price on eligible products.',
+  SALE_EDIT_CONFLICT:
+    'The sale changed or is no longer editable. Refresh the sales list.',
   ACCOUNT_NOT_READY:
     'A vendor cannot accept online payments yet. The vendor must complete Stripe setup and refresh their payment account status before checkout can continue.',
   OAUTH_RECONCILIATION_REQUIRED:
@@ -271,6 +392,10 @@ export class AppError extends Error {
   }
 }
 const codes: Record<string, ErrorKind> = {
+  ...Object.fromEntries(
+    emailCreditPurchaseValidationCodes.map((code) => [code, 'validation']),
+  ),
+  PLATFORM_PACKAGE_REVISION_CONFLICT: 'conflict',
   STOREFRONT_ADDRESS_IN_USE: 'conflict',
   STOREFRONT_ADDRESS_INVALID: 'validation',
   STOREFRONT_ADDRESS_RESERVED: 'validation',
@@ -280,6 +405,16 @@ const codes: Record<string, ErrorKind> = {
   VENDOR_TERMS_CHANGED: 'conflict',
   VENDOR_STRIPE_SETUP_REQUIRED: 'conflict',
   PREORDER_FEE_REQUOTE_REQUIRED: 'conflict',
+  CART_PRICE_REQUOTE_REQUIRED: 'conflict',
+  SALE_NAME_INVALID: 'validation',
+  SALE_SCOPE_INVALID: 'validation',
+  SALE_CURRENCY_UNSUPPORTED: 'validation',
+  SALE_DISCOUNT_INVALID: 'validation',
+  SALE_DATE_INVALID: 'validation',
+  SALE_DATE_OR_TIMEZONE_INVALID: 'validation',
+  SALE_DATE_RANGE_INVALID: 'validation',
+  SALE_NO_VALID_PRICE_OR_END_DATE: 'validation',
+  SALE_EDIT_CONFLICT: 'conflict',
   ACCOUNT_NOT_READY: 'validation',
   OAUTH_RECONCILIATION_REQUIRED: 'conflict',
   ORGANIZATION_ALREADY_CONNECTED: 'conflict',
@@ -381,6 +516,7 @@ const codes: Record<string, ErrorKind> = {
   DOCUMENT_REQUIREMENT_LIMIT: 'validation',
   DOCUMENT_ASSIGNMENT_LIMIT: 'validation',
   APPLICATION_DOCUMENTS_REQUIRED: 'validation',
+  UNAUTHENTICATED: 'authentication',
   UNAUTHORIZED: 'authentication',
   FORBIDDEN: 'forbidden',
   SHOP_CONTEXT_REQUIRED: 'forbidden',
@@ -441,7 +577,11 @@ const codes: Record<string, ErrorKind> = {
   CONFLICT: 'conflict',
 };
 export function backendError(code: unknown, status?: number): AppError {
-  if (typeof code === 'string' && Object.hasOwn(marketGenerationMessages, code))
+  if (
+    typeof code === 'string' &&
+    (Object.hasOwn(marketGenerationMessages, code) ||
+      Object.hasOwn(emailAutomationMessages, code))
+  )
     return new AppError('validation', code);
   if (typeof code === 'string' && codes[code])
     return new AppError(codes[code], code);

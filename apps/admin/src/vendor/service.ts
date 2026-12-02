@@ -1,6 +1,10 @@
 import { createPreparationApi, type PreparationApi } from '@market/api';
 import { createMarketDayApi, type MarketDayApi } from '@market/api';
-import { createVendorManagedMarketsApi, type VendorManagedMarketsApi } from '@market/api';
+import { createProductSalesApi, type ProductSalesApi } from '@market/api';
+import {
+  createVendorManagedMarketsApi,
+  type VendorManagedMarketsApi,
+} from '@market/api';
 import { createOrderRefundsApi, type OrderRefundsApi } from '@market/api';
 import { orderFinancials } from './order-financials';
 import { createBoothInvoiceApi, type BoothInvoiceApi } from '@market/api';
@@ -77,6 +81,7 @@ export interface OrderPage {
 }
 export type Availability = 'allowed' | 'denied' | 'unknown' | 'unconfigured';
 export interface VendorService extends VendorApi {
+  productSales?: ProductSalesApi;
   marketPickup?: VendorMarketPickupApi;
   managedMarkets?: VendorManagedMarketsApi;
   preparation?: PreparationApi;
@@ -228,6 +233,11 @@ export function createLiveVendorService(
   });
   return {
     ...guarded,
+    productSales: createProductSalesApi({
+      endpoint,
+      channelToken,
+      onAuthorityFailure,
+    }),
     marketPickup: createVendorMarketPickupApi({ endpoint, channelToken }),
     managedMarkets: createVendorManagedMarketsApi({ endpoint, channelToken }),
     marketAttendance: createAttendanceApi({ endpoint, channelToken }),

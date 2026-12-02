@@ -5,14 +5,29 @@ import { AppError } from './errors';
 
 type ShopProduct = NonNullable<shop.StorefrontProductQuery['product']>;
 type ShopVariant = ShopProduct['variants'][number];
+export type StorefrontSalePrice = shop.SalePriceFragment;
 export type PublicProduct = Omit<ShopProduct, 'variants'> & {
   variants: ReadonlyArray<
-    Omit<ShopVariant, 'catalogDetails'> &
-      Partial<Pick<ShopVariant, 'catalogDetails'>>
+    Omit<ShopVariant, 'catalogDetails' | 'salePrice'> &
+      Partial<Pick<ShopVariant, 'catalogDetails' | 'salePrice'>>
   >;
 };
-export type PublicCatalog = shop.VendorProductsQuery['products'];
-export type PublicCart = NonNullable<shop.CartSnapshotQuery['activeOrder']>;
+type Catalog = shop.VendorProductsQuery['products'];
+type CatalogItem = Catalog['items'][number];
+type CatalogVariant = CatalogItem['variants'][number];
+export type PublicCatalog = Omit<Catalog, 'items'> & {
+  items: readonly (Omit<CatalogItem, 'variants'> & {
+    variants: readonly (Omit<CatalogVariant, 'salePrice'> &
+      Partial<Pick<CatalogVariant, 'salePrice'>>)[];
+  })[];
+};
+type NativeCart = NonNullable<shop.CartSnapshotQuery['activeOrder']>;
+export type WithProductSaleDiscount<
+  T extends { productSaleDiscount: number | null },
+> = Omit<T, 'productSaleDiscount'> & Partial<Pick<T, 'productSaleDiscount'>>;
+export type PublicCart = Omit<NativeCart, 'lines'> & {
+  lines: readonly WithProductSaleDiscount<NativeCart['lines'][number]>[];
+};
 export type StorefrontAction =
   | 'checkout-restart'
   | 'communication-settings'
@@ -144,11 +159,18 @@ export function createStorefrontApi(
         { api: 'shop', document: shop.VendorProductsDocument },
         variables,
       ),
-    product: (slug: string) =>
+    product: (slug: string, occurrenceId?: string) =>
       execute(
         { api: 'shop', document: shop.StorefrontProductDocument },
-        { slug },
+        { slug, occurrenceId },
       ),
+    salePrices: async (variantIds: string[], occurrenceId: string) =>
+      (
+        await execute(
+          { api: 'shop', document: shop.PublicProductSalePricesDocument },
+          { variantIds, occurrenceId },
+        )
+      ).publicProductSalePrices,
     async bootstrap(): Promise<CartBootstrap> {
       let user;
       try {

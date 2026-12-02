@@ -18,6 +18,9 @@ const config: CodegenConfig = {
                 'packages/api/operations/documents.graphql',
                 'packages/api/operations/notifications.graphql',
                 'packages/api/operations/market-operations.graphql',
+                'packages/api/operations/email-audience.graphql',
+                'packages/api/operations/email-campaigns.graphql',
+                'packages/api/operations/product-sales.graphql',
               ]
             : [
                 'packages/api/operations/shop.graphql',

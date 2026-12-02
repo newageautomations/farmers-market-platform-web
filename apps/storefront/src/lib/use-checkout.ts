@@ -330,6 +330,13 @@ export function useCheckout({
         setError(new AppError('conflict', 'VENDOR_TERMS_CHANGED').message);
         return;
       }
+      if (current.total !== view.total) {
+        setAcceptedTerms(undefined);
+        setError(
+          new AppError('conflict', 'CART_PRICE_REQUOTE_REQUIRED').message,
+        );
+        return;
+      }
       if (
         current.availability.state !== 'AVAILABLE' ||
         current.availability.mode !== 'LOCAL' ||
@@ -345,7 +352,7 @@ export function useCheckout({
         attempt = await shopCall<{ attemptId: string; state: string }>(
           storefrontId,
           'checkout-begin',
-          { termsToken },
+          { termsToken, reviewedTotal: view.total },
         );
       } catch (cause) {
         if (
@@ -353,6 +360,7 @@ export function useCheckout({
           ![
             'VENDOR_TERMS_CHANGED',
             'VENDOR_TERMS_ACCEPTANCE_REQUIRED',
+            'CART_PRICE_REQUOTE_REQUIRED',
           ].includes(cause.code ?? '')
         )
           throw cause;

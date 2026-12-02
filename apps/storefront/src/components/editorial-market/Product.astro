@@ -1,7 +1,8 @@
 ---
+import { StorefrontPrice } from '../StorefrontPrice';
 import type { PublicCatalog, PublicProduct } from '@market/api';
 import type { StorefrontContext } from '@market/storefront-core';
-import { plainDescription, priceLabel } from '@market/storefront-core';
+import { plainDescription } from '@market/storefront-core';
 import type { readProductInformation } from '@market/api';
 import type { VendorPreorderState } from '../../lib/vendor-preorder';
 import ProductGallery from '../ProductGallery.astro';
@@ -49,22 +50,23 @@ const information = [
       <h1>{product.name}</h1>
       <p class="em-product-vendor">From {context.name}</p>
       <p id="product-current-price" class="product-price" aria-live="polite">
-        {priceLabel(
-          product.variants.filter(
-            (variant) => variant.id === Astro.url.searchParams.get('variant'),
-          ).length
-            ? product.variants.filter(
-                (variant) =>
-                  variant.id === Astro.url.searchParams.get('variant'),
-              )
-            : product.variants,
-        )}
+        <StorefrontPrice
+          variants={
+            product.variants.filter(
+              (variant) => variant.id === Astro.url.searchParams.get('variant'),
+            ).length
+              ? product.variants.filter(
+                  (variant) =>
+                    variant.id === Astro.url.searchParams.get('variant'),
+                )
+              : product.variants
+          }
+        />
       </p>
       <p class="product-description">{description}</p>
       <ProductPurchase
         presentation="editorial-market"
         priceTarget="product-current-price"
-        priceFallback={priceLabel(product.variants)}
         initialVariantId={Astro.url.searchParams.get('variant') ?? undefined}
         storefrontId={context.storefrontId ?? ''}
         variants={product.variants}

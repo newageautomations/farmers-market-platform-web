@@ -91,6 +91,15 @@ export default function CustomerLoyalty({
                       milestones={w.rewards.map((r) => r.terms.points)}
                       label={`${w.name} loyalty`}
                     />
+                    {w.id && w.enabled && w.storefrontUrl && (
+                      <a
+                        className={buttonClassName({ variant: 'tertiary' })}
+                        href={`${w.storefrontUrl}/account/communications#loyalty-notification`}
+                        aria-label={`Loyalty email preferences for ${w.name}`}
+                      >
+                        Loyalty email preferences
+                      </a>
+                    )}
                   </>
                 }
               />

@@ -1,0 +1,492 @@
+/* Email workspace arrangements only. Panels, tables, filters, side panels and
+   wizards come from the shared Farmstand workspace, records and reward wizard
+   presentations; these rules place them for the Email pages. */
+
+.email-toolbar,
+.email-filters {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.email-toolbar > :is(.field, .ui-field),
+.email-filters > :is(.field, .ui-field) {
+  margin: 0;
+}
+
+.email-filters {
+  margin-bottom: 12px;
+}
+
+.email-filters + :is(.email-filters, .table-scroll, .empty-state) {
+  margin-top: 0;
+}
+
+/* Search, select and button controls on one line share the 40px field height. */
+:is(.email-filters, .email-toolbar)
+  :is(
+    .farmstand-search .farmstand-search-input.ui-input,
+    .farmstand-select.ui-select.ui-select
+  ),
+:is(.email-filters, .email-toolbar) .button.ui-button {
+  --ui-control-height: 40px;
+  height: 40px;
+  min-height: 40px;
+}
+
+.email-search-form {
+  display: flex;
+  align-items: center;
+  flex: 1 1 22rem;
+  gap: 10px;
+  min-width: 0;
+}
+
+.email-search-form > .farmstand-search {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
+/* A list panel's heading row: the h2 and an optional end-aligned action. */
+.email-panel-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  margin-bottom: 16px;
+}
+
+.markets-list .email-panel-heading h2 {
+  margin: 0;
+}
+
+.email-heading-with-help {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.email-list-description {
+  margin: 0 0 14px;
+  color: var(--brand-muted);
+}
+
+.email-list .farmstand-data-table td:last-child {
+  text-align: left;
+}
+
+.email-list .farmstand-data-table td:has(> .markets-row-actions) {
+  text-align: right;
+}
+
+.email-list .farmstand-data-table .ui-status {
+  white-space: nowrap;
+}
+
+.email-row-secondary {
+  display: block;
+  margin-top: 4px;
+  color: var(--brand-muted);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.45;
+  text-transform: none;
+}
+
+.email-templates {
+  display: grid;
+  gap: var(--dashboard-card-gap, 16px);
+}
+
+/* Overview credit usage: one horizontal bar and its percentage. */
+.email-credit-meter {
+  display: grid;
+  gap: 8px;
+}
+
+.email-credit-meter > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+}
+
+.email-credit-meter strong {
+  font-size: 15px;
+}
+
+.email-credit-meter > div > span {
+  color: var(--brand-primary);
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.email-credit-meter p {
+  margin: 0;
+  color: var(--brand-muted);
+  font-size: 13px;
+}
+
+.email-credit-meter progress {
+  width: 100%;
+  height: 10px;
+  border: 0;
+  border-radius: 10px;
+  overflow: hidden;
+  appearance: none;
+  background: color-mix(
+    in srgb,
+    var(--brand-primary) 16%,
+    var(--brand-surface)
+  );
+  accent-color: var(--brand-primary);
+}
+
+.email-credit-meter progress::-webkit-progress-bar {
+  background: color-mix(
+    in srgb,
+    var(--brand-primary) 16%,
+    var(--brand-surface)
+  );
+}
+
+.email-credit-meter progress::-webkit-progress-value {
+  background: var(--brand-primary);
+  border-radius: 10px;
+}
+
+.email-credit-meter progress::-moz-progress-bar {
+  background: var(--brand-primary);
+  border-radius: 10px;
+}
+
+.email-credit-usage .settings-panel-body {
+  display: grid;
+  gap: 14px;
+}
+
+/* Side panel details. */
+.email-details-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.email-details .market-application-facts dd {
+  margin: 0;
+  align-self: center;
+}
+
+.email-details .market-application-facts > div {
+  align-items: center;
+}
+
+.email-subscription-facts dd time {
+  display: block;
+  margin-top: 4px;
+  color: var(--brand-muted);
+}
+
+.markets-next-content h3.email-details-subheading {
+  font-size: 14px;
+  letter-spacing: 0;
+}
+
+.email-details-actions {
+  display: grid;
+  gap: 8px;
+}
+
+.email-details-actions > .button.ui-button {
+  width: 100%;
+}
+
+.email-delivery-timeline {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding-inline-start: 1.25rem;
+  font-size: 13px;
+}
+
+.email-delivery-timeline time {
+  display: block;
+  color: var(--brand-muted);
+  font-size: 12px;
+}
+
+/* Overview charts. */
+.email-charts {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: var(--dashboard-card-gap, 16px);
+}
+
+.email-chart {
+  min-width: 0;
+}
+
+.email-series-key::before {
+  content: '';
+  display: inline-block;
+  width: 0.65em;
+  height: 0.65em;
+  margin-inline-end: 0.45em;
+  border-radius: 50%;
+  background: var(--email-series);
+}
+
+.email-transactional {
+  --email-series: var(--brand-primary);
+  fill: var(--email-series);
+}
+
+.email-marketing {
+  --email-series: var(--brand-accent);
+  fill: var(--email-series);
+}
+
+.email-volume-graph {
+  margin-top: 12px;
+}
+
+.email-volume-column:is(:hover, :focus-visible) > rect:first-of-type {
+  fill: color-mix(in srgb, var(--brand-primary) 9%, transparent);
+}
+
+@media (max-width: 900px) {
+  .email-charts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Modal content (campaign details, automation history, segments). */
+.email-modal {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+.email-modal > :is(p, h3) {
+  margin: 0;
+}
+
+.email-modal > .ui-modal-actions {
+  justify-content: flex-end;
+  margin: 0;
+}
+
+.email-wizard-pair
+  :is(.farmstand-select-wrap, .farmstand-select.ui-select.ui-select) {
+  width: 100%;
+}
+
+.email-modal .farmstand-select.ui-select.ui-select {
+  height: 40px;
+  min-height: 40px;
+}
+
+.email-modal-facts.market-application-facts {
+  font-size: 13px;
+}
+
+.email-modal-facts.market-application-facts > div {
+  grid-template-columns: minmax(8rem, 1fr) minmax(0, 2fr);
+}
+
+.email-modal-facts.market-application-facts dd {
+  margin: 0;
+  align-self: center;
+}
+
+.email-campaign-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: 10px 24px;
+  margin: 0;
+  font-size: 13px;
+}
+
+.email-campaign-metrics > div {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 12px;
+}
+
+.email-campaign-metrics dt {
+  color: var(--brand-muted);
+}
+
+.email-campaign-metrics dd {
+  margin: 0;
+  align-self: center;
+  font-weight: 600;
+}
+
+.email-campaign-preview.farmstand-panel.card.ui-card {
+  display: grid;
+  gap: 8px;
+  padding: 16px;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.email-campaign-preview p {
+  margin: 0;
+}
+
+/* The server-rendered campaign email, isolated in a sandboxed frame. */
+.email-campaign-preview .email-campaign-html-preview {
+  display: block;
+  width: 100%;
+  height: 560px;
+  border: 0;
+  border-radius: 8px;
+  background: white;
+}
+
+.email-modal .farmstand-panel .farmstand-data-table :is(th, td) {
+  padding: 12px 14px;
+}
+
+.email-automation-actions {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.email-automation-actions li {
+  display: grid;
+  gap: 2px;
+}
+
+.email-automation-reason {
+  margin: 0;
+  color: var(--brand-muted);
+  font-size: 12px;
+}
+
+/* Wizards: stage layouts inside the shared reward wizard presentation. */
+.email-wizard .reward-stage {
+  min-height: 0;
+}
+
+.email-wizard-fields {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.email-wizard-fields > :is(.field, .ui-field, p) {
+  margin: 0;
+}
+
+.email-wizard-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: 16px;
+}
+
+.email-wizard-pair > :is(.field, .ui-field) {
+  margin: 0;
+}
+
+.email-wizard-choices {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 14px;
+  border: 1px solid var(--reward-border, var(--brand-border));
+  border-radius: 8px;
+}
+
+.email-wizard-choices > legend {
+  padding-inline: 4px;
+}
+
+.email-wizard-check,
+.email-wizard-choices label,
+.email-wizard-fields > label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.email-wizard-step.farmstand-panel.card.ui-card {
+  display: grid;
+  gap: 14px;
+  padding: 16px;
+}
+
+.email-wizard-step h4 {
+  margin: 0;
+  font-size: 15px;
+}
+
+.email-wizard .farmstand-select-wrap,
+.email-wizard .farmstand-select.ui-select.ui-select {
+  width: 100%;
+}
+
+.email-wizard .farmstand-select.ui-select.ui-select {
+  height: 40px;
+  min-height: 40px;
+}
+
+.email-wizard .reward-wizard-actions {
+  flex-wrap: wrap;
+}
+
+/* Audience. */
+.audience-subscriptions {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.audience-filter-row {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--reward-border, var(--brand-border));
+  border-radius: 8px;
+}
+
+.audience-filter-row > :is(.field, .ui-field) {
+  margin: 0;
+}
+
+.audience-filter-options {
+  display: grid;
+  min-width: 0;
+  gap: 8px;
+}
+
+.audience-preview-counts p {
+  margin: 0;
+}
+
+.audience-preview-counts p + p {
+  display: block;
+  margin-top: 4px;
+  color: var(--brand-muted);
+  font-size: 12px;
+}
+
+.email-workspace .ui-tabs {
+  margin-bottom: 4px;
+}

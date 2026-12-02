@@ -135,9 +135,11 @@ describe('portable request deadlines in the web runtime without AbortSignal.time
       fetch: fetcher,
     });
     const start = expect(
-      checkout.stripeStart('checkout-vendors-once-v1'),
+      checkout.stripeStart('checkout-vendors-once-v1', 1200),
     ).resolves.toEqual(status);
-    const advance = expect(checkout.stripeAdvance('3')).resolves.toEqual(status);
+    const advance = expect(checkout.stripeAdvance('3')).resolves.toEqual(
+      status,
+    );
     await vi.advanceTimersByTimeAsync(14_000);
     await Promise.all([start, advance]);
     expect(vi.getTimerCount()).toBe(0);

@@ -1,0 +1,290 @@
+---
+/**
+ * The emailed capability stays in the fragment until a same-origin POST.
+ * Opening the URL displays the invoice. Payment requires a separate user action.
+ */
+import { formatMoney } from '@market/config';
+import { alertClassName, statusBadgeClassName } from '@market/ui/presentation';
+import SiteLayout from '../../layouts/SiteLayout.astro';
+import Button from '../../components/ui/Button.astro';
+import WorkspacePanel from '../../components/ui/WorkspacePanel.astro';
+import WorkspaceTable from '../../components/ui/WorkspaceTable.astro';
+import {
+  GuestBoothInvoicePayment,
+  type GuestInvoiceCheckout,
+} from '../../components/GuestBoothInvoicePayment';
+import { createHash } from 'node:crypto';
+import { isCentral } from '../../lib/account';
+import { apiRequestAddress, backendFetch } from '../../lib/private-api';
+// The shared Farmstand workspace adapters, as used by the customer order detail.
+import '@market/ui/farmstand.css';
+import '@market/ui/workspace.css';
+import '@market/ui/settings-panel.css';
+import '../../styles/customer-dashboard.css';
+
+if (!isCentral(Astro.url)) return new Response('Not found', { status: 404 });
+Astro.response.headers.set('Cache-Control', 'no-store');
+Astro.response.headers.set('Referrer-Policy', 'no-referrer');
+Astro.response.headers.set('X-Robots-Tag', 'noindex, nofollow');
+
+type Money = { minor: number; currency: string };
+type Invoice = {
+  business: string;
+  invoiceNumber: string;
+  issuedAt: string;
+  dueAt: string | null;
+  timezone: string;
+  recipientName: string;
+  lines: { description: string; quantity: number; amount: Money }[];
+  total: Money;
+  paid: Money;
+  outstanding: Money;
+  status: 'OPEN' | 'PAID' | 'CANCELLED' | 'CANCEL_PENDING';
+};
+let invoice: Invoice | undefined;
+let checkout: GuestInvoiceCheckout | undefined;
+let returning: number | undefined;
+let capability = '';
+type State = 'SHELL' | 'UNAVAILABLE' | 'RATE_LIMITED' | 'AVAILABLE';
+let state: State = 'SHELL';
+if (Astro.request.method === 'POST') {
+  state = 'UNAVAILABLE';
+  const form = await Astro.request.formData().catch(() => undefined);
+  capability = String(form?.get('capability') ?? '');
+  const action = form?.get('action');
+  const attemptId = Number(form?.get('attemptId'));
+  if (Number.isInteger(attemptId) && attemptId > 0 && attemptId <= 2147483647)
+    returning = attemptId;
+  if (/^[A-Za-z0-9_-]{43}$/.test(capability) && Astro.locals.shopApiUrl) {
+    try {
+      const response = await backendFetch(
+        new URL('/communications/invoice-access', Astro.locals.shopApiUrl),
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            // An opaque per-client digest for the backend's per-client limit. No address is forwarded.
+            'X-Invoice-Client': createHash('sha256')
+              .update(
+                `invoice-client:${apiRequestAddress.getStore() ?? Astro.clientAddress}`,
+              )
+              .digest('hex'),
+          },
+          body: JSON.stringify({
+            capability,
+            ...(action === 'START'
+              ? { action, quoteKey: form?.get('quoteKey') }
+              : action === 'STATUS' && returning
+                ? { action, attemptId: returning }
+                : {}),
+          }),
+          redirect: 'error',
+          signal: AbortSignal.timeout(action ? 18_000 : 10_000),
+        },
+      );
+      if (action && (action === 'START' || (action === 'STATUS' && returning)))
+        return Response.json(await response.json(), {
+          status: response.status,
+        });
+      const result = (await response.json()) as {
+        state: State;
+        invoice?: Invoice;
+        checkout?: GuestInvoiceCheckout;
+      };
+      state =
+        result.state === 'AVAILABLE' && result.invoice
+          ? 'AVAILABLE'
+          : result.state === 'RATE_LIMITED'
+            ? 'RATE_LIMITED'
+            : 'UNAVAILABLE';
+      invoice = state === 'AVAILABLE' ? result.invoice : undefined;
+      checkout = state === 'AVAILABLE' ? result.checkout : undefined;
+    } catch {
+      state = 'UNAVAILABLE';
+    }
+  }
+  if (action) return Response.json({ state: 'UNAVAILABLE' }, { status: 400 });
+  if (state === 'RATE_LIMITED') Astro.response.status = 429;
+}
+const money = (value: Money) => formatMoney(value.minor, value.currency);
+const day = (value: string, timezone: string) =>
+  new Date(value).toLocaleDateString('en-US', {
+    timeZone: timezone,
+    dateStyle: 'long',
+  });
+const statuses = {
+  OPEN: ['Open', 'warning'],
+  PAID: ['Paid', 'success'],
+  CANCELLED: ['Cancelled', 'neutral'],
+  CANCEL_PENDING: ['Cancellation pending', 'neutral'],
+} as const;
+---
+
+<SiteLayout title="Invoice" noindex>
+  <section class="py-12 account-panel farmstand-controls guest-invoice">
+    {state === 'SHELL' && (
+      <form method="post" action="/auth/invoice" id="guest-invoice-access">
+        <h1>Your invoice</h1>
+        <input type="hidden" name="capability" value="" />
+        <input type="hidden" name="attemptId" value="" />
+        <p id="guest-invoice-message">Opening your invoice…</p>
+        <noscript>
+          <p class="alert ui-alert ui-alert-error" role="alert">
+            Turn on JavaScript to open this secure invoice link.
+          </p>
+        </noscript>
+      </form>
+    )}
+    {state === 'UNAVAILABLE' && (
+      <>
+        <h1>Invoice unavailable</h1>
+        <p class="alert ui-alert ui-alert-error" role="alert">
+          This invoice link is invalid, expired or no longer available. Contact
+          the market that sent it for a current link.
+        </p>
+      </>
+    )}
+    {state === 'RATE_LIMITED' && (
+      <>
+        <h1>Please try again later</h1>
+        <p class="alert ui-alert ui-alert-error" role="alert">
+          Too many attempts were made to open invoices. Wait a few minutes and
+          reopen the link from your email.
+        </p>
+      </>
+    )}
+    {state === 'AVAILABLE' && invoice && (
+      <WorkspacePanel
+        icon="receipt-text"
+        title={`Invoice ${invoice.invoiceNumber}`}
+        description={`From ${invoice.business} to ${invoice.recipientName}`}
+      >
+        <span
+          slot="actions"
+          class={statusBadgeClassName(statuses[invoice.status][1])}
+        >
+          {statuses[invoice.status][0]}
+        </span>
+        <dl class="customer-settings-facts guest-invoice-facts">
+          <div>
+            <dt>Issued</dt>
+            <dd>{day(invoice.issuedAt, invoice.timezone)}</dd>
+          </div>
+          {invoice.dueAt && (
+            <div>
+              <dt>Due</dt>
+              <dd>{day(invoice.dueAt, invoice.timezone)}</dd>
+            </div>
+          )}
+          <div>
+            <dt>Total</dt>
+            <dd>{money(invoice.total)}</dd>
+          </div>
+          <div>
+            <dt>Paid</dt>
+            <dd>{money(invoice.paid)}</dd>
+          </div>
+          <div>
+            <dt>Outstanding balance</dt>
+            <dd>{money(invoice.outstanding)}</dd>
+          </div>
+        </dl>
+        <WorkspaceTable
+          label="Invoice charges"
+          headings={['Charge', 'Quantity', 'Amount']}
+        >
+          {invoice.lines.map((line) => (
+            <tr>
+              <td>{line.description}</td>
+              <td>{line.quantity}</td>
+              <td>{money(line.amount)}</td>
+            </tr>
+          ))}
+        </WorkspaceTable>
+        {checkout?.state === 'PAID' ? (
+          <div class="guest-invoice-payment">
+            <p class={alertClassName('success')} role="status">
+              Payment confirmed. Your invoice is paid.
+            </p>
+            <p>
+              Create an account to track your booth invoices and make future
+              payments easier. Ask {invoice.business} to link your vendor
+              account after signup.
+            </p>
+            <div>
+              <Button href="/account/signup?context=vendor">
+                Create an account
+              </Button>
+            </div>
+          </div>
+        ) : checkout?.state === 'REVIEW' ? (
+          <p class={alertClassName('warning')} role="status">
+            This payment needs verification. Contact the market before paying
+            again.
+          </p>
+        ) : checkout ? (
+          <GuestBoothInvoicePayment
+            client:load
+            capability={capability}
+            checkout={checkout}
+            returning={returning}
+          />
+        ) : invoice.status === 'OPEN' && invoice.outstanding.minor > 0 ? (
+          <p>Contact {invoice.business} for payment options.</p>
+        ) : null}
+      </WorkspacePanel>
+    )}
+  </section>
+</SiteLayout>
+<script>
+  // Move the fragment capability into a same-origin POST and remove it from history.
+  const form = document.getElementById(
+    'guest-invoice-access',
+  ) as HTMLFormElement | null;
+  if (form) {
+    let capability = new URLSearchParams(location.hash.slice(1)).get('access');
+    const attempt = new URLSearchParams(location.search).get('payment');
+    if (!capability && attempt && /^[1-9]\d{0,9}$/.test(attempt)) {
+      try {
+        const key = `guest-invoice-payment:${attempt}`;
+        capability = sessionStorage.getItem(key);
+        sessionStorage.removeItem(key);
+        if (capability) {
+          const field = form.elements.namedItem(
+            'attemptId',
+          ) as HTMLInputElement;
+          field.value = attempt;
+        }
+      } catch {
+        // The recipient can return through the original email link.
+      }
+    }
+    history.replaceState(null, '', '/auth/invoice');
+    const field = form.elements.namedItem('capability') as HTMLInputElement;
+    if (capability && /^[A-Za-z0-9_-]{43}$/.test(capability)) {
+      field.value = capability;
+      form.submit();
+    } else {
+      const message = document.getElementById('guest-invoice-message');
+      if (message)
+        message.textContent =
+          'This invoice link is incomplete. Open the full link from your email.';
+    }
+  }
+</script>
+<style is:global>
+  .guest-invoice-payment:not([hidden]) {
+    display: grid;
+    gap: 14px;
+  }
+  .guest-invoice-payment > .button {
+    justify-self: start;
+  }
+  .guest-invoice-facts dd {
+    margin: 0;
+    align-self: center;
+  }
+  .guest-invoice-facts > div {
+    align-items: center;
+  }
+</style>

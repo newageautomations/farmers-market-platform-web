@@ -3,6 +3,7 @@ import { Alert, Dialog, Spinner, UtilityIcon } from '@market/ui';
 import { FarmstandButton, FarmstandIcon } from '@market/ui/farmstand';
 import '@market/ui/farmstand.css';
 import {
+  boothInvoiceElementOptions,
   loadStripeSdk,
   type StripePaymentClient,
   type StripePaymentElement,
@@ -238,17 +239,7 @@ export function BoothInvoicePayment({
         if (!active || !host.current) return;
         const client = factory(key, { stripeAccount: account });
         const form = client.elements({ clientSecret: secret });
-        const element = form.create('payment', {
-          layout: {
-            type: 'accordion',
-            radios: 'always',
-            defaultCollapsed: false,
-          },
-          defaultValues: { billingDetails: {} },
-          fields: {
-            billingDetails: { name: 'auto', email: 'auto', phone: 'auto' },
-          },
-        });
+        const element = form.create('payment', boothInvoiceElementOptions);
         stripe.current = client;
         elements.current = form;
         mounted = element;

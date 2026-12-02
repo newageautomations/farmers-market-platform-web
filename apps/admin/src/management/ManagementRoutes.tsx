@@ -102,7 +102,7 @@ export function ManagementRoutes({
         <PlatformFrame
           icon="receipt-text"
           title="Billing catalog"
-          description="Plans, versions and offers available to platform tenants."
+          description="Manage subscription plans, included benefits and one-time credit packages."
         >
           <Catalog key={path} service={service} path={path} />
         </PlatformFrame>

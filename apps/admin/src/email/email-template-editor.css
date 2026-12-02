@@ -1,0 +1,153 @@
+/*
+ * Email template editor: the website editor's full-screen chrome (designer.css, website-editor.css)
+ * and its three columns (structure rail, preview, inspector) with an email-width preview.
+ * Scoped to .email-template-editor.
+ */
+/* A wider inspector than the website editor's so HTML source and color fields have room. */
+@media (min-width: 1391px) {
+  .website-editor-workspace.email-template-editor .visual-editor-body,
+  .website-editor-workspace.email-template-editor
+    .visual-editor-body:has(> .visual-editor-sidebar details[open]) {
+    grid-template-columns: 280px minmax(0, 1fr) 360px;
+  }
+}
+.email-template-editor
+  :is(.visual-editor-sidebar, .website-editor-inspector)
+  .field {
+  width: 100%;
+}
+.email-template-editor .visual-editor-sidebar .website-inspector-title {
+  margin-top: 1rem;
+}
+.email-template-editor
+  .visual-editor-sidebar
+  .website-inspector-title:first-child {
+  margin-top: 0;
+}
+.email-template-editor .email-template-loading {
+  padding: 2rem;
+  background: var(--designer-canvas);
+  flex: 1;
+}
+.email-template-editor .visual-editor-preview-status {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+.email-template-editor .email-template-viewport {
+  display: flex;
+  justify-content: center;
+}
+.email-template-editor .email-template-viewport iframe {
+  width: 680px;
+  min-width: 0;
+  max-width: 100%;
+  height: 100%;
+  background: white;
+}
+.email-template-editor .email-template-viewport[data-viewport='mobile'] iframe {
+  width: 390px;
+  min-width: 390px;
+}
+.email-template-editor .email-template-text {
+  flex: 1;
+  overflow: auto;
+  max-width: 680px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 1.25rem;
+  background: white;
+  color: #1f2a24;
+  font:
+    0.875rem/1.55 ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    Consolas,
+    monospace;
+  white-space: pre-wrap;
+}
+.email-template-editor .email-template-source {
+  font:
+    0.8125rem/1.5 ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    Consolas,
+    monospace;
+  white-space: pre;
+  tab-size: 2;
+}
+.email-template-editor .email-template-check {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--designer-line);
+  border-radius: 8px;
+}
+.email-template-editor .email-template-issue {
+  display: block;
+}
+.email-template-editor .email-template-section {
+  display: grid;
+  gap: 0.6rem;
+  margin-top: 0.8rem;
+}
+.email-template-editor .email-template-logo img,
+.email-template-editor .email-template-thumb {
+  max-width: 100%;
+  max-height: 72px;
+  object-fit: contain;
+}
+.email-template-editor .email-template-variables {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.email-template-editor
+  .email-template-variables
+  button:is(:hover, :focus-visible) {
+  background: var(--designer-line);
+}
+.email-template-editor .email-template-variables li {
+  display: grid;
+  justify-items: start;
+}
+.email-template-editor .email-template-variables span {
+  color: var(--designer-ink-muted);
+  font-size: 0.8rem;
+}
+.email-templates .email-template-facts {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+}
+.email-templates .email-template-facts > div {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+.email-templates .email-template-facts dt {
+  min-width: 6rem;
+  font-weight: 600;
+}
+.email-templates .email-template-facts dd {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  align-self: center;
+}
+@media (max-width: 900px) {
+  .website-editor-workspace.email-template-editor .visual-editor-body,
+  .website-editor-workspace.email-template-editor
+    .visual-editor-body:has(> .visual-editor-sidebar details[open]) {
+    grid-template-columns: minmax(0, 1fr);
+    overflow: auto;
+  }
+}
+/* The image option's trigger sits inside the image library field's wrapper; stretch it like its siblings. */
+.email-template-picker > * > .farmhouse-section-option {
+  width: 100%;
+}
