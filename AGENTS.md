@@ -75,3 +75,14 @@ Inherited `dd` margins keep pushing values below their labels. Whenever you buil
 - Put `margin: 0; align-self: center;` on the component's own `dd` selector. A broad reset like `.page dd { margin: 0 }` can lose to the app-wide rule.
 - Use `align-items: center` on the row instead of `start`.
 - Check in the browser that the `dt` and `dd` centers line up (0px offset), as `.redemptions-preview .leaderboard-facts dd` in `loyalty-redemptions.css` does.
+
+## Shared platform documentation
+
+This repository is the frontend half of the Farmers Market Platform. The API is the sibling repository `farmers-market-platform`; treat both as one product.
+
+- Shared cross-repository docs live in the API repository at `docs/platform/`. Start with its `README.md`: the load map says which documents a task needs. Load only those.
+- The single shared progress checkpoint is `.claude/progress.md` in the API repository's main checkout (git-excluded, local). Only the current orchestrator, Claude or Codex, edits it; delegated agents report back instead. A Codex orchestrator must be started in the API repository, because Codex can only write inside the repository it starts in.
+- In a git worktree such as `.claude/worktrees/<name>`, `../farmers-market-platform` does not resolve. Locate the main checkout with `git rev-parse --path-format=absolute --git-common-dir` (its parent directory), and the API repository is next to it. Keep machine-specific absolute paths in git-excluded `CLAUDE.local.md`, never in tracked files.
+- Delegated Codex write work runs as one job per repository, started in that repository, editing only its assigned files. API contract changes follow the API repository's `docs/platform/contracts.md`.
+- Do not commit, stash, reset or clean pre-existing uncommitted or untracked files unless the user asks.
+- The instructions above in this file still apply in full.
