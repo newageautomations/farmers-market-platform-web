@@ -28,6 +28,8 @@ export interface BoothInvoiceCollection {
   reviewCode: string | null;
   createdAt?: string;
   automatic?: boolean;
+  /** Phase G.4: a saved-card collection started by a scheduled collection. */
+  scheduled?: boolean;
 }
 export type AutomaticCollectionState =
   | 'REQUESTED'
@@ -91,6 +93,27 @@ export interface AutomaticBatchVendor {
   eligible: boolean;
   state?: AutomaticCollectionState | null;
   reason?: string | null;
+}
+/**
+ * Settled online payments of one invoice: the amount applied to the invoice
+ * (`base`), the online processing fee with any fee tax (`fee`) and the total
+ * charged to the card (`gross`). The fee is never part of the invoice total,
+ * paid or outstanding amounts. Null when nothing was paid online.
+ */
+export function settledOnlineCharges(
+  collections: ReadonlyArray<Pick<BoothInvoiceCollection, 'state' | 'quote'>> = [],
+): Pick<BoothInvoiceFee, 'base' | 'fee' | 'gross' | 'currency'> | null {
+  const settled = collections.filter((c) => c.state === 'COMPLETED' && c.quote);
+  if (!settled.length) return null;
+  return settled.reduce(
+    (total, { quote }) => ({
+      ...total,
+      base: total.base + quote.base,
+      fee: total.fee + quote.fee + quote.feeTax,
+      gross: total.gross + quote.gross,
+    }),
+    { base: 0, fee: 0, gross: 0, currency: settled[0]!.quote.currency },
+  );
 }
 export type AutomaticBatchTotals = Pick<
   BoothInvoiceFee,

@@ -1,4 +1,9 @@
-import { layoutSpaceInputs } from '@market/api';
+import {
+  invoiceBillsAssignment,
+  layoutSpaceInputs,
+  type AppError,
+  type BoothInvoice,
+} from '@market/api';
 import { MarketDialog as Dialog } from '../presentation';
 import {
   createContext,
@@ -19,16 +24,17 @@ import type {
 import {
   Alert,
   Button,
+  CheckboxOption,
   Select,
   Card,
   MarketMap,
   ErrorState,
   UtilityIcon,
 } from '@market/ui';
-import { boothRateLabel, Check, Control, Entry, moneyLabel } from './common';
+import { boothRateLabel, Control, Entry, moneyLabel } from './common';
 import { Invoice } from './Billing';
 import { OccurrenceLayoutActions } from './OccurrenceLayoutActions';
-import { boothStatus } from './booth-status';
+import { assignmentBalance, boothStatus } from './booth-status';
 import './assignment-rentals.css';
 import { ManagerAdditionalCharges } from './AdditionalCharges';
 import './booth-dialog.css';
@@ -48,6 +54,70 @@ type Run = (c: OperationsCommand) => Promise<unknown>;
 export const AssignmentPricingApi = createContext<MarketOperationsApi | null>(
   null,
 );
+/**
+ * Phase G.4: the operations controller's last command error and data refresh.
+ * `run` reports failures by returning undefined, so assignment dialogs read
+ * the error here to explain it in place, and refresh after a saved-card
+ * collection (which does not go through `run`).
+ */
+export const AssignmentOperations = createContext<{
+  error?: AppError | null;
+  refresh?: () => void;
+}>({});
+
+/** Phase G.4: assignment command errors explained in the assignment editor itself. */
+const assignmentErrors: Record<string, string> = {
+  BOOTH_ALREADY_ASSIGNED:
+    'Another vendor was assigned to this booth in the meantime. The assignments were refreshed. Review the current occupant, then replace them or choose another booth.',
+  STALE_DOMAIN_VERSION:
+    'This booth or assignment changed in the meantime. The assignments were refreshed. Review them and try again.',
+  EXPLICIT_DRAFT_INVOICE_VOID_REQUIRED:
+    'This booth is on a draft invoice. Select “Void affected draft invoices” to release it, or ask a manager with billing permission.',
+  FINANCIAL_BOOTH_TYPE_REQUIRED:
+    'This booth has no booth type. This vendor’s fees are charged per booth, so edit the booth and select its type before assigning it.',
+  BOOTH_CATEGORY_REQUIRED:
+    'This booth has no booth type. Edit the booth and select its type before assigning this vendor.',
+  RENTAL_CAPACITY_CONFLICT:
+    'Other vendors reserved more of a rental in the meantime. The assignments were refreshed. Review the rental quantities and save again.',
+};
+function assignmentError(error?: AppError | null) {
+  return error?.code ? assignmentErrors[error.code] : undefined;
+}
+
+/**
+ * Phase G.4: how far a manager's rental quantity goes past the option's
+ * per-vendor maximum or the date's remaining stock (null capacity is
+ * unlimited). Other assignments' allocations count against stock; the
+ * assignment being saved (`excludeAssignmentId`) does not. Zero when within
+ * both limits.
+ */
+export function rentalExceededBy(
+  data: MarketOperationsData,
+  occurrenceId: number,
+  optionId: number,
+  quantity: number,
+  excludeAssignmentId?: number,
+) {
+  const option = data.rentals?.find((r) => r.id === optionId);
+  if (!option || !(quantity > 0)) return 0;
+  const { maxQuantity, capacity } = option.details;
+  const others =
+    capacity == null
+      ? 0
+      : (data.allocations ?? [])
+          .filter(
+            (x) =>
+              x.optionId === optionId &&
+              x.occurrenceId === occurrenceId &&
+              x.assignmentId !== excludeAssignmentId,
+          )
+          .reduce((sum, x) => sum + x.quantity, 0);
+  return Math.max(
+    0,
+    quantity - maxQuantity,
+    capacity == null ? 0 : quantity + others - capacity,
+  );
+}
 
 /**
  * Why a directory business cannot be approved for the selected date, or null.
@@ -151,12 +221,10 @@ export function BoothMap({
     assignments.map((a) => {
       const s = spaces.find((s) => s.id === a.spaceId),
         approval = approvals.find((p) => p.id === a.approvalId),
-        invoice = data.invoices?.find(
-          (i) => i.assignmentId === a.id && i.status !== 'VOID',
-        );
+        invoice = assignmentInvoice(data.invoices, a.id);
       return [
         s?.elementId ?? '',
-        `${(invoice?.billingStatus ?? invoice?.status)?.toLowerCase().replaceAll('_', ' ') ?? 'No invoice'} · ${data.allocations?.filter((r) => r.assignmentId === a.id).reduce((n, r) => n + r.quantity, 0) ?? 0} rentals${approval?.managerNotes ? ' · Note' : ''}`,
+        `${invoiceSummary(invoice, assignmentBalance(a, data.invoices)) ?? 'No invoice'} · ${data.allocations?.filter((r) => r.assignmentId === a.id).reduce((n, r) => n + r.quantity, 0) ?? 0} rentals${approval?.managerNotes ? ' · Note' : ''}`,
       ];
     }),
   );
@@ -745,7 +813,20 @@ export function AssignmentCard({
     [amenityGap, setAmenityGap] = useState<string[] | null>(null),
     [allowMissing, setAllowMissing] = useState(false),
     [savingAssignment, setSavingAssignment] = useState(false),
-    [keep, setKeep] = useState(false);
+    // Phase G.4: which of several booths a move takes (0 until chosen).
+    [moveSource, setMoveSource] = useState(0),
+    // Phase G.4: a save waiting for the manager to confirm replacing the booth's occupant.
+    [replacing, setReplacing] = useState<{
+      additional: boolean;
+      allow: boolean;
+    } | null>(null),
+    [unassigning, setUnassigning] = useState(false),
+    [voidDrafts, setVoidDrafts] = useState(false),
+    // The last assignment command that failed here, so its error shows in place.
+    [failed, setFailed] = useState<'assign' | 'replace' | 'unassign' | null>(
+      null,
+    );
+  const operations = useContext(AssignmentOperations);
   const assignment = assignments.find((x) => x.id === selected),
     plan = data.plans?.find((p) => p.occurrenceId === a.occurrenceId),
     booths =
@@ -777,10 +858,34 @@ export function AssignmentCard({
     !!api && canAssign && !!selectedSpace,
   );
   const pricing = pricingData?.assignmentPricing;
-  const invoice = data.invoices?.find(
-      (i) => i.assignmentId === assignment?.id && i.status !== 'VOID',
+  // Phase G.4: another vendor holding the chosen booth. The booth preview
+  // reports it; until it loads, the loaded assignments are used.
+  const loadedOccupant = (data.assignments ?? []).find(
+    (x) =>
+      x.occurrenceId === a.occurrenceId &&
+      x.spaceId === Number(space) &&
+      x.directoryId !== a.directoryId,
+  );
+  const occupant =
+    pricingData && 'occupant' in pricingData
+      ? (pricingData.occupant ?? null)
+      : loadedOccupant
+        ? {
+            assignmentId: loadedOccupant.id,
+            revision: loadedOccupant.revision,
+            vendorName: loadedOccupant.businessSnapshot.businessName,
+            directoryId: loadedOccupant.directoryId,
+          }
+        : null;
+  const balance = assignmentBalance(assignment, data.invoices);
+  const billed = [...balance.billed].sort(
+      (x, y) =>
+        (invoicePriority[x.status] ?? 2) - (invoicePriority[y.status] ?? 2) ||
+        y.id - x.id,
     ),
-    issued = invoice && invoice.status !== 'DRAFT';
+    issued = billed.some((i) => i.status !== 'DRAFT');
+  const boothLabel = (spaceId: number) =>
+    booths.find((s) => s.id === spaceId)?.details.label ?? '';
   // What the vendor asked for on the application, shown first; every other
   // enabled rental sits in the Additional rentals disclosure.
   const requests = submission?.rentalRequests ?? [];
@@ -794,21 +899,32 @@ export function AssignmentCard({
     r: NonNullable<MarketOperationsData['rentals']>[number],
   ) => {
     const accepted = rentals.find((x) => x.optionId === r.id),
-      requested = requests.find((x) => x.optionId === r.id);
+      requested = requests.find((x) => x.optionId === r.id),
+      // Phase G.4: managers may go past the limits; they see a warning instead.
+      exceededBy = rentalExceededBy(
+        data,
+        a.occurrenceId,
+        r.id,
+        accepted?.quantity ?? 0,
+        assignment?.id,
+      );
     return (
       <div className="assignment-rental" key={r.id}>
         <Entry
           label={`${r.details.name} quantity`}
           type="number"
           min={0}
-          max={r.details.maxQuantity}
+          // The platform hard cap; per-vendor and stock limits only warn.
+          max={1000}
+          step={1}
           value={accepted?.quantity ?? 0}
           onChange={(v) =>
             setRentals((rows) => [
               ...rows.filter((x) => x.optionId !== r.id),
               {
                 optionId: r.id,
-                quantity: Number(v),
+                // Whole numbers of zero or more; an empty field is zero.
+                quantity: Math.max(0, Math.trunc(Number(v) || 0)),
                 unitMinor: accepted?.unitMinor ?? r.details.priceMinor,
                 currency: accepted?.currency ?? r.details.currency,
                 name: accepted?.name ?? r.details.name,
@@ -817,6 +933,12 @@ export function AssignmentCard({
             ])
           }
         />
+        {exceededBy > 0 && (
+          <Alert severity="warning">
+            You are exceeding the available quantity by {exceededBy}. You can
+            still save this assignment.
+          </Alert>
+        )}
         {requested && (
           <p className="assignment-rental-requested">
             Requested {requested.quantity}
@@ -854,35 +976,126 @@ export function AssignmentCard({
   /** After any amenity gap is accepted: ask about an existing booth, or save. */
   function proceed(allow: boolean) {
     setAllowMissing(allow);
+    setFailed(null);
     if (otherAssignments.length && assignment?.spaceId !== Number(space)) {
+      // Phase G.4: a vendor with several booths chooses which one moves.
+      setMoveSource(otherAssignments.length > 1 ? 0 : otherAssignments[0]!.id);
       setConfirmAssignment(true);
       return;
     }
     return saveAssignment(false, allow);
   }
-  async function saveAssignment(additional = false, allow = allowMissing) {
+  async function saveAssignment(
+    additional = false,
+    allow = allowMissing,
+    release = false,
+  ) {
     if (savingAssignment) return;
+    // Phase G.4: an occupied booth needs an explicit replace-or-choose decision first.
+    if (occupant && !release) {
+      setConfirmAssignment(false);
+      setReplacing({ additional, allow });
+      return;
+    }
+    const source = additional
+      ? undefined
+      : (assignments.find((x) => x.id === moveSource) ?? assignment);
+    // A booth moved from elsewhere keeps its own rentals, not the edited ones.
+    const sentRentals =
+      source && source.id !== assignment?.id
+        ? (data.allocations
+            ?.filter((r) => r.assignmentId === source.id)
+            .map((r) => r.snapshot) ?? [])
+        : rentals;
+    // Phase G.4: confirm going past a rental limit only when a quantity does.
+    const overallocated = sentRentals.some(
+      (r) =>
+        rentalExceededBy(
+          data,
+          a.occurrenceId,
+          r.optionId,
+          r.quantity,
+          source?.id,
+        ) > 0,
+    );
     setSavingAssignment(true);
+    setFailed(null);
+    let result: unknown;
     try {
-      await run({
+      result = await run({
         action: 'ASSIGN',
-        id: additional ? undefined : assignment?.id,
-        expectedRevision: additional ? undefined : assignment?.revision,
+        id: source?.id,
+        expectedRevision: source?.revision,
         data: {
           occurrenceId: a.occurrenceId,
           directoryId: a.directoryId,
           spaceId: Number(space),
-          rentals,
+          rentals: sentRentals,
           allowMultipleSpaces: additional,
-          billingAction: keep ? 'KEEP' : null,
+          billingAction: null,
           allowMissingAmenities: allow,
+          ...(overallocated && { allowOverallocation: true }),
+          ...(release &&
+            occupant && {
+              releaseOccupant: {
+                assignmentId: occupant.assignmentId,
+                expectedRevision: occupant.revision,
+              },
+              ...(canBill && voidDrafts && { voidDraftInvoices: true }),
+            }),
         },
       });
     } finally {
       setSavingAssignment(false);
       setConfirmAssignment(false);
     }
+    if (result) setReplacing(null);
+    else {
+      setFailed(release ? 'replace' : 'assign');
+      // A booth taken in the meantime (or any stale revision) needs fresh data.
+      operations.refresh?.();
+    }
   }
+  async function unassign() {
+    if (!assignment || savingAssignment) return;
+    setSavingAssignment(true);
+    setFailed(null);
+    let result: unknown;
+    try {
+      result = await run({
+        action: 'UNASSIGN_BOOTH',
+        data: {
+          assignmentId: assignment.id,
+          expectedRevision: assignment.revision,
+          ...(canBill && { voidDraftInvoices: voidDrafts }),
+        },
+      });
+    } finally {
+      setSavingAssignment(false);
+    }
+    if (result) setUnassigning(false);
+    else {
+      setFailed('unassign');
+      operations.refresh?.();
+    }
+  }
+  const inlineError = (kind: typeof failed) =>
+    failed === kind && operations.error ? (
+      assignmentError(operations.error) ? (
+        <Alert severity="error">{assignmentError(operations.error)}</Alert>
+      ) : (
+        <ErrorState error={operations.error} />
+      )
+    ) : null;
+  const voidDraftsOption = (
+    <CheckboxOption
+      checked={voidDrafts}
+      disabled={savingAssignment}
+      onChange={(e) => setVoidDrafts(e.target.checked)}
+    >
+      Void affected draft invoices
+    </CheckboxOption>
+  );
   const update = (d: Record<string, unknown>) =>
     run({
       action: 'DAY_UPDATE',
@@ -1013,27 +1226,41 @@ export function AssignmentCard({
                 onChange={(e) => setSpace(e.target.value)}
               >
                 <option value="">Choose booth</option>
-                {booths.map((s) => (
-                  <option
-                    key={s.id}
-                    value={s.id}
-                    disabled={data.assignments?.some(
-                      (x) =>
-                        x.spaceId === s.id &&
-                        x.occurrenceId === a.occurrenceId &&
-                        x.id !== assignment?.id,
-                    )}
-                  >
-                    {s.details.label} · {s.details.widthFeet} ×{' '}
-                    {s.details.depthFeet} ft{' '}
-                    {s.details.preferredDirectoryId === a.directoryId
-                      ? ' · Preferred'
-                      : ''}
-                  </option>
-                ))}
+                {booths.map((s) => {
+                  // Phase G.4: an occupied booth can be chosen; saving asks to replace its occupant.
+                  const holder = data.assignments?.find(
+                    (x) =>
+                      x.spaceId === s.id &&
+                      x.occurrenceId === a.occurrenceId &&
+                      x.id !== assignment?.id,
+                  );
+                  return (
+                    <option
+                      key={s.id}
+                      value={s.id}
+                      disabled={holder?.directoryId === a.directoryId}
+                    >
+                      {s.details.label} · {s.details.widthFeet} ×{' '}
+                      {s.details.depthFeet} ft{' '}
+                      {s.details.preferredDirectoryId === a.directoryId
+                        ? ' · Preferred'
+                        : ''}
+                      {holder && holder.directoryId !== a.directoryId
+                        ? ` · Assigned to ${holder.businessSnapshot.businessName}`
+                        : ''}
+                    </option>
+                  );
+                })}
               </Select>
             )}
           </Control>
+          {occupant && (
+            <Alert severity="warning">
+              Booth {boothLabel(Number(space))} is assigned to{' '}
+              {occupant.vendorName}. Saving asks you to replace them, or you can
+              choose another booth.
+            </Alert>
+          )}
           {pricing?.baseBoothMinor !== undefined && (
             <p>
               Accepted base{' '}
@@ -1092,23 +1319,39 @@ export function AssignmentCard({
             </details>
           )}
           {issued && (
-            <Check
-              label="Keep the issued invoice unchanged after this move or rental change"
-              checked={keep}
-              onChange={setKeep}
-            />
+            <p>
+              Issued invoices stay unchanged. New charges from this change go on
+              the vendor’s draft invoice for this market date.
+            </p>
+          )}
+          {failed === 'assign' && assignmentError(operations.error) && (
+            <Alert severity="error">{assignmentError(operations.error)}</Alert>
           )}
           <div className="ui-actions attendance-assignment-actions">
             <Button
               type="submit"
               variant="primary"
               size="compact"
-              disabled={savingAssignment || (!!issued && !keep)}
+              disabled={savingAssignment}
             >
               {assignment
                 ? 'Save booth and rental changes'
                 : 'Confirm booth and accepted rentals'}
             </Button>
+            {assignment && (
+              <Button
+                type="button"
+                variant="secondary"
+                size="compact"
+                disabled={savingAssignment}
+                onClick={() => {
+                  setFailed(null);
+                  setUnassigning(true);
+                }}
+              >
+                Unassign booth {assignment.spaceSnapshot.label}
+              </Button>
+            )}
           </div>
         </form>
       )}
@@ -1132,7 +1375,7 @@ export function AssignmentCard({
             <Button
               type="button"
               variant="primary"
-              disabled={savingAssignment}
+              disabled={savingAssignment || !moveSource}
               onClick={() => saveAssignment()}
             >
               Move to this booth
@@ -1143,10 +1386,126 @@ export function AssignmentCard({
         <p>
           This vendor is already assigned to Booth{' '}
           {otherAssignments.map((x) => x.spaceSnapshot.label).join(', ')} for
-          this market date. Move their selected assignment to Booth{' '}
-          {booths.find((s) => s.id === Number(space))?.details.label}, or keep
-          their existing booth and add this one.
+          this market date.{' '}
+          {otherAssignments.length > 1
+            ? `Choose which booth moves to Booth ${boothLabel(Number(space))}`
+            : `Move their selected assignment to Booth ${boothLabel(Number(space))}`}
+          , or keep their existing booths and add this one.
         </p>
+        {otherAssignments.length > 1 && (
+          <Control label="Booth to move">
+            {(id) => (
+              <Select
+                id={id}
+                value={moveSource}
+                disabled={savingAssignment}
+                onChange={(e) => setMoveSource(Number(e.target.value))}
+              >
+                <option value={0}>Choose a booth</option>
+                {otherAssignments.map((x) => (
+                  <option key={x.id} value={x.id}>
+                    Booth {x.spaceSnapshot.label} ·{' '}
+                    {x.spaceSnapshot.spaceType
+                      .toLowerCase()
+                      .replaceAll('_', ' ')}
+                  </option>
+                ))}
+              </Select>
+            )}
+          </Control>
+        )}
+      </Dialog>
+      <Dialog
+        open={!!replacing}
+        title={`Booth ${boothLabel(Number(space))} is already assigned`}
+        size="standard"
+        className="farmstand-controls"
+        busy={savingAssignment}
+        onClose={() => setReplacing(null)}
+        actions={
+          <>
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={savingAssignment}
+              onClick={() => {
+                setReplacing(null);
+                setFailed(null);
+                setSpace(String(assignment?.spaceId ?? ''));
+              }}
+            >
+              Choose another booth
+            </Button>
+            <Button
+              type="button"
+              variant="primary"
+              disabled={savingAssignment || !occupant}
+              onClick={() =>
+                replacing &&
+                saveAssignment(replacing.additional, replacing.allow, true)
+              }
+            >
+              Replace {occupant?.vendorName ?? 'the current vendor'}
+            </Button>
+          </>
+        }
+      >
+        <p>
+          {occupant?.vendorName ?? 'Another vendor'} is assigned to Booth{' '}
+          {boothLabel(Number(space))} for this market date. Replacing them
+          unassigns them from this booth only: they stay in the market and
+          approved for this date, and keep their attendance, agreements, issued
+          invoices and payments. Nothing is refunded. The map returns to draft
+          and needs publishing again.
+        </p>
+        {canBill && voidDraftsOption}
+        {inlineError('replace')}
+      </Dialog>
+      <Dialog
+        open={unassigning}
+        title={`Unassign booth ${assignment?.spaceSnapshot.label ?? ''}`}
+        size="standard"
+        className="farmstand-controls"
+        busy={savingAssignment}
+        onClose={() => setUnassigning(false)}
+        actions={
+          <>
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={savingAssignment}
+              onClick={() => setUnassigning(false)}
+            >
+              Keep booth
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              disabled={savingAssignment}
+              onClick={() => void unassign()}
+            >
+              Unassign booth
+            </Button>
+          </>
+        }
+      >
+        <p>
+          {assignment?.businessSnapshot.businessName} will no longer have Booth{' '}
+          {assignment?.spaceSnapshot.label} on this market date. This only
+          releases the booth: it does not cancel the vendor&apos;s attendance.
+          They stay in the market and approved for this date, and keep their
+          agreements, issued invoices and payments. Nothing is refunded. The map
+          returns to draft and needs publishing again.
+        </p>
+        {canBill ? (
+          voidDraftsOption
+        ) : (
+          <p>
+            If this booth is on a draft invoice, a manager with billing
+            permission needs to release it.
+          </p>
+        )}
+        {inlineError('unassign')}
       </Dialog>
       <Dialog
         open={!!amenityGap}
@@ -1208,18 +1567,36 @@ export function AssignmentCard({
           <span className="assignment-rentals-summary-none">None</span>
         )}
       </div>
-      {invoice && (
+      {billed.length > 0 && (
         <details className="ui-disclosure assignment-invoice">
           <summary>
-            Invoice {invoice.id}: {invoice.status.toLowerCase()}
+            Invoice{' '}
+            {
+              (balance.paid && balance.dueMinor > 0
+                ? (billed.find((i) => i.status === 'PAID') ?? billed[0]!)
+                : billed[0]!
+              ).id
+            }
+            : {invoiceSummary(billed[0], balance)}
+            {billed.length > 1 && ` · ${billed.length} invoices`}
           </summary>
           <div className="ui-disclosure-content">
-            <Invoice
-              key={invoice.id}
-              invoice={invoice}
-              run={run}
-              canManage={canBill}
-            />
+            {/* Every invoice billing this booth opens the shared invoice modal with the list's data. */}
+            {billed.map((i) => (
+              <Invoice
+                key={i.id}
+                invoice={i}
+                run={run}
+                canManage={canBill}
+                payments={data.payments}
+                collections={data.invoiceCollections}
+                removedAfterBilling={data.removedAfterBilling}
+                reconciliationReviews={data.invoiceReconciliationReviews}
+                collectionApi={api ?? undefined}
+                error={operations.error}
+                refresh={operations.refresh}
+              />
+            ))}
           </div>
         </details>
       )}
@@ -1233,4 +1610,34 @@ export function AssignmentCard({
       )}
     </Card>
   );
+}
+
+// A booth can appear on several vendor invoices for one market date. Show the
+// one that still needs action: the draft, then an open invoice, then the rest.
+const invoicePriority: Record<string, number> = { DRAFT: 0, OPEN: 1 };
+/** Phase G.4: "paid · $10.00 due" when a paid invoice has later charges outstanding. */
+function invoiceSummary(
+  invoice: BoothInvoice | undefined,
+  balance: ReturnType<typeof assignmentBalance>,
+) {
+  if (!invoice) return undefined;
+  if (balance.paid && balance.dueMinor > 0)
+    return `paid · ${moneyLabel(balance.dueMinor, balance.currency)} due`;
+  return (invoice.billingStatus ?? invoice.status)
+    .toLowerCase()
+    .replaceAll('_', ' ');
+}
+function assignmentInvoice(
+  invoices: BoothInvoice[] | undefined,
+  assignmentId: number | undefined,
+): BoothInvoice | undefined {
+  return (invoices ?? [])
+    .filter(
+      (i) => i.status !== 'VOID' && invoiceBillsAssignment(i, assignmentId),
+    )
+    .sort(
+      (a, b) =>
+        (invoicePriority[a.status] ?? 2) - (invoicePriority[b.status] ?? 2) ||
+        b.id - a.id,
+    )[0];
 }

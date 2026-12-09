@@ -16,7 +16,6 @@ import {
 } from '@market/ui/farmstand';
 import type {
   AppError,
-  AutomaticCollectionResult,
   BoothInvoice,
   MarketOperationsData,
   MarketOperationsApi,
@@ -29,7 +28,6 @@ import { StatusBadge, date } from '../presentation';
 import { moneyLabel } from './common';
 import { InvoiceDialog } from './InvoiceDialog';
 import { outstanding } from './InvoiceActions';
-import { CollectionResult } from './AutomaticCollection';
 import './booth-invoices.css';
 
 const PAGE = 20;
@@ -37,12 +35,20 @@ const STATUSES = [
   ['OPEN', 'Open'],
   ['PAST_DUE', 'Past due'],
   ['PAID', 'Paid'],
+  ['REFUNDED', 'Refunded'],
   ['DRAFT', 'Draft'],
   ['COMPLIMENTARY', 'Complimentary'],
   ['CANCEL_PENDING', 'Cancel pending'],
   ['CANCELED', 'Canceled'],
   ['VOID', 'Void'],
 ] as const;
+
+/** Status used by the list filter. Phase G.4: an overcharged invoice keeps its stored status (e.g. Paid). */
+function filterStatus(i: BoothInvoice) {
+  return i.billingStatus === 'OVERCHARGED'
+    ? i.status
+    : (i.billingStatus ?? i.status);
+}
 
 /** Market Finances › Booth invoices: summary, filterable table and the invoice modal. */
 export function Billing({
@@ -93,7 +99,6 @@ export function Billing({
   const [issuing, setIssuing] = useState(false);
   const issueLock = useRef(false);
   const [dueAt, setDueAt] = useState('');
-  const [collectionResult, setCollectionResult] = useState<AutomaticCollectionResult>();
   const [issueResult, setIssueResult] = useState<{
     issued: number;
     failed: number[];
@@ -101,7 +106,7 @@ export function Billing({
   const rows = invoices
     .filter(
       (i) =>
-        (status === 'ALL' || (i.billingStatus ?? i.status) === status) &&
+        (status === 'ALL' || filterStatus(i) === status) &&
         `${i.id} ${i.recipientSnapshot.businessName}`
           .toLowerCase()
           .includes(query),
@@ -223,7 +228,6 @@ export function Billing({
           ]}
         />
       )}
-      {collectionResult && <CollectionResult result={collectionResult} />}
       <FarmstandPanel
         as="section"
         className="markets-list market-applications-list finance-list"
@@ -457,7 +461,10 @@ export function Billing({
           error={error}
           occurrence={occurrenceLabel}
           collectionApi={collectionApi}
-          onCollection={(result) => { setCollectionResult(result); refresh?.(); }}
+          removedAfterBilling={data.removedAfterBilling}
+          reconciliationReviews={data.invoiceReconciliationReviews}
+          // Phase G.4: the collection result is shown in the dialog; refresh once it closes.
+          onCollection={() => refresh?.()}
           onClose={() => setOpenId(null)}
         />
       )}
@@ -466,19 +473,34 @@ export function Billing({
 }
 
 /** Compact invoice summary for other operations views (Assignments); the
- * full invoice and its actions open in the shared invoice modal. */
+ * full invoice and its actions open in the shared invoice modal with the same
+ * data as the Booth invoices list (payments, collections, collection API,
+ * command error and refresh after a saved-card collection). */
 export function Invoice({
   invoice: i,
   run,
   canManage,
   payments,
   collections,
+  removedAfterBilling,
+  reconciliationReviews,
+  collectionApi,
+  error,
+  refresh,
 }: {
   invoice: BoothInvoice;
   run: (c: OperationsCommand) => Promise<unknown>;
   canManage: boolean;
+  /** Every payment the read returned; only this invoice's are shown. */
   payments?: NonNullable<MarketOperationsData['payments']>;
+  /** Every collection the read returned; only this invoice's are shown. */
   collections?: NonNullable<MarketOperationsData['invoiceCollections']>;
+  removedAfterBilling?: MarketOperationsData['removedAfterBilling'];
+  reconciliationReviews?: MarketOperationsData['invoiceReconciliationReviews'];
+  collectionApi?: MarketOperationsApi;
+  error?: AppError | null;
+  /** Reloads the operations data after a saved-card collection. */
+  refresh?: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const due = outstanding(i);
@@ -512,10 +534,15 @@ export function Invoice({
       {open && (
         <InvoiceDialog
           invoice={i}
-          payments={payments}
-          collections={collections}
+          payments={payments?.filter((p) => p.invoiceId === i.id)}
+          collections={collections?.filter((c) => c.invoiceId === i.id)}
           run={run}
           canManage={canManage}
+          error={error}
+          collectionApi={collectionApi}
+          removedAfterBilling={removedAfterBilling}
+          reconciliationReviews={reconciliationReviews}
+          onCollection={() => refresh?.()}
           onClose={() => setOpen(false)}
         />
       )}

@@ -234,6 +234,20 @@
 .vendor-detail-menu {
   margin-block: 4px 2px;
 }
+/* Up to five sections share one row on desktop; tighter spacing keeps each
+   label on one line. Phones use the shared stacked-icon row (market-mobile). */
+@media (min-width: 768px) {
+  .workspace-menu.vendor-detail-menu {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+  }
+  .workspace-menu.vendor-detail-menu a {
+    gap: 8px;
+    padding-inline: 6px;
+    font-size: 13.5px;
+  }
+}
 .vendor-detail .vendor-detail-link {
   justify-self: start;
   margin-top: 4px;

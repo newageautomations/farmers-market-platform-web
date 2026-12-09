@@ -154,6 +154,15 @@ export function transport<K extends ApiKind>(
               ext.applicationMessage.length <= 240
             )
               error.message = ext.applicationMessage;
+            if (
+              code === 'INVOICE_RECONCILIATION_REQUIRED' &&
+              ext &&
+              typeof ext === 'object' &&
+              'reasonMessage' in ext &&
+              typeof ext.reasonMessage === 'string' &&
+              ext.reasonMessage.length <= 240
+            )
+              error.reasonMessage = ext.reasonMessage;
             throw error;
           }
           if (!response.ok) throw backendError(undefined, response.status);

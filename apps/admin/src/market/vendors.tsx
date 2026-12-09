@@ -53,7 +53,12 @@ import { addDays, readableDate } from './occurrences-data';
 import { OrdersDateRange } from '../vendor/OrdersDateRange';
 import { CompactLabel } from './mobile';
 import { useRefreshBoothFeesOnFocus } from '../vendor/membership-agreements';
-import { MembershipBoothFees } from './phase14/MembershipBoothFees';
+import {
+  MembershipBoothFees,
+  MembershipPaymentStatusBadge,
+  useMembershipPaymentStatus,
+} from './phase14/MembershipBoothFees';
+import { MembershipInvoices } from './phase14/MembershipInvoices';
 import '../vendor/orders.css';
 import {
   AccountBadge,
@@ -130,14 +135,21 @@ function FilterSelect({
     </Field>
   );
 }
-type Tab = 'memberships' | 'participation' | 'listings' | 'offerings';
+type Tab =
+  'memberships' | 'participation' | 'listings' | 'offerings' | 'invoices';
 const tabs: Array<{
   value: Tab;
   label: string;
-  icon: 'info' | 'calendar-days' | 'circle-check' | 'shopping-cart';
+  icon:
+    | 'info'
+    | 'calendar-days'
+    | 'circle-check'
+    | 'shopping-cart'
+    | 'receipt-text';
 }> = [
   { value: 'memberships', label: 'Overview', icon: 'info' },
   { value: 'participation', label: 'Market dates', icon: 'calendar-days' },
+  { value: 'invoices', label: 'Invoices', icon: 'receipt-text' },
   { value: 'listings', label: 'Listing approvals', icon: 'circle-check' },
   { value: 'offerings', label: 'Products by date', icon: 'shopping-cart' },
 ];
@@ -146,6 +158,7 @@ const tabHash: Record<Tab, string> = {
   participation: '#market-dates',
   listings: '#listings',
   offerings: '#products-by-date',
+  invoices: '#invoices',
 };
 function hashTab(): Tab | undefined {
   return (Object.keys(tabHash) as Tab[]).find(
@@ -441,6 +454,14 @@ function Relationship({
     { retainPreviousData: true },
   );
   useRefreshBoothFeesOnFocus(operations.refresh, notesAllowed);
+  const automaticPayments =
+    notesAllowed &&
+    operations.data?.paymentArrangement?.arrangement === 'AUTOMATIC_PAYMENTS';
+  const paymentStatus = useMembershipPaymentStatus(
+    service.phase14,
+    member,
+    automaticPayments,
+  );
   const row = operations.data
     ? vendorRows([member], operations.data).find(
         (candidate) => candidate.membership?.id === member.id,
@@ -449,6 +470,10 @@ function Relationship({
   const canNotes =
     notesAllowed &&
     mayMarketCommand(service.context, 'ManageOwnMarketApplications');
+  // Phase G.4: every booth and rental invoice for this vendor, across market dates.
+  const invoicesAllowed =
+    !!service.phase14 &&
+    service.context.permissions.includes('ReadOwnMarketBilling');
   const compliance = useVendorCompliance(
     `${service.readKey}:vendor:${vendorId}`,
     [vendorId],
@@ -484,12 +509,14 @@ function Relationship({
         label={`${member.vendor.name} sections`}
         value={tab}
         onChange={onTab}
-        items={tabs.map((item) => ({
-          value: item.value,
-          label: item.label,
-          href: `/market/vendors/memberships/${member.id}${tabHash[item.value]}`,
-          icon: <FarmstandIcon name={item.icon} />,
-        }))}
+        items={tabs
+          .filter((item) => item.value !== 'invoices' || invoicesAllowed)
+          .map((item) => ({
+            value: item.value,
+            label: item.label,
+            href: `/market/vendors/memberships/${member.id}${tabHash[item.value]}`,
+            icon: <FarmstandIcon name={item.icon} />,
+          }))}
         className="vendor-detail-menu"
       />
       <div className="vendor-detail-view" key={tab}>
@@ -511,6 +538,7 @@ function Relationship({
                     canReadInvoices={service.context.permissions.includes(
                       'ReadOwnMarketBilling',
                     )}
+                    onChanged={paymentStatus.refresh}
                   />
                 )}
               <Panel
@@ -605,6 +633,19 @@ function Relationship({
                       'Uses the market default'
                     )}
                   </Fact>
+                  {automaticPayments && (
+                    <Fact icon={{ farmstand: 'tag' }} label="Automatic payment">
+                      {paymentStatus.data?.membershipPaymentStatus ? (
+                        <MembershipPaymentStatusBadge
+                          status={paymentStatus.data.membershipPaymentStatus}
+                        />
+                      ) : paymentStatus.error ? (
+                        'Unavailable'
+                      ) : (
+                        'Loading…'
+                      )}
+                    </Fact>
+                  )}
                 </dl>
                 <p className="application-detail-note">
                   Business name, contact and profile are managed by the Vendor
@@ -830,6 +871,25 @@ function Relationship({
               />
             </div>
           </Panel>
+        )}
+        {tab === 'invoices' && invoicesAllowed && service.phase14 && (
+          <MembershipInvoices
+            api={service.phase14}
+            membership={member}
+            directory={operations.data}
+            canManage={mayMarketCommand(
+              service.context,
+              'ManageOwnMarketBilling',
+            )}
+            canCollectCards={service.context.permissions.includes(
+              'ManageOwnMarketBilling',
+            )}
+          />
+        )}
+        {tab === 'invoices' && !invoicesAllowed && (
+          <p className="application-detail-empty">
+            You do not have access to this vendor's invoices.
+          </p>
         )}
         {tab === 'offerings' && (
           <Panel icon={{ farmstand: 'shopping-cart' }} title="Products by date">

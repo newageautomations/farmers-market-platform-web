@@ -3,12 +3,14 @@ import { Alert, Dialog, UtilityIcon } from '@market/ui';
 import { FarmstandButton } from '@market/ui/farmstand';
 import type {
   AppError,
-  AutomaticCollectionPreview,
   AutomaticCollectionResult,
   BoothInvoice,
+  InvoiceReconciliationReview,
   MarketOperationsApi,
   MarketOperationsData,
   OperationsCommand,
+  PerUnitCollectionPreview,
+  RemovedAfterBilling,
 } from '@market/api';
 import { useWizardDialogHeight } from '../../WizardProgress';
 import { StatusBadge, date } from '../presentation';
@@ -16,10 +18,16 @@ import { moneyLabel } from './common';
 import { InvoiceHistory } from './InvoiceHistory';
 import { InvoiceTable } from './InvoiceTable';
 import { ManagerAdditionalCharges } from './AdditionalCharges';
-import { AutomaticCollectionReview, collectionReason, useAutomaticCollection } from './AutomaticCollection';
+import {
+  AutomaticCollectionReview,
+  EligibilityPill,
+  collectionReason,
+  useInvoiceCollection,
+} from './AutomaticCollection';
 import {
   AdjustAction,
   CancelAction,
+  CardChargeRows,
   IssueAction,
   MoneyRows,
   PaymentAction,
@@ -38,6 +46,7 @@ type View =
   | 'payment'
   | 'adjust'
   | 'refund'
+  | 'resolve'
   | 'cancel'
   | 'issue'
   | 'void'
@@ -61,6 +70,8 @@ export function InvoiceDialog({
   occurrence,
   collectionApi,
   onCollection,
+  removedAfterBilling = [],
+  reconciliationReviews = [],
   onClose,
 }: {
   invoice: BoothInvoice;
@@ -73,7 +84,16 @@ export function InvoiceDialog({
   /** Market date label, when the caller knows it. */
   occurrence?: string;
   collectionApi?: MarketOperationsApi;
-  onCollection?: (result: AutomaticCollectionResult) => void;
+  /**
+   * Phase G.4: called when the dialog closes after a saved-card collection was
+   * sent, so the caller can refresh. The result is shown inside the dialog;
+   * `result` is absent when the outcome could not be confirmed.
+   */
+  onCollection?: (result?: AutomaticCollectionResult) => void;
+  /** Phase G.4: billing read `removedAfterBilling`; only units billed on this invoice are shown. */
+  removedAfterBilling?: RemovedAfterBilling[];
+  /** Phase G.4: billing read `invoiceReconciliationReviews`. */
+  reconciliationReviews?: InvoiceReconciliationReview[];
   onClose: () => void;
 }) {
   const [view, setView] = useState<View>('details'),
@@ -82,8 +102,23 @@ export function InvoiceDialog({
     lock = useRef(false),
     root = useRef<HTMLDivElement>(null),
     heading = useRef<HTMLHeadingElement>(null);
-  const [reviewed, setReviewed] = useState<AutomaticCollectionPreview>();
-  const capture = useWizardDialogHeight(root, `${view}:${!!outcome}`);
+  const [reviewed, setReviewed] = useState<PerUnitCollectionPreview>();
+  // A saved-card collection reached the server: refresh the caller once the dialog closes.
+  const collected = useRef<{ result?: AutomaticCollectionResult } | undefined>(
+    undefined,
+  );
+  const close = () => {
+    const sent = collected.current;
+    collected.current = undefined;
+    if (sent) onCollection?.(sent.result);
+    onClose();
+  };
+  // The collection review reports its own stages (processing, result) so the height eases too.
+  const [collectStage, setCollectStage] = useState('');
+  const capture = useWizardDialogHeight(
+    root,
+    `${view}:${!!outcome}:${collectStage}`,
+  );
   const go = (next: View) => {
     capture();
     setOutcome(null);
@@ -92,9 +127,11 @@ export function InvoiceDialog({
   useEffect(() => {
     if (outcome) heading.current?.focus();
   }, [outcome]);
-  const reserved =
-    collections.some((c) => c.active || c.state === 'REVIEW') ||
-    (i.refunds ?? []).some((r) => r.state !== 'COMPLETED');
+  const {
+    status: collection,
+    reserved,
+    refresh: refreshCollection,
+  } = useInvoiceCollection(collectionApi, i, { canManage, collections });
   const submit: InvoiceSubmit = async (command, success, failureTitle) => {
     if (lock.current) return;
     lock.current = true;
@@ -123,10 +160,25 @@ export function InvoiceDialog({
   };
   const due = outstanding(i);
   const status = i.billingStatus ?? i.status;
+  // Phase G.4: the vendor paid for items since removed. The amount comes from the server; never recomputed here.
+  const overcharged =
+    i.billingStatus === 'OVERCHARGED'
+      ? Math.max(0, i.overchargedMinor ?? 0)
+      : 0;
   const refundable = refundablePayments(i, payments).length > 0;
   const open = i.status === 'OPEN';
-  const automatic = useAutomaticCollection(canManage && open && !reserved ? collectionApi : undefined, { invoiceId: i.id });
-  const preview = automatic.data?.[0];
+  // Units released after this invoice billed them: the vendor paid for items since removed.
+  const removed =
+    i.status === 'VOID'
+      ? []
+      : removedAfterBilling.filter((row) =>
+          i.lines.some((line) => line.unitIds?.includes(row.unitId)),
+        );
+  const removedMinor = removed.reduce((n, row) => n + row.amountMinor, 0);
+  const reconciliation = reconciliationReviews.find(
+    (row) =>
+      row.occurrenceId === i.occurrenceId && row.directoryId === i.directoryId,
+  )?.reasonMessage;
   const actionProps = { invoice: i, busy, submit, onBack: () => go('details') };
   return (
     <Dialog
@@ -135,7 +187,7 @@ export function InvoiceDialog({
       className="booth-invoice-dialog"
       title={`Invoice ${i.id} · ${i.recipientSnapshot.businessName}`}
       busy={busy}
-      onClose={onClose}
+      onClose={close}
     >
       <div ref={root} className="booth-invoice-body">
         {outcome ? (
@@ -162,7 +214,7 @@ export function InvoiceDialog({
             <div className="ui-actions booth-invoice-outcome-actions">
               {outcome.ok ? (
                 <>
-                  <FarmstandButton variant="secondary" onClick={onClose}>
+                  <FarmstandButton variant="secondary" onClick={close}>
                     Close
                   </FarmstandButton>
                   <FarmstandButton onClick={() => go('details')}>
@@ -236,8 +288,46 @@ export function InvoiceDialog({
                   Changes and new payments are unavailable until it is resolved.
                 </Alert>
               )}
-              {preview?.reason && !reserved && (
-                <Alert severity="info">{collectionReason(preview.reason)}</Alert>
+              {reconciliation && (
+                <Alert severity="warning">{reconciliation}</Alert>
+              )}
+              {collection.kind === 'blocked' &&
+                collection.reason &&
+                !(
+                  reconciliation &&
+                  collection.reason === 'INVOICE_RECONCILIATION_REQUIRED'
+                ) && (
+                  <Alert severity="info" className="booth-invoice-eligibility">
+                    <EligibilityPill reason={collection.reason} />{' '}
+                    {collectionReason(
+                      collection.reason,
+                      collection.reasonMessage,
+                    )}
+                  </Alert>
+                )}
+              {collection.kind === 'blocked' && !collection.reason && (
+                <Alert severity="info" className="booth-invoice-eligibility">
+                  Saved-card payment isn't available for this invoice right now.{' '}
+                  <FarmstandButton
+                    variant="tertiary"
+                    size="compact"
+                    onClick={refreshCollection}
+                  >
+                    Check again
+                  </FarmstandButton>
+                </Alert>
+              )}
+              {collection.kind === 'error' && (
+                <Alert severity="warning" role="alert">
+                  Saved-card payment could not be checked. {collection.message}{' '}
+                  <FarmstandButton
+                    variant="tertiary"
+                    size="compact"
+                    onClick={refreshCollection}
+                  >
+                    Check again
+                  </FarmstandButton>
+                </Alert>
               )}
               {i.status === 'CANCEL_PENDING' && (
                 <Alert severity="info">
@@ -302,6 +392,15 @@ export function InvoiceDialog({
                       `−${moneyLabel(i.paidMinor, i.currency)}`,
                       'muted',
                     ],
+                    removedMinor > 0 && [
+                      'Paid for items since removed',
+                      moneyLabel(removedMinor, i.currency),
+                      'muted',
+                    ],
+                    overcharged > 0 && [
+                      'Overcharged',
+                      moneyLabel(overcharged, i.currency),
+                    ],
                     [
                       'Outstanding',
                       moneyLabel(Math.max(0, due), i.currency),
@@ -309,21 +408,39 @@ export function InvoiceDialog({
                     ],
                   ]}
                 />
+                <CardChargeRows collections={collections} />
+                {removedMinor > 0 && (
+                  <p>
+                    {removed.map((row) => row.description).join(', ')}{' '}
+                    {removed.length === 1 ? 'was' : 'were'} removed after this
+                    invoice was billed. Use Refund payment or Adjust to settle
+                    the difference.
+                  </p>
+                )}
+                {removedMinor === 0 && overcharged > 0 && (
+                  <p>
+                    The vendor paid for items since removed from this invoice.
+                    Use Refund payment or Adjust to settle the difference.
+                  </p>
+                )}
               </section>
               <InvoiceHistory
                 invoice={i}
                 payments={payments}
                 collections={collections}
               />
-              {collectionApi && canManage && i.agreementId && (
-                <ManagerAdditionalCharges
-                  api={collectionApi}
-                  assignmentId={i.assignmentId}
-                  occurrenceId={i.occurrenceId}
-                  onChanged={automatic.refresh}
-                  invoiceApprovalOnly
-                />
-              )}
+              {collectionApi &&
+                canManage &&
+                i.agreementId &&
+                i.assignmentId != null && (
+                  <ManagerAdditionalCharges
+                    api={collectionApi}
+                    assignmentId={i.assignmentId}
+                    occurrenceId={i.occurrenceId}
+                    onChanged={refreshCollection}
+                    invoiceApprovalOnly
+                  />
+                )}
               {canManage && (
                 <div className="ui-actions ui-modal-actions booth-invoice-actions">
                   {i.status === 'DRAFT' && (
@@ -366,6 +483,12 @@ export function InvoiceDialog({
                         Refund payment
                       </FarmstandButton>
                     )}
+                  {/* Phase G.4: refund the removed items and lower the invoice by the same amount. */}
+                  {overcharged > 0 && refundable && !reserved && (
+                    <FarmstandButton onClick={() => go('resolve')}>
+                      Refund removed items
+                    </FarmstandButton>
+                  )}
                   {open && !reserved && !!i.dueAt && due > 0 && (
                     <FarmstandButton
                       variant="secondary"
@@ -375,20 +498,60 @@ export function InvoiceDialog({
                     </FarmstandButton>
                   )}
                   {open && !reserved && (
-                    <FarmstandButton variant={preview?.previewKey ? 'secondary' : 'primary'} onClick={() => go('payment')}>
+                    <FarmstandButton
+                      variant={
+                        collection.kind === 'available' ||
+                        collection.kind === 'loading'
+                          ? 'secondary'
+                          : 'primary'
+                      }
+                      onClick={() => go('payment')}
+                    >
                       Record payment
                     </FarmstandButton>
                   )}
-                  {preview?.previewKey && <FarmstandButton onClick={() => { setReviewed(preview); go('collect'); }}>Review collection</FarmstandButton>}
+                  {collection.kind === 'loading' && (
+                    <FarmstandButton loading disabled>
+                      Checking saved card
+                    </FarmstandButton>
+                  )}
+                  {collection.kind === 'available' && (
+                    <FarmstandButton
+                      onClick={() => {
+                        setReviewed(collection.preview);
+                        go('collect');
+                      }}
+                    >
+                      Collect payment
+                    </FarmstandButton>
+                  )}
                 </div>
               )}
             </>
           )}
           {view === 'payment' && <PaymentAction {...actionProps} />}
           {view === 'collect' && reviewed && collectionApi && (
-            <AutomaticCollectionReview api={collectionApi} target={{ invoiceId: i.id }} preview={reviewed} onBusy={setBusy}
-              onBack={() => { automatic.refresh(); go('details'); }}
-              onResult={(result) => { onCollection?.(result); onClose(); }} />
+            <AutomaticCollectionReview
+              api={collectionApi}
+              target={{ invoiceId: i.id }}
+              preview={reviewed}
+              onBusy={setBusy}
+              onStep={(stage) => {
+                capture();
+                setCollectStage(stage);
+              }}
+              onBack={() => {
+                refreshCollection();
+                go('details');
+              }}
+              onResult={(result) => {
+                collected.current = { result };
+              }}
+              onUncertain={() => {
+                collected.current = {};
+              }}
+              onDone={close}
+            />
           )}
           {view === 'adjust' && <AdjustAction {...actionProps} />}
           {view === 'cancel' && <CancelAction {...actionProps} />}
@@ -407,6 +570,15 @@ export function InvoiceDialog({
               payments={payments}
               run={run}
               onStep={capture}
+            />
+          )}
+          {view === 'resolve' && (
+            <RefundAction
+              {...actionProps}
+              payments={payments}
+              run={run}
+              onStep={capture}
+              overchargedMinor={overcharged}
             />
           )}
         </div>

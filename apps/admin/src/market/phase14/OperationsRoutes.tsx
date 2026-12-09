@@ -29,7 +29,11 @@ import { pricingChangeChecker } from './PricingUpdateConfirmation';
 import type { CreateBoothType } from './BoothPricing';
 import { Layouts, LayoutScreen } from './Layouts';
 import { OccurrenceLayoutScreen } from './OccurrenceLayoutActions';
-import { AssignmentPricingApi, Assignments } from './Assignments';
+import {
+  AssignmentOperations,
+  AssignmentPricingApi,
+  Assignments,
+} from './Assignments';
 import { AssignmentsWorkspace } from './AssignmentsWorkspace';
 import { Billing } from './Billing';
 import { Control } from './common';
@@ -388,7 +392,9 @@ export function Phase14Routes({
   );
   const scopedControls = (
     <AssignmentPricingApi.Provider value={api}>
-      {controls}
+      <AssignmentOperations.Provider value={{ error, refresh: read.refresh }}>
+        {controls}
+      </AssignmentOperations.Provider>
     </AssignmentPricingApi.Provider>
   );
   // Full-screen layout editors show their own saving state; in-flow status

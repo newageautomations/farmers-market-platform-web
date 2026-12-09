@@ -1,8 +1,6 @@
 import { useCallback, useState } from 'react';
 import type {
   MarketOperationsApi,
-  AutomaticCollectionPreview,
-  AutomaticCollectionResult,
   MarketOperationsData,
   OperationsCommand,
 } from '@market/api';
@@ -10,17 +8,7 @@ import { Panel } from '../../vendor/application-detail';
 import { ReadState, useRead } from '../../vendor/common';
 import { useRefreshBoothFeesOnFocus } from '../../vendor/membership-agreements';
 import { BoothFeesPanel, financialTermsPreviewer } from './BoothFees';
-import { Badge, Dialog } from '@market/ui';
-import { FarmstandButton, FarmstandTable } from '@market/ui/farmstand';
-import {
-  AutomaticCollectionReview,
-  collectionDate,
-  collectionReason,
-  CollectionResult,
-  useAutomaticCollection,
-} from './AutomaticCollection';
-import { moneyLabel } from './common';
-import { StatusBadge } from '../presentation';
+import { Badge } from '@market/ui';
 import { ManagerAdditionalCharges } from './AdditionalCharges';
 
 export const membershipPaymentSetupLabels = {
@@ -36,25 +24,19 @@ export const membershipPaymentSetupLabels = {
   string
 >;
 
-export function MembershipBoothFees({
-  api,
-  membership,
-  directory,
-  canManage,
-  canReadInvoices,
-  canCollectCards,
-}: {
-  api: MarketOperationsApi;
-  membership: { id: string; marketId: string; vendorId: string };
-  directory: MarketOperationsData;
-  canManage: boolean;
-  canReadInvoices: boolean;
-  canCollectCards?: boolean;
-}) {
-  const { id, marketId, vendorId } = membership;
-  const loadStatus = useCallback(
+/**
+ * Saved-card payment setup status for one membership. The membership overview
+ * shows it as the "Automatic payment" line of the Vendor card.
+ */
+export function useMembershipPaymentStatus(
+  api: MarketOperationsApi | undefined,
+  membership: { id: string; marketId: string },
+  enabled: boolean,
+) {
+  const { id, marketId } = membership;
+  const load = useCallback(
     () =>
-      api.read('APPLICATIONS', undefined, {
+      api!.read('APPLICATIONS', undefined, {
         mode: 'MEMBERSHIP_PAYMENT_STATUS',
         membershipId: Number(id),
       }),
@@ -62,9 +44,50 @@ export function MembershipBoothFees({
   );
   const status = useRead(
     `market-membership-payment-status:${marketId}:${id}`,
-    loadStatus,
-    directory.paymentArrangement?.arrangement === 'AUTOMATIC_PAYMENTS',
+    load,
+    enabled && !!api,
   );
+  useRefreshBoothFeesOnFocus(status.refresh, enabled && !!api);
+  return status;
+}
+
+export function MembershipPaymentStatusBadge({
+  status,
+}: {
+  status: NonNullable<MarketOperationsData['membershipPaymentStatus']>;
+}) {
+  return (
+    <Badge tone={status === 'AUTHORIZED' ? 'success' : 'neutral'}>
+      {membershipPaymentSetupLabels[status]}
+    </Badge>
+  );
+}
+
+/**
+ * Vendor membership Booth fees: financial terms and agreement history. The
+ * payment setup status is in the overview's Vendor card. Phase G.4: invoices and per-date
+ * saved-card collection live in the membership Invoices tab
+ * (`MembershipInvoices`).
+ */
+export function MembershipBoothFees({
+  api,
+  membership,
+  directory,
+  canManage,
+  canReadInvoices,
+  canCollectCards,
+  onChanged,
+}: {
+  api: MarketOperationsApi;
+  membership: { id: string; marketId: string; vendorId: string };
+  directory: MarketOperationsData;
+  canManage: boolean;
+  canReadInvoices: boolean;
+  canCollectCards?: boolean;
+  /** Called after a booth fee command, e.g. to re-read the payment setup status. */
+  onChanged?: () => void;
+}) {
+  const { id, marketId, vendorId } = membership;
   const loadSeries = useCallback(
     () =>
       api.read('APPLICATIONS', undefined, {
@@ -83,40 +106,13 @@ export function MembershipBoothFees({
     series.refresh,
     directory.paymentArrangement?.arrangement === 'AUTOMATIC_PAYMENTS',
   );
-  useRefreshBoothFeesOnFocus(
-    status.refresh,
-    directory.paymentArrangement?.arrangement === 'AUTOMATIC_PAYMENTS',
-  );
   const [busy, setBusy] = useState(false);
-  const [reviewing, setReviewing] = useState<AutomaticCollectionPreview>();
-  const [collecting, setCollecting] = useState(false);
-  const [collectionResult, setCollectionResult] =
-    useState<AutomaticCollectionResult>();
-  const collection = useAutomaticCollection(
-    canCollectCards &&
-      canReadInvoices &&
-      directory.paymentArrangement?.arrangement === 'AUTOMATIC_PAYMENTS'
-      ? api
-      : undefined,
-    { membershipId: Number(id) },
-  );
-  const collectionRows = (collection.data ?? []).map((row) => ({
-    row,
-    date: collectionDate(row),
-  }));
-  const dateCounts = new Map<string, number>();
-  for (const { date } of collectionRows)
-    dateCounts.set(date, (dateCounts.get(date) ?? 0) + 1);
-  useRefreshBoothFeesOnFocus(
-    collection.refresh,
-    canCollectCards && canReadInvoices,
-  );
   async function run(command: OperationsCommand) {
     setBusy(true);
     try {
       const result = await api.command(command);
       if (directory.paymentArrangement?.arrangement === 'AUTOMATIC_PAYMENTS') {
-        status.refresh();
+        onChanged?.();
         series.refresh();
       }
       return result;
@@ -142,110 +138,9 @@ export function MembershipBoothFees({
             membershipId={Number(id)}
             canManage={!!canCollectCards}
             allowRequests={false}
-            onChanged={() => {
-              series.refresh();
-              collection.refresh();
-            }}
+            onChanged={() => series.refresh()}
           />
         )}
-      {directory.paymentArrangement?.arrangement === 'AUTOMATIC_PAYMENTS' && (
-        <>
-          <ReadState
-            loading={status.loading}
-            error={status.error}
-            retry={status.refresh}
-          />
-          {status.data?.membershipPaymentStatus && (
-            <Panel icon={{ farmstand: 'tag' }} title="Automatic payment setup">
-              <div className="vendor-panel-body">
-                <Badge
-                  tone={
-                    status.data.membershipPaymentStatus === 'AUTHORIZED'
-                      ? 'success'
-                      : 'neutral'
-                  }
-                >
-                  {
-                    membershipPaymentSetupLabels[
-                      status.data.membershipPaymentStatus
-                    ]
-                  }
-                </Badge>
-                {collectionResult && (
-                  <CollectionResult result={collectionResult} />
-                )}
-                <ReadState
-                  loading={collection.loading}
-                  error={collection.error}
-                  retry={collection.refresh}
-                  label="Loading collection eligibility"
-                />
-                {collection.data &&
-                  (collectionRows.length ? (
-                    <FarmstandTable
-                      label="Automatic payment eligibility by market date"
-                      headings={[
-                        'Market date',
-                        'Market fees due',
-                        'Invoice',
-                        'Collection',
-                      ]}
-                    >
-                      {collectionRows.map(({ row, date }) => (
-                        <tr key={row.obligationKey ?? row.occurrenceId}>
-                          <td>
-                            {date}
-                            {row.expenseLabel && ` · ${row.expenseLabel}`}
-                            {(dateCounts.get(date) ?? 0) > 1 &&
-                              ` · Occurrence #${row.occurrenceId}`}
-                          </td>
-                          <td>
-                            {row.quote
-                              ? moneyLabel(row.quote.base, row.quote.currency)
-                              : 'Unavailable'}
-                          </td>
-                          <td>
-                            {row.invoiceId
-                              ? `#${row.invoiceId}`
-                              : row.previewKey
-                                ? 'Issued on confirmation'
-                                : 'Unavailable'}
-                            {row.invoiceStatus && (
-                              <StatusBadge>{row.invoiceStatus}</StatusBadge>
-                            )}
-                          </td>
-                          <td>
-                            {row.previewKey ? (
-                              <FarmstandButton
-                                size="compact"
-                                variant="secondary"
-                                onClick={() => setReviewing(row)}
-                              >
-                                Review collection
-                              </FarmstandButton>
-                            ) : row.state ? (
-                              <CollectionResult
-                                result={{
-                                  state: row.state,
-                                  invoiceId: row.invoiceId!,
-                                  reason: row.reason,
-                                }}
-                              />
-                            ) : (
-                              collectionReason(row.reason)
-                            )}
-                          </td>
-                        </tr>
-                      ))}
-                    </FarmstandTable>
-                  ) : (
-                    <p>No confirmed market dates to review.</p>
-                  ))}
-              </div>
-            </Panel>
-          )}
-        </>
-      )}
       <ReadState
         loading={!series.data && series.loading}
         error={series.error}
@@ -295,34 +190,6 @@ export function MembershipBoothFees({
             once the vendor's membership is verified.
           </p>
         </Panel>
-      )}
-      {reviewing && (
-        <Dialog
-          open
-          title="Review collection"
-          className="booth-invoice-dialog"
-          busy={collecting}
-          onClose={() => setReviewing(undefined)}
-        >
-          <div className="booth-invoice-body">
-            <AutomaticCollectionReview
-              api={api}
-              target={{ membershipId: Number(id) }}
-              preview={reviewing}
-              onBusy={setCollecting}
-              onBack={() => {
-                setReviewing(undefined);
-                collection.refresh();
-              }}
-              onResult={(result) => {
-                setCollectionResult(result);
-                setReviewing(undefined);
-                collection.refresh();
-                series.refresh();
-              }}
-            />
-          </div>
-        </Dialog>
       )}
     </div>
   );

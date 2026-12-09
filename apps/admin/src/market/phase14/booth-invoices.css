@@ -411,6 +411,39 @@
   }
 }
 
+/* Phase G.4: saved-card collection. A result still waiting on the card or the vendor. */
+.booth-invoice-outcome.is-pending .booth-invoice-outcome-mark {
+  color: var(--status-warning-fg);
+  background: var(--status-warning-bg);
+}
+.booth-invoice-outcome .booth-invoice-outcome-pill {
+  margin: 0 auto 8px;
+}
+/* Collection status pills: one size wherever they appear. */
+.ui-status.booth-invoice-pill {
+  white-space: nowrap;
+}
+/* Processing: a gentle pulse until polling returns a final state. */
+.ui-status.booth-invoice-pill-processing {
+  animation: booth-invoice-pill-pulse 1.6s ease-in-out infinite;
+}
+@keyframes booth-invoice-pill-pulse {
+  50% {
+    opacity: 0.55;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ui-status.booth-invoice-pill-processing {
+    animation: none;
+  }
+}
+.booth-invoice-skip-detail {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
 /* Compact summary used by Assignments. */
 .booth-invoice-compact {
   display: grid;

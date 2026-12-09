@@ -154,7 +154,7 @@ const catalogMessages: Record<string, string> = {
   FINANCIAL_BOOTH_TYPE_NOT_COVERED:
     'The vendor’s current terms do not cover this booth type. Ask the vendor to approve it.',
   FINANCIAL_BOOTH_TYPE_REQUIRED:
-    'Select a booth type before this expense can be approved for automatic payment.',
+    'This booth has no booth type. Edit the booth and select its type before assigning a vendor whose fees are charged per booth.',
   FINANCIAL_APPROVAL_REQUIRED:
     'The booth price exceeds the accepted maximum. Additional approval is required.',
   ADDITIONAL_CHARGE_PREVIEW_CHANGED:
@@ -365,8 +365,12 @@ const taxMessages: Record<string, string> = {
     'This market date has started or attendance is frozen. Use the existing attendance correction workflow.',
   CONFIRMED_DATE_REQUIRED:
     'Confirm the vendor’s participation for this market date before assigning a booth.',
+  INVOICE_NOT_OVERCHARGED:
+    'This invoice no longer has a paid amount for removed items. Refresh the invoice and use Refund payment instead.',
+  OVERCHARGE_REFUND_TOO_LARGE:
+    'The refund is larger than the amount paid for removed items. Lower the amount and review again.',
   BOOTH_ALREADY_ASSIGNED:
-    'This booth is occupied. Refresh the schedule and review its current assignment.',
+    'This booth is now assigned to another vendor. Review its current occupant, then replace them or choose another booth.',
   BOOTH_SIZE_CONFLICT:
     'This booth does not meet the vendor’s space requirements.',
   BOOTH_AMENITY_CONFLICT:
@@ -452,10 +456,24 @@ export class AppError extends Error {
     );
     this.name = 'AppError';
   }
+  /** Phase G.4: plain server explanation for INVOICE_RECONCILIATION_REQUIRED, when supplied. */
+  reasonMessage?: string;
 }
 const codes: Record<string, ErrorKind> = {
   AUTOMATIC_COLLECTION_PREVIEW_CHANGED: 'conflict',
   AUTOMATIC_COLLECTION_CONFIRM_REQUIRED: 'validation',
+  // Phase G.4 per-unit collection.
+  AUTOMATIC_COLLECTION_CHOICE_REQUIRED: 'validation',
+  AUTOMATIC_COLLECTION_CHOICE_INVALID: 'validation',
+  INVOICE_RECONCILIATION_REQUIRED: 'conflict',
+  AUTOMATIC_INVOICE_UNITS_CHANGED: 'conflict',
+  AUTOMATIC_ISSUED_INVOICE_OUTSIDE_TERMS: 'validation',
+  AUTOMATIC_INVOICE_REFUNDED: 'conflict',
+  // Phase G.4 assignment corrections.
+  FINANCIAL_BOOTH_TYPE_REQUIRED: 'validation',
+  // Phase G.4 refund of removed items.
+  INVOICE_NOT_OVERCHARGED: 'conflict',
+  OVERCHARGE_REFUND_TOO_LARGE: 'validation',
   ADDITIONAL_CHARGE_PREVIEW_CHANGED: 'conflict',
   ADDITIONAL_CHARGE_NOT_PENDING: 'conflict',
   ADDITIONAL_CHARGE_DUPLICATE: 'conflict',

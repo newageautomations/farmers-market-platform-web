@@ -7,8 +7,11 @@ import { createVendorFlagsApi, type VendorFlagsApi } from './vendor-flags';
 import { transport, type TransportOptions } from './transport';
 import { AppError } from './errors';
 import type {
+  AutomaticBatchPreview,
   AutomaticBatchProjection,
   AutomaticBatchRead,
+  AutomaticBatchResult,
+  AutomaticBatchVendor,
   AutomaticCollectionPreview,
   AutomaticCollectionTarget,
 } from './booth-invoice';
@@ -96,6 +99,8 @@ export type OperationsAction =
   | 'SET_PLAN'
   | 'APPROVE_OCCURRENCE'
   | 'ASSIGN'
+  /** Phase G.4: release one booth placement; the vendor stays approved for the date. */
+  | 'UNASSIGN_BOOTH'
   | 'COPY_ASSIGNMENTS'
   | 'PUBLISH_MAP'
   | 'ISSUE_INVOICE'
@@ -519,7 +524,11 @@ export interface BoothInvoice extends OperationsRecord {
   remainingMinor?: number;
   adjustments?: InvoiceAdjustment[];
   refunds?: InvoiceRefund[];
-  assignmentId: number;
+  /** Phase G.4: null for vendor-owned per-unit invoices; find the booth through `lines[].assignmentId`. */
+  assignmentId: number | null;
+  /** Phase G.4: per-unit invoices belong to the vendor for one occurrence. Legacy invoices are `ASSIGNMENT`. */
+  scope?: 'ASSIGNMENT' | 'OCCURRENCE_UNITS';
+  vendorId?: number | null;
   occurrenceId: number;
   directoryId: number;
   status: 'DRAFT' | 'OPEN' | 'PAID' | 'VOID' | 'CANCEL_PENDING' | 'CANCELED';
@@ -531,13 +540,36 @@ export interface BoothInvoice extends OperationsRecord {
     | 'PAST_DUE'
     | 'COMPLIMENTARY'
     | 'CANCEL_PENDING'
-    | 'CANCELED';
+    | 'CANCELED'
+    /** Phase G.4: paid for items since removed; the stored `status` is unchanged (e.g. PAID). */
+    | 'OVERCHARGED'
+    /** Phase G.4: paid, then refunded so nothing remains paid. Settled like PAID. */
+    | 'REFUNDED'
+    /** Phase G.4: paid with a completed partial refund; money is still retained. Settled like PAID. */
+    | 'PARTIALLY_REFUNDED';
+  /**
+   * Phase G.4: how the recorded payments were collected, from payment evidence only.
+   * Null when nothing real was paid or the method is unknown (never inferred from agreements).
+   */
+  collectionMethod?: InvoiceCollectionMethod | null;
+  /** Phase G.4: market date of the invoice, returned by the membership BILLING read. */
+  occurrenceStartsAt?: string | null;
+  /** Phase G.4: display label for the invoice's market date, when the read supplies one. */
+  occurrenceLabel?: string | null;
+  /** Phase G.4: amount paid for units released after billing that is still refundable. */
+  overchargedMinor?: number;
   lines: Array<{
     description: string;
     quantity: number;
     unitMinor: number;
     lineMinor: number;
     currency: string;
+    sourceType?: 'BOOTH' | 'RENTAL' | 'CUSTOM';
+    sourceId?: number;
+    /** Phase G.4: chargeable units billed on this line (per-unit invoices). */
+    unitIds?: number[];
+    assignmentId?: number;
+    coverage?: InvoiceLineCoverage;
   }>;
   /** Phase C: the accepted booth fee agreement these charges were billed from, if any. */
   agreementId?: number | null;
@@ -547,6 +579,133 @@ export interface BoothInvoice extends OperationsRecord {
   paidMinor: number;
   dueAt: string | null;
   recipientSnapshot: ApplicantContact;
+}
+/** Phase G.4: how an invoice's (or payment's) money was collected. */
+export type InvoiceCollectionMethod =
+  'CHARGED' | 'INVOICE' | 'SCHEDULED' | 'OFFLINE' | 'MIXED';
+/** Phase G.4: whether a per-unit line is within the vendor's accepted terms. */
+export type InvoiceLineCoverage =
+  | 'WITHIN_TERMS'
+  | 'TYPE_UNKNOWN'
+  | 'TYPE_NOT_COVERED'
+  | 'PRICE_UNKNOWN'
+  | 'CURRENCY_MISMATCH'
+  | 'ABOVE_MAXIMUM';
+/** Phase G.4: whether an invoice bills this booth assignment, including vendor-owned per-unit invoices. */
+export function invoiceBillsAssignment(
+  invoice: Pick<BoothInvoice, 'assignmentId' | 'lines'>,
+  assignmentId: number | null | undefined,
+) {
+  if (assignmentId == null) return false;
+  return invoice.assignmentId == null
+    ? invoice.lines.some((line) => line.assignmentId === assignmentId)
+    : invoice.assignmentId === assignmentId;
+}
+/** Phase G.4: the manager's choice for a mixed per-unit invoice. */
+export type AutomaticCollectionChoice = 'COLLECT_COVERED_NOW' | 'WAIT';
+/** Phase G.4: covered and awaiting-approval amounts for a per-unit vendor, in minor units. */
+export interface PerUnitCollectionAmounts {
+  currency?: string;
+  coveredMinor?: number;
+  awaitingApprovalMinor?: number;
+}
+type CollectionLine = NonNullable<AutomaticCollectionPreview['lines']>[number] &
+  Pick<BoothInvoice['lines'][number], 'unitIds' | 'assignmentId' | 'coverage'>;
+/** Phase G.4: individual review row. Per-unit rows add covered and uncovered sections. */
+export type PerUnitCollectionPreview = AutomaticCollectionPreview &
+  PerUnitCollectionAmounts & {
+    perUnit?: boolean;
+    coveredLines?: CollectionLine[];
+    uncoveredLines?: CollectionLine[];
+    /** A mixed draft: the manager collects the covered part now or waits. */
+    requiresChoice?: boolean;
+    /** Sent as `previewKey` with `choice: 'WAIT'`. */
+    waitPreviewKey?: string;
+    /** Plain reason for INVOICE_RECONCILIATION_REQUIRED. */
+    reasonMessage?: string;
+    /** Phase G.4: issued, non-void invoices for this vendor and occurrence (including legacy ones). */
+    invoices?: Array<{
+      id: number;
+      status: BoothInvoice['status'];
+      billingStatus?: BoothInvoice['billingStatus'];
+      totalMinor: number;
+      paidMinor: number;
+      currency: string;
+    }>;
+  };
+export type PerUnitBatchVendor = AutomaticBatchVendor &
+  PerUnitCollectionAmounts & {
+    collectableInvoiceCount?: number;
+    reasonMessage?: string;
+  };
+export type PerUnitBatchPreview = Omit<AutomaticBatchPreview, 'rows'> & {
+  /** Phase G.4: send these keys to confirm; one row per charge, grouped by `vendorObligationKey`. */
+  obligationKeys?: string[];
+  rows: Array<
+    AutomaticBatchPreview['rows'][number] & { vendorObligationKey?: string }
+  >;
+  vendors?: Array<
+    PerUnitCollectionAmounts & {
+      obligationKey: string;
+      vendor: string;
+      collectableInvoiceCount?: number;
+    }
+  >;
+};
+export type PerUnitBatchResult = Omit<AutomaticBatchResult, 'skipped'> & {
+  skipped?: Array<
+    NonNullable<AutomaticBatchResult['skipped']>[number] &
+      PerUnitCollectionAmounts & {
+        membershipId?: number;
+        reasonMessage?: string;
+      }
+  >;
+};
+export type PerUnitBatchProjection = Omit<
+  AutomaticBatchProjection,
+  'rows' | 'preview' | 'result'
+> & {
+  rows?: PerUnitBatchVendor[];
+  preview?: PerUnitBatchPreview;
+  result?: PerUnitBatchResult;
+};
+/** Phase G.4: an amount billed for a unit that was released after billing (refund or adjust it). */
+export interface RemovedAfterBilling {
+  unitId: number;
+  occurrenceId: number;
+  directoryId: number;
+  vendorId: number | null;
+  assignmentId: number | null;
+  kind: string;
+  description: string;
+  amountMinor: number;
+  currency: string;
+  releasedAt: string;
+  reason: string | null;
+}
+/** Phase G.4: a vendor's balance for one occurrence (BILLING read). Payable = issued unpaid + covered unissued. */
+export interface VendorOccurrenceBalance {
+  vendorId: number | null;
+  directoryId: number;
+  occurrenceId: number;
+  payableMinor: number;
+  awaitingApprovalMinor: number;
+  currency: string;
+}
+/** Phase G.4: the current occupant of a booth, from the BOOTH_PRICING read. */
+export interface BoothOccupant {
+  assignmentId: number;
+  revision: number;
+  vendorName: string;
+  directoryId: number;
+}
+/** Phase G.4: an occurrence whose earlier invoices need review before collection. */
+export interface InvoiceReconciliationReview {
+  id?: number;
+  occurrenceId: number;
+  directoryId: number;
+  reason: string;
+  reasonMessage: string;
 }
 export interface BoothRecurringRule extends OperationsRecord {
   directoryId: number;
@@ -620,10 +779,17 @@ export interface MarketOperationsData {
     actualBoothMinor?: number | null;
   } | null;
   invoiceCollections?: import('./booth-invoice').BoothInvoiceCollection[];
-  automaticCollection?: AutomaticCollectionPreview[];
+  automaticCollection?: PerUnitCollectionPreview[];
   additionalChargeContext?: AdditionalChargeContext;
   additionalCharges?: AdditionalChargeRequest[];
-  automaticCollectionBatch?: AutomaticBatchProjection;
+  automaticCollectionBatch?: PerUnitBatchProjection;
+  /** Phase G.4: amounts billed for units released after billing. */
+  removedAfterBilling?: RemovedAfterBilling[];
+  invoiceReconciliationReviews?: InvoiceReconciliationReview[];
+  /** Phase G.4: BILLING read only. */
+  vendorOccurrenceBalances?: VendorOccurrenceBalance[];
+  /** Phase G.4: BOOTH_PRICING read; another assignment currently holding the booth. */
+  occupant?: BoothOccupant | null;
   payments?: Array<{
     id: number;
     invoiceId: number;
@@ -631,6 +797,8 @@ export interface MarketOperationsData {
     currency: string;
     method: string;
     paidAt: string;
+    /** Phase G.4: how this payment was collected, when known. */
+    collectionMethod?: InvoiceCollectionMethod | null;
   }>;
   /** Selected-date approval eligibility for verified platform Vendors. */
   platformEligibility?: Array<{
@@ -650,9 +818,13 @@ export interface MarketOperationsData {
   }>;
   ruleResults?: Array<{ ruleId: number; occurrenceId: number; status: string }>;
   billingRestrictions?: Array<{
-    assignmentId: number;
+    assignmentId: number | null;
     issued: boolean;
     draft: boolean;
+    /** Phase G.4 */
+    scope?: 'ASSIGNMENT' | 'OCCURRENCE_UNITS';
+    occurrenceId?: number;
+    directoryId?: number;
   }>;
 
   applicationPage?: ApplicationSubmissionPage;
@@ -915,6 +1087,8 @@ export function createMarketOperationsApi(options: TransportOptions) {
             priceMinor: number;
             active?: boolean;
           }
+        /** Phase G.4: BILLING read of one vendor membership's invoices across all market dates (no occurrenceId). */
+        | { membershipId: number }
         | ({ mode: 'AUTOMATIC_COLLECTION' } & AutomaticCollectionTarget)
         | {
             mode: 'ADDITIONAL_CHARGES';

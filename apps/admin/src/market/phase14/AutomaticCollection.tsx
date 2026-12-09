@@ -1,16 +1,23 @@
-import { useCallback, useRef, useState } from 'react';
-import { Alert } from '@market/ui';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Alert, Badge, UtilityIcon } from '@market/ui';
 import { safeError } from '@market/api';
 import { FarmstandButton } from '@market/ui/farmstand';
 import type {
+  AppError,
+  AutomaticCollectionChoice,
   AutomaticCollectionPreview,
   AutomaticCollectionResult,
   AutomaticCollectionTarget,
+  BoothInvoice,
   MarketOperationsApi,
+  MarketOperationsData,
+  PerUnitCollectionAmounts,
+  PerUnitCollectionPreview,
 } from '@market/api';
 import { useRead } from '../../vendor/common';
 import { MoneyRows } from './InvoiceActions';
 import { moneyLabel } from './common';
+import '../../vendor/loyalty-reward-wizard.css';
 import './booth-invoices.css';
 
 const reasons: Record<string, string> = {
@@ -85,15 +92,66 @@ const reasons: Record<string, string> = {
   OCCURRENCE_CANCELLED: 'The market date was cancelled.',
   AUTOMATION_AUTHORITY_INVALID:
     'The manager who saved the schedule no longer has billing permission.',
-  // Phase G.3: collection under market-wide per-unit terms is not available yet.
-  PER_UNIT_COLLECTION_UNAVAILABLE:
-    'Saved-card payments are not available yet for vendors on the updated financial terms. Send the invoice for the vendor to pay instead.',
+  // Phase G.4: per-unit collection.
+  SCHEDULED_AWAITING_APPROVAL:
+    'Some items are awaiting the vendor’s approval, so the schedule did not charge this vendor. You can collect the covered amount from Collect payments.',
+  AUTOMATIC_COLLECTION_CHOICE_REQUIRED:
+    'Choose whether to collect the covered amount now or wait for approval.',
+  AUTOMATIC_COLLECTION_CHOICE_INVALID:
+    'That choice is no longer available for this invoice. Go back and review the current amounts.',
+  INVOICE_RECONCILIATION_REQUIRED:
+    'An earlier invoice for this date needs review before the saved card can be charged.',
+  INVOICE_REVIEW_REQUIRED:
+    'An invoice for this vendor needs review before the saved card can be charged.',
+  AUTOMATIC_INVOICE_UNITS_CHANGED:
+    'Booths or rentals on this invoice changed after it was issued. The vendor can pay it, or you can adjust it or void and replace it.',
+  AUTOMATIC_ISSUED_INVOICE_OUTSIDE_TERMS:
+    'This invoice includes charges outside the vendor’s accepted terms. The vendor can pay it, or you can adjust it or void and replace it.',
+  AUTOMATIC_INVOICE_REFUNDED:
+    'A payment on this invoice was refunded, so the saved card cannot be charged for it.',
 };
 
-export function collectionReason(code?: string | null) {
+/** Friendly reason for a collection code. A server `reasonMessage` explains a reconciliation block plainly. */
+export function collectionReason(
+  code?: string | null,
+  reasonMessage?: string | null,
+) {
+  if (reasonMessage && code === 'INVOICE_RECONCILIATION_REQUIRED')
+    return reasonMessage;
   return code
     ? (reasons[code] ?? 'Automatic collection is unavailable for this date.')
     : '';
+}
+
+/** Errors that do not prove the server rejected a collection before charging. */
+const uncertainKinds: readonly string[] = [
+  'network',
+  'unavailable',
+  'unknown',
+  'graphql',
+];
+
+/** Phase G.4 command errors with friendly copy; every other code keeps its existing safe message. */
+const perUnitErrors = new Set([
+  'AUTOMATIC_COLLECTION_CHOICE_REQUIRED',
+  'AUTOMATIC_COLLECTION_CHOICE_INVALID',
+  'INVOICE_RECONCILIATION_REQUIRED',
+  'AUTOMATIC_INVOICE_UNITS_CHANGED',
+  'AUTOMATIC_ISSUED_INVOICE_OUTSIDE_TERMS',
+  'AUTOMATIC_INVOICE_REFUNDED',
+]);
+export function collectionError(issue: AppError) {
+  return issue.code && perUnitErrors.has(issue.code)
+    ? collectionReason(issue.code, issue.reasonMessage)
+    : issue.message;
+}
+
+function lineLabel(
+  line: NonNullable<AutomaticCollectionPreview['lines']>[number],
+) {
+  return line.sourceType === 'BOOTH'
+    ? line.description || 'Booth fee'
+    : `${line.quantity} × ${line.description}`;
 }
 
 export function collectionDate(preview: AutomaticCollectionPreview) {
@@ -127,22 +185,369 @@ export function useAutomaticCollection(
   );
 }
 
+type Tone = 'success' | 'warning' | 'danger' | 'info' | 'neutral';
+export type CollectionPillLabel =
+  | 'Processing'
+  | 'Successful'
+  | 'Declined'
+  | 'Not collected'
+  | 'Pending'
+  | 'Skipped';
+const pillStates: Record<string, [CollectionPillLabel, Tone]> = {
+  QUEUED: ['Processing', 'info'],
+  REQUESTED: ['Processing', 'info'],
+  PROCESSING: ['Processing', 'info'],
+  CAPTURED: ['Processing', 'info'],
+  SUCCEEDED: ['Successful', 'success'],
+  COMPLETED: ['Successful', 'success'],
+  FAILED: ['Declined', 'danger'],
+  CANCELED: ['Declined', 'danger'],
+  AUTHENTICATION_REQUIRED: ['Pending', 'warning'],
+  REVIEW: ['Pending', 'warning'],
+  RECONCILIATION_REQUIRED: ['Pending', 'warning'],
+  WAITING: ['Pending', 'warning'],
+  WAITING_FOR_APPROVAL: ['Pending', 'warning'],
+  SKIPPED: ['Skipped', 'neutral'],
+  ELIGIBILITY_CHANGED: ['Skipped', 'neutral'],
+};
+/**
+ * Phase G.4: the one status pill for a saved-card collection, shared by the
+ * occurrence results and the individual collection outcome. Unknown states are
+ * Pending, never Successful or Declined. A request Stripe rejected before any
+ * card attempt is "Not collected", not a decline.
+ */
+export function collectionPill(state: string, reason?: string | null) {
+  if (state === 'FAILED' && reason === 'AUTOMATIC_PROVIDER_REQUEST_REJECTED')
+    return { label: 'Not collected' as const, tone: 'danger' as const };
+  const [label, tone] = pillStates[state] ?? ['Pending', 'warning'];
+  return { label, tone };
+}
+export function CollectionPill({
+  state,
+  reason,
+}: {
+  state: string;
+  reason?: string | null;
+}) {
+  const { label, tone } = collectionPill(state, reason);
+  return (
+    <Badge
+      tone={tone}
+      className={
+        label === 'Processing'
+          ? 'booth-invoice-pill booth-invoice-pill-processing'
+          : 'booth-invoice-pill'
+      }
+    >
+      {label}
+    </Badge>
+  );
+}
+
+const cardReasons = new Set([
+  'AUTHORIZATION_REQUIRED',
+  'AUTHORIZATION_WITHDRAWN',
+  'AUTHORIZATION_RENEWAL_REQUIRED',
+  'AUTHORIZATION_OBSOLETE',
+  'OWNER_AUTHORITY_ENDED',
+  'CARD_BINDING_REQUIRED',
+  'CARD_UNAVAILABLE',
+]);
+const approvalReasons = new Set([
+  'ADDITIONAL_CHARGE_NOT_APPROVED',
+  'ADDITIONAL_CHARGE_INVALIDATED',
+  'SCHEDULED_AWAITING_APPROVAL',
+  'OBLIGATION_OUTSIDE_AUTHORIZATION',
+]);
+const reviewReasons = new Set([
+  'INVOICE_RECONCILIATION_REQUIRED',
+  'INVOICE_REVIEW_REQUIRED',
+  'AUTOMATIC_INVOICE_UNRECONCILED',
+  'AUTOMATIC_INVOICE_UNRELATED',
+  'AUTOMATIC_INVOICE_UNITS_CHANGED',
+  'AUTOMATIC_ISSUED_INVOICE_OUTSIDE_TERMS',
+  'AUTHORIZATION_AMBIGUOUS',
+]);
+/**
+ * Phase G.4: short eligibility label for a vendor that cannot be charged, or
+ * null when no short label is literally true (the reason sentence is shown alone).
+ */
+export function ineligibleLabel(reason?: string | null) {
+  if (!reason) return null;
+  if (cardReasons.has(reason)) return 'No card on file';
+  if (approvalReasons.has(reason)) return 'Approval required';
+  if (reviewReasons.has(reason)) return 'Needs review';
+  return null;
+}
+/** Phase G.4: eligibility pill for a vendor that can be charged now: all or some of the outstanding amount. */
+export function EligibilityPill({
+  amounts,
+  reason,
+}: {
+  amounts?: PerUnitCollectionAmounts;
+  reason?: string | null;
+}) {
+  if (reason !== undefined) {
+    const label = ineligibleLabel(reason);
+    return label ? (
+      <Badge tone="warning" className="booth-invoice-pill">
+        {label}
+      </Badge>
+    ) : null;
+  }
+  return amounts?.awaitingApprovalMinor ? (
+    <Badge tone="info" className="booth-invoice-pill">
+      Partially
+    </Badge>
+  ) : (
+    <Badge tone="success" className="booth-invoice-pill">
+      Fully
+    </Badge>
+  );
+}
+
+/** A truthful in-dialog outcome for one saved-card collection. */
+export type CollectionOutcome = {
+  kind: 'processing' | 'success' | 'declined' | 'pending';
+  title: string;
+  message: string;
+  state?: string;
+  reason?: string | null;
+};
+export function collectionOutcome(
+  state: string,
+  reason?: string | null,
+): CollectionOutcome {
+  const base = { state, reason };
+  switch (state) {
+    case 'SUCCEEDED':
+      return {
+        ...base,
+        kind: 'success',
+        title: 'Payment collected',
+        message:
+          'The saved card was charged and the payment is recorded on this invoice.',
+      };
+    case 'FAILED':
+      return {
+        ...base,
+        kind: 'declined',
+        title:
+          reason === 'AUTOMATIC_PROVIDER_REQUEST_REJECTED'
+            ? 'Payment not collected'
+            : reason === 'AUTOMATIC_PAYMENT_CANCELED'
+              ? 'Payment canceled'
+              : 'Payment declined',
+        message: collectionStateText(state, reason),
+      };
+    case 'QUEUED':
+    case 'REQUESTED':
+    case 'PROCESSING':
+      return {
+        ...base,
+        kind: 'pending',
+        title: 'Payment still processing',
+        message:
+          'The card payment is still processing. It finishes even if you close this window, and the invoice updates when it does.',
+      };
+    case 'AUTHENTICATION_REQUIRED':
+      return {
+        ...base,
+        kind: 'pending',
+        title: 'Vendor confirmation needed',
+        message:
+          'The vendor’s card provider asked the vendor to confirm this payment. The invoice stays outstanding until they do.',
+      };
+    case 'RECONCILIATION_REQUIRED':
+      return {
+        ...base,
+        kind: 'pending',
+        title: 'Payment being checked',
+        message:
+          'The payment result is being checked. Do not collect again until the invoice updates.',
+      };
+    case 'WAITING_FOR_APPROVAL':
+      return {
+        ...base,
+        kind: 'pending',
+        title: 'Nothing charged yet',
+        message:
+          'Some items are awaiting the vendor’s approval, so nothing was charged. The items stay on the vendor’s draft invoice.',
+      };
+    default:
+      return {
+        ...base,
+        state: undefined,
+        kind: 'pending',
+        title: 'Result not confirmed',
+        message:
+          'The payment result could not be confirmed. It may still be processing. Close this window and reopen the invoice to see its current status before collecting again.',
+      };
+  }
+}
+
+/** Phase G.4: billing statuses with nothing left to collect. */
+const settledStatuses: readonly string[] = [
+  'PAID',
+  'COMPLIMENTARY',
+  'REFUNDED',
+  'PARTIALLY_REFUNDED',
+];
+export function invoiceSettled(
+  invoice: Pick<BoothInvoice, 'status' | 'billingStatus'>,
+) {
+  return (
+    invoice.status === 'PAID' ||
+    settledStatuses.includes(
+      (invoice.billingStatus ?? invoice.status) as string,
+    )
+  );
+}
+export type InvoiceCollectionStatus =
+  /** Not applicable: no permission, no collection API, or a void, canceled or assignment draft invoice. */
+  | { kind: 'none' }
+  | { kind: 'settled' }
+  /** A payment or refund on the invoice is processing or needs review. */
+  | { kind: 'reserved' }
+  | { kind: 'loading' }
+  | { kind: 'error'; message: string }
+  | {
+      kind: 'blocked';
+      reason: string | null;
+      reasonMessage?: string | null;
+      preview?: PerUnitCollectionPreview;
+    }
+  | { kind: 'available'; preview: PerUnitCollectionPreview };
+/**
+ * Phase G.4: the one saved-card eligibility read for an invoice. Each mount
+ * (each dialog opening) and each invoice change sends a fresh request; loading
+ * and failures are reported instead of hiding Collect payment. Settled, reserved,
+ * unauthorized and ineligible invoices are never collectable.
+ */
+export function useInvoiceCollection(
+  api: MarketOperationsApi | undefined,
+  invoice: Pick<
+    BoothInvoice,
+    | 'id'
+    | 'status'
+    | 'billingStatus'
+    | 'scope'
+    | 'revision'
+    | 'paidMinor'
+    | 'totalMinor'
+    | 'refunds'
+  >,
+  {
+    canManage,
+    collections = [],
+  }: {
+    canManage: boolean;
+    collections?: NonNullable<MarketOperationsData['invoiceCollections']>;
+  },
+) {
+  const { id } = invoice;
+  const settled = invoiceSettled(invoice);
+  const collectable =
+    invoice.status === 'OPEN' ||
+    (invoice.status === 'DRAFT' && invoice.scope === 'OCCURRENCE_UNITS');
+  const reserved =
+    collections.some((c) => c.active || c.state === 'REVIEW') ||
+    (invoice.refunds ?? []).some((r) => r.state !== 'COMPLETED');
+  const enabled = !!api && canManage && !settled && collectable && !reserved;
+  const read = useCallback(
+    async () =>
+      (
+        await api?.read('BILLING', undefined, {
+          mode: 'AUTOMATIC_COLLECTION',
+          membershipId: undefined,
+          occurrenceId: undefined,
+          invoiceId: id,
+        })
+      )?.automaticCollection as PerUnitCollectionPreview[] | undefined,
+    [api, id],
+  );
+  const { data, error, loading, refresh } = useRead(
+    `invoice-collection:${id}:${invoice.revision}:${invoice.status}:${invoice.paidMinor}:${invoice.totalMinor}`,
+    read,
+    enabled,
+  );
+  const preview = data?.[0];
+  const status: InvoiceCollectionStatus =
+    !api || !canManage
+      ? { kind: 'none' }
+      : settled
+        ? { kind: 'settled' }
+        : !collectable
+          ? { kind: 'none' }
+          : reserved
+            ? { kind: 'reserved' }
+            : error
+              ? { kind: 'error', message: error.message }
+              : loading
+                ? { kind: 'loading' }
+                : data === undefined
+                  ? // The market doesn't collect saved cards (manual invoicing).
+                    { kind: 'none' }
+                  : preview?.previewKey
+                    ? { kind: 'available', preview }
+                    : {
+                        kind: 'blocked',
+                        reason: preview?.reason ?? null,
+                        reasonMessage: preview?.reasonMessage,
+                        preview,
+                      };
+  return { status, reserved, refresh };
+}
+
+/** States that can still change on their own; results keep refreshing while any row has one. */
+export const pendingCollectionStates: readonly string[] = [
+  'QUEUED',
+  'REQUESTED',
+  'PROCESSING',
+  'RECONCILIATION_REQUIRED',
+];
+
+/** Plain explanation of a collection state for one invoice. */
+export function collectionStateText(
+  state: string,
+  reason?: string | null,
+  reasonMessage?: string | null,
+) {
+  switch (state) {
+    case 'QUEUED':
+      return 'The payment is being prepared.';
+    case 'REQUESTED':
+      return 'The payment is prepared and being sent to the card.';
+    case 'PROCESSING':
+      return 'The card payment is processing.';
+    case 'SUCCEEDED':
+      return 'The payment was collected.';
+    case 'FAILED':
+      return (
+        collectionReason(reason, reasonMessage) ||
+        'The payment failed. The invoice remains outstanding.'
+      );
+    case 'AUTHENTICATION_REQUIRED':
+      return 'The vendor needs to authenticate the payment. The invoice remains outstanding.';
+    case 'RECONCILIATION_REQUIRED':
+      return 'The payment outcome is awaiting reconciliation.';
+    case 'ELIGIBILITY_CHANGED':
+      return `Nothing was charged. ${collectionReason(reason, reasonMessage) || 'The vendor’s eligibility changed before the payment started.'}`;
+    default:
+      return 'The payment status is not available yet.';
+  }
+}
+
 export function CollectionResult({
   result,
 }: {
-  result: AutomaticCollectionResult;
+  result: Omit<AutomaticCollectionResult, 'state'> & {
+    state:
+      AutomaticCollectionResult['state'] | 'QUEUED' | 'ELIGIBILITY_CHANGED';
+  };
 }) {
   const { invoiceId, state, reason } = result;
-  const text = {
-    REQUESTED: `Collection requested for invoice ${invoiceId}.`,
-    PROCESSING: `Payment for invoice ${invoiceId} is processing.`,
-    SUCCEEDED: `Payment collected for invoice ${invoiceId}.`,
-    FAILED:
-      collectionReason(reason) ||
-      `Payment failed. Invoice ${invoiceId} remains outstanding.`,
-    AUTHENTICATION_REQUIRED: `The vendor needs to authenticate the payment for invoice ${invoiceId}. The invoice is still outstanding.`,
-    RECONCILIATION_REQUIRED: `The payment outcome for invoice ${invoiceId} is awaiting reconciliation.`,
-  }[state];
+  const pending = pendingCollectionStates.includes(state);
   return (
     <Alert
       severity={
@@ -150,12 +555,68 @@ export function CollectionResult({
           ? 'success'
           : state === 'FAILED'
             ? 'error'
-            : 'info'
+            : state === 'ELIGIBILITY_CHANGED' ||
+                state === 'AUTHENTICATION_REQUIRED'
+              ? 'warning'
+              : 'info'
       }
       role="status"
     >
-      {text}
+      <CollectionPill state={state} reason={reason} /> Invoice {invoiceId}:{' '}
+      {collectionStateText(state, reason)}
+      {pending &&
+        ' It continues in the background; refresh to see the outcome.'}
     </Alert>
+  );
+}
+
+/** Phase G.4: in-dialog processing stage and truthful result for one saved-card collection. */
+export function CollectionOutcomeView({
+  outcome,
+  onDone,
+}: {
+  outcome: CollectionOutcome;
+  onDone?: () => void;
+}) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  // The confirm button is hidden behind this stage, so focus moves to its heading.
+  useEffect(() => {
+    heading.current?.focus();
+  }, [outcome.kind]);
+  const failure = outcome.kind === 'declined';
+  const icon =
+    outcome.kind === 'success' ? 'check' : failure ? 'close' : 'clock';
+  return (
+    <div
+      className={`booth-invoice-outcome is-${failure ? 'failure' : outcome.kind}`}
+    >
+      <div role={failure ? 'alert' : 'status'}>
+        {outcome.kind === 'processing' ? (
+          <span className="generate-creating-ring" aria-hidden="true" />
+        ) : (
+          <span
+            className="reward-published-check booth-invoice-outcome-mark"
+            aria-hidden="true"
+          >
+            <UtilityIcon name={icon} />
+          </span>
+        )}
+        <h3 ref={heading} tabIndex={-1}>
+          {outcome.title}
+        </h3>
+        {outcome.state && (
+          <p className="booth-invoice-outcome-pill">
+            <CollectionPill state={outcome.state} reason={outcome.reason} />
+          </p>
+        )}
+        <p>{outcome.message}</p>
+      </div>
+      {outcome.kind !== 'processing' && onDone && (
+        <div className="ui-actions booth-invoice-outcome-actions">
+          <FarmstandButton onClick={onDone}>Done</FarmstandButton>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -166,32 +627,67 @@ export function AutomaticCollectionReview({
   onBack,
   onResult,
   onBusy,
+  onDone,
+  onUncertain,
+  onStep,
 }: {
   api: MarketOperationsApi;
   target: AutomaticCollectionTarget;
-  preview: AutomaticCollectionPreview;
+  preview: PerUnitCollectionPreview;
   onBack: () => void;
+  /** Called as soon as the request returns a result. */
   onResult: (result: AutomaticCollectionResult) => void;
   onBusy: (busy: boolean) => void;
+  /**
+   * Phase G.4: opt in to the in-dialog processing stage and result. Called by
+   * the result's Done button. Without it the caller closes on `onResult`.
+   */
+  onDone?: () => void;
+  /** With `onDone`: the request may have reached the server but no result came back. */
+  onUncertain?: () => void;
+  /** Called with the next stage before it changes, so the dialog can animate its height. */
+  onStep?: (stage: string) => void;
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const [stale, setStale] = useState(false);
+  const [waiting, setWaiting] = useState(false);
+  const [outcome, setOutcome] = useState<CollectionOutcome>();
   const submitting = useRef(false);
+  // Latched once a request may have reached the card: the same review is never sent again.
+  const sent = useRef(false);
   if (!preview.quote || !preview.previewKey)
-    return <Alert severity="warning">{collectionReason(preview.reason)}</Alert>;
+    return (
+      <Alert severity="warning">
+        {collectionReason(preview.reason, preview.reasonMessage)}
+      </Alert>
+    );
   const { quote, previewKey } = preview;
   const money = (value: number) => moneyLabel(value, quote.currency);
+  const uncovered = preview.uncoveredLines ?? [];
+  const mixed = !!preview.requiresChoice;
 
-  async function collect() {
-    if (!previewKey || submitting.current || stale) return;
+  async function collect(choice?: AutomaticCollectionChoice) {
+    const key = choice === 'WAIT' ? preview.waitPreviewKey : previewKey;
+    if (!key || submitting.current || sent.current || stale || waiting) return;
     submitting.current = true;
+    // Waiting charges nothing, so it keeps the inline confirmation.
+    const staged = !!onDone && choice !== 'WAIT';
     onBusy(true);
     setBusy(true);
     setError(undefined);
+    if (staged) {
+      onStep?.('processing');
+      setOutcome({
+        kind: 'processing',
+        title: 'Processing payment',
+        message:
+          'Charging the saved card. Keep this window open until the result appears.',
+      });
+    }
     let result: AutomaticCollectionResult | undefined;
     try {
-      result = (await api.command({
+      const response = (await api.command({
         action: 'COLLECT_BOOTH_PAYMENT',
         data: {
           ...target,
@@ -199,70 +695,171 @@ export function AutomaticCollectionReview({
           ...(preview.additionalChargeId && {
             additionalChargeId: preview.additionalChargeId,
           }),
-          previewKey,
+          // Per-unit reviews select the reviewed invoice; legacy payloads are unchanged.
+          ...(preview.perUnit &&
+            preview.invoiceId && { invoiceId: preview.invoiceId }),
+          ...(choice && { choice }),
+          previewKey: key,
           confirm: true,
         },
-      })) as AutomaticCollectionResult;
+      })) as
+        | AutomaticCollectionResult
+        | { invoiceId: null; state: 'WAITING_FOR_APPROVAL'; reason: null };
+      // Waiting charges nothing; the uncovered items stay on the vendor's draft.
+      if (response?.state === 'WAITING_FOR_APPROVAL') {
+        if (staged) {
+          sent.current = true;
+          onStep?.('waiting');
+          setOutcome(collectionOutcome('WAITING_FOR_APPROVAL'));
+        } else setWaiting(true);
+      } else result = response;
     } catch (failure) {
       const issue = safeError(failure);
-      if (issue.code === 'AUTOMATIC_COLLECTION_PREVIEW_CHANGED') {
+      // No answer the server could have given before charging (connection lost, timeout, server error):
+      // the payment may still be processing, so it is never shown as declined or retried.
+      const unconfirmed =
+        staged && !issue.code && uncertainKinds.includes(issue.kind);
+      if (staged) {
+        onStep?.(unconfirmed ? 'unconfirmed' : 'review');
+        setOutcome(unconfirmed ? collectionOutcome('UNCONFIRMED') : undefined);
+      }
+      if (unconfirmed) {
+        sent.current = true;
+        onUncertain?.();
+      } else if (issue.code === 'AUTOMATIC_COLLECTION_PREVIEW_CHANGED') {
         setStale(true);
         setError(
-          'The invoice balance, price, or authorization changed. Go back and review the updated amount.',
+          'Nothing was charged. The invoice balance, price, or authorization changed. Review again to see the updated amount.',
         );
-      } else setError(issue.message);
+      } else if (issue.code === 'INVOICE_RECONCILIATION_REQUIRED') {
+        setStale(true);
+        setError(`Nothing was charged. ${collectionError(issue)}`);
+      } else setError(collectionError(issue));
     } finally {
       onBusy(false);
       setBusy(false);
       submitting.current = false;
     }
-    if (result) onResult(result);
+    if (result) {
+      if (staged) {
+        sent.current = true;
+        onStep?.(result.state);
+        setOutcome(collectionOutcome(result.state, result.reason));
+      }
+      onResult(result);
+    }
   }
 
   return (
-    <div className="booth-invoice-stage">
-      <p>
-        {preview.vendor} · {collectionDate(preview)}
-        {preview.expenseLabel && ` · ${preview.expenseLabel}`}
-        {preview.invoiceId ? ` · Invoice ${preview.invoiceId}` : ''}
-      </p>
-      <MoneyRows
-        label="Collection breakdown"
-        rows={[
-          ...(preview.lines ?? []).map((line): [string, string] => [
-            line.sourceType === 'BOOTH'
-              ? 'Booth fee'
-              : `${line.quantity} × ${line.description}`,
-            money(line.lineMinor),
-          ]),
-          !!preview.adjustmentMinor && [
-            'Invoice adjustments',
-            money(preview.adjustmentMinor),
-          ],
-          ['Payments already received', money(preview.paidMinor ?? 0), 'muted'],
-          ['Remaining market fees', money(quote.base)],
-          ['Online payment fee', money(quote.fee)],
-          ['Tax', money(quote.feeTax)],
-          ['Total charged to the card', money(quote.gross), 'total'],
-        ]}
-      />
-      <p>
-        The total is within the vendor’s authorized limit of{' '}
-        {money(preview.maximumCardPaymentMinor ?? quote.gross)}.
-      </p>
-      {error && <Alert severity="error">{error}</Alert>}
-      <div className="ui-actions ui-modal-actions booth-invoice-actions">
-        <FarmstandButton variant="tertiary" disabled={busy} onClick={onBack}>
-          Back
-        </FarmstandButton>
-        <FarmstandButton
-          loading={busy}
-          disabled={stale}
-          onClick={() => void collect()}
-        >
-          Collect payment
-        </FarmstandButton>
+    <>
+      {outcome && <CollectionOutcomeView outcome={outcome} onDone={onDone} />}
+      <div className="booth-invoice-stage" hidden={!!outcome}>
+        <p>
+          {preview.vendor} · {collectionDate(preview)}
+          {preview.expenseLabel && ` · ${preview.expenseLabel}`}
+          {preview.invoiceId ? ` · Invoice ${preview.invoiceId}` : ''}
+        </p>
+        {preview.perUnit && (
+          <>
+            <MoneyRows
+              label="Covered items"
+              title="Covered by the vendor’s terms"
+              rows={(preview.coveredLines ?? []).map(
+                (line): [string, string] => [
+                  lineLabel(line),
+                  money(line.lineMinor),
+                ],
+              )}
+            />
+            {uncovered.length > 0 && (
+              <>
+                <MoneyRows
+                  label="Items awaiting approval"
+                  title="Awaiting the vendor’s approval"
+                  rows={uncovered.map((line): [string, string] => [
+                    lineLabel(line),
+                    money(line.lineMinor),
+                  ])}
+                />
+                <p>
+                  These items are outside the vendor’s accepted terms. They are
+                  not charged to the card and stay on the vendor’s draft
+                  invoice.
+                </p>
+              </>
+            )}
+          </>
+        )}
+        <MoneyRows
+          label="Collection breakdown"
+          rows={[
+            ...(preview.perUnit ? [] : (preview.lines ?? [])).map(
+              (line): [string, string] => [
+                line.sourceType === 'BOOTH'
+                  ? 'Booth fee'
+                  : `${line.quantity} × ${line.description}`,
+                money(line.lineMinor),
+              ],
+            ),
+            !!preview.adjustmentMinor && [
+              'Invoice adjustments',
+              money(preview.adjustmentMinor),
+            ],
+            [
+              'Payments already received',
+              money(preview.paidMinor ?? 0),
+              'muted',
+            ],
+            ['Remaining market fees', money(quote.base)],
+            ['Online payment fee', money(quote.fee)],
+            ['Tax', money(quote.feeTax)],
+            ['Total charged to the card', money(quote.gross), 'total'],
+          ]}
+        />
+        {!(preview.perUnit && preview.maximumCardPaymentMinor == null) && (
+          <p>
+            The total is within the vendor’s authorized limit of{' '}
+            {money(preview.maximumCardPaymentMinor ?? quote.gross)}.
+          </p>
+        )}
+        {waiting && (
+          <Alert severity="success" role="status">
+            Nothing was charged. The items stay on the vendor’s draft invoice
+            until they are approved.
+          </Alert>
+        )}
+        {error && <Alert severity="error">{error}</Alert>}
+        <div className="ui-actions ui-modal-actions booth-invoice-actions">
+          <FarmstandButton variant="tertiary" disabled={busy} onClick={onBack}>
+            Back
+          </FarmstandButton>
+          {mixed && !!preview.waitPreviewKey && (
+            <FarmstandButton
+              variant="secondary"
+              disabled={busy || stale || waiting}
+              onClick={() => void collect('WAIT')}
+            >
+              Wait for approval
+            </FarmstandButton>
+          )}
+          {stale ? (
+            // Phase G.4: back to the current amounts without reloading the page.
+            <FarmstandButton onClick={onBack}>Review again</FarmstandButton>
+          ) : (
+            <FarmstandButton
+              loading={busy}
+              disabled={waiting}
+              onClick={() =>
+                void collect(mixed ? 'COLLECT_COVERED_NOW' : undefined)
+              }
+            >
+              {mixed
+                ? `Collect ${money(preview.coveredMinor ?? quote.base)} now`
+                : 'Collect payment'}
+            </FarmstandButton>
+          )}
+        </div>
       </div>
-    </div>
+    </>
   );
 }

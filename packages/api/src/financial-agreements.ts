@@ -358,7 +358,8 @@ export interface PerUnitReview {
   agreementId: number;
   versionNumber: number;
   currency: string;
-  collection: 'UNAVAILABLE_PENDING_UNIT_ACCOUNTING';
+  /** Phase G.4: issued invoices for these dates may need review. */
+  collection: 'INVOICE_REVIEW_REQUIRED';
   dates: Array<{
     occurrenceId: number;
     startsAt: string;
@@ -627,8 +628,6 @@ export const financialErrorMessages: Record<string, string> = {
   MIXED_CURRENCY: 'All booth types and rentals must use the same currency.',
   ADDITIONAL_CHARGE_UNAVAILABLE:
     'This request is not available for vendors on market-wide financial terms yet.',
-  PER_UNIT_COLLECTION_UNAVAILABLE:
-    'Saved-card payments are not available yet for vendors on the new financial terms. Invoice the vendor instead.',
   FINANCIAL_TERMS_NOT_OFFERED: 'This application does not offer booth pricing.',
   FINANCIAL_TERMS_REQUIRE_VENDOR_ACCOUNT:
     'Revised fees can only be proposed to a business that applied with a platform account.',

@@ -392,8 +392,13 @@ function ScheduleDetails({
       (a) => a.occurrenceId === cell.occurrenceId && a.decision === 'CONFIRMED',
     ) ?? [];
   const billing =
-    data.billingRestrictions?.filter(
-      (b) => b.assignmentId === assignment?.id,
+    data.billingRestrictions?.filter((b) =>
+      // Phase G.4: vendor-owned per-unit invoices are scoped to the vendor's occurrence.
+      b.assignmentId == null
+        ? !!assignment &&
+          b.occurrenceId === assignment.occurrenceId &&
+          b.directoryId === assignment.directoryId
+        : b.assignmentId === assignment?.id,
     ) ?? [];
   const available = !cell.reason && canManage;
   const recurringData = {

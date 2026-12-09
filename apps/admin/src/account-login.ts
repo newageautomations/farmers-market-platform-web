@@ -154,7 +154,8 @@ export async function completePlatformAccountLogin(endpoint: string) {
     null,
     '',
     safeAdminReturn(current.searchParams.get('returnTo') ?? '') ??
-      (destination && safeAdminReturn(destination) ? destination : '/'),
+      (destination ? safeAdminReturn(destination) : undefined) ??
+      '/',
   );
   try {
     if (

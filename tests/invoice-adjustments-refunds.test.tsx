@@ -1,5 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {
   AppError,
@@ -11,6 +17,7 @@ import {
 import { Invoice } from '../apps/admin/src/market/phase14/Billing';
 import { InvoiceDialog } from '../apps/admin/src/market/phase14/InvoiceDialog';
 import { MembershipBoothFees } from '../apps/admin/src/market/phase14/MembershipBoothFees';
+import { MembershipCollectionEligibility } from '../apps/admin/src/market/phase14/MembershipInvoices';
 
 const invoice = (): BoothInvoice => ({
   id: 17,
@@ -68,7 +75,13 @@ it('keeps issuing an authorized draft available without offering another approva
   }));
   render(
     <InvoiceDialog
-      invoice={{ ...invoice(), status: 'DRAFT', agreementId: 27, totalMinor: 4800, paidMinor: 0 }}
+      invoice={{
+        ...invoice(),
+        status: 'DRAFT',
+        agreementId: 27,
+        totalMinor: 4800,
+        paidMinor: 0,
+      }}
       collectionApi={{ read } as unknown as MarketOperationsApi}
       run={vi.fn()}
       canManage
@@ -76,15 +89,23 @@ it('keeps issuing an authorized draft available without offering another approva
     />,
   );
   await waitFor(() =>
-    expect(read).toHaveBeenCalledWith('BILLING', 5, expect.objectContaining({
-      mode: 'ADDITIONAL_CHARGES',
-      assignmentId: 4,
-      invoiceApprovalOnly: true,
-    })),
+    expect(read).toHaveBeenCalledWith(
+      'BILLING',
+      5,
+      expect.objectContaining({
+        mode: 'ADDITIONAL_CHARGES',
+        assignmentId: 4,
+        invoiceApprovalOnly: true,
+      }),
+    ),
   );
   expect(screen.getByRole('button', { name: 'Issue invoice' })).toBeVisible();
-  expect(screen.queryByRole('button', { name: 'Request one-time approval' })).toBeNull();
-  expect(screen.queryByRole('button', { name: 'Request permanent change' })).toBeNull();
+  expect(
+    screen.queryByRole('button', { name: 'Request one-time approval' }),
+  ).toBeNull();
+  expect(
+    screen.queryByRole('button', { name: 'Request permanent change' }),
+  ).toBeNull();
 });
 const collectionApi = (command: MarketOperationsApi['command']) => ({
   command,
@@ -161,14 +182,17 @@ describe('Automatic card collection', () => {
       })),
     };
     render(
-      <MembershipBoothFees
-        api={api}
-        directory={directory}
-        membership={{ id: '123', marketId: '2', vendorId: '94' }}
-        canManage
-        canReadInvoices
-        canCollectCards
-      />,
+      <>
+        <MembershipBoothFees
+          api={api}
+          directory={directory}
+          membership={{ id: '123', marketId: '2', vendorId: '94' }}
+          canManage
+          canReadInvoices
+          canCollectCards
+        />
+        <MembershipCollectionEligibility api={api} membershipId={123} />
+      </>,
     );
     expect(await screen.findByText('Payment method authorized')).toBeVisible();
     const unassigned = await screen.findByRole('row', {
@@ -182,7 +206,7 @@ describe('Automatic card collection', () => {
       within(aboveLimit).getByText(/outside the vendor’s accepted terms/),
     ).toBeVisible();
     expect(
-      screen.queryByRole('button', { name: 'Review collection' }),
+      screen.queryByRole('button', { name: 'Collect payment' }),
     ).not.toBeInTheDocument();
   });
 
@@ -207,13 +231,21 @@ describe('Automatic card collection', () => {
       />,
     );
     await user.click(
-      await screen.findByRole('button', { name: 'Review collection' }),
+      await screen.findByRole('button', { name: 'Collect payment' }),
     );
     expect(screen.getByText('Total charged to the card')).toBeVisible();
     expect(screen.getByText('$65.20')).toBeVisible();
     expect(command).not.toHaveBeenCalled();
     await user.click(screen.getByRole('button', { name: 'Collect payment' }));
-    await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+    // Phase G.4: the result is shown in the dialog; the caller refreshes once it closes.
+    expect(
+      await screen.findByRole('heading', { name: 'Payment still processing' }),
+    ).toBeVisible();
+    expect(screen.queryByText(/declined/i)).toBeNull();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(onCollection).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Done' }));
+    expect(onClose).toHaveBeenCalledOnce();
     expect(command).toHaveBeenCalledExactlyOnceWith({
       action: 'COLLECT_BOOTH_PAYMENT',
       data: {
@@ -247,15 +279,17 @@ describe('Automatic card collection', () => {
       />,
     );
     await user.click(
-      await screen.findByRole('button', { name: 'Review collection' }),
+      await screen.findByRole('button', { name: 'Collect payment' }),
     );
     await user.click(screen.getByRole('button', { name: 'Collect payment' }));
-    expect(await screen.findByText(/review the updated amount/)).toBeVisible();
     expect(
-      screen.getByRole('button', { name: 'Collect payment' }),
-    ).toBeDisabled();
+      await screen.findByText(/Nothing was charged.*Review again/),
+    ).toBeVisible();
+    expect(
+      screen.queryByRole('button', { name: 'Collect payment' }),
+    ).toBeNull();
     expect(onClose).not.toHaveBeenCalled();
-    await user.click(screen.getByRole('button', { name: 'Back' }));
+    await user.click(screen.getByRole('button', { name: 'Review again' }));
     await waitFor(() => expect(api.read).toHaveBeenCalledTimes(2));
   });
 });
