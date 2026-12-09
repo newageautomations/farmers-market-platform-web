@@ -17,7 +17,7 @@ import {
   LoadingSkeleton,
 } from './index';
 import { buttonClassName } from './presentation';
-import { formatMoney } from '@market/config';
+import { money } from './money';
 export const applicationStatusLabel = (status: string) =>
   ({
     DRAFT: 'Draft',
@@ -272,9 +272,8 @@ export function ApplicantApplications({
                   .filter((r) => r.quantity > 0)
                   .map((r) => (
                     <li key={r.optionId}>
-                      {r.name}: {r.quantity} at{' '}
-                      {formatMoney(r.unitMinor, r.currency)} each per requested
-                      date
+                      {r.name}: {r.quantity} at {money(r.unitMinor, r.currency)}{' '}
+                      each per requested date
                     </li>
                   ))}
               </ul>

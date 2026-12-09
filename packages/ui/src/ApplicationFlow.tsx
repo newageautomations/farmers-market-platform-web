@@ -14,6 +14,7 @@ import {
 import { Button, Checkbox } from './index';
 import { Input } from './form-controls';
 import { ApplicationFields } from './ApplicationFields';
+import { money } from './money';
 
 /**
  * Sectioned vendor application: a step list beside one section at a time.
@@ -65,16 +66,6 @@ export function rentalSection(definition: ApplicationDefinition) {
   return definition.questions.find((q) =>
     ['electricity', 'vehicle'].includes(q.semantic ?? ''),
   )?.section;
-}
-
-/** Integer minor units as currency (packages/ui does not depend on @market/config). */
-function money(minor: number, currency: string) {
-  const format = new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency,
-  });
-  const digits = format.resolvedOptions().maximumFractionDigits ?? 2;
-  return format.format(minor / 10 ** digits);
 }
 
 const dateFormat = (value: string, options: Intl.DateTimeFormatOptions) =>

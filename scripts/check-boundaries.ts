@@ -1,5 +1,5 @@
 import { readFileSync, readdirSync } from 'node:fs';
-import { resolve, relative, join } from 'node:path';
+import { resolve, relative, join, sep } from 'node:path';
 interface Package {
   name: string;
   dependencies?: Record<string, string>;
@@ -40,6 +40,32 @@ const allowed: Record<string, readonly string[]> = {
     '@market/ui',
   ],
 };
+// Both frontend build configs load their environment through one Node-only helper
+// kept with the root scripts. Only these exact file and module pairs may reach it.
+const toolingImports = new Set([
+  'apps/admin/vite.config.ts ../../scripts/frontend-tooling.ts',
+  'apps/storefront/config.ts ../../scripts/frontend-tooling.ts',
+]);
+// Browser storage approved by the owner: exact statements in exact files, each
+// allowed once. Any other use, including a repeat of these, still fails.
+const approvedStorage: Record<string, readonly string[]> = {
+  // Urgent alerts dismissed for the day: alert id to title, detail, link, date.
+  'apps/admin/src/DashboardWidgets.tsx': [
+    'localStorage.getItem(storageKey)',
+    'localStorage.setItem(storageKey, JSON.stringify(next))',
+  ],
+  // The emailed guest invoice access capability, kept in the tab while payment
+  // confirmation may redirect away. Removed when confirmation returns, or when
+  // the return page reads it.
+  'apps/storefront/src/components/GuestBoothInvoicePayment.tsx': [
+    'sessionStorage.setItem(returnKey(entry.id), capability)',
+    'sessionStorage.removeItem(returnKey(entry.id))',
+  ],
+  'apps/storefront/src/pages/auth/invoice.astro': [
+    'sessionStorage.getItem(key)',
+    'sessionStorage.removeItem(key)',
+  ],
+};
 function files(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((item) =>
     ['node_modules', 'dist', '.astro'].includes(item.name)
@@ -58,6 +84,7 @@ for (const [name, pkg] of packages) {
   if (direct.some((dep) => !allowed[name]?.includes(dep)))
     throw new Error(`Illegal dependency in ${name}`);
   for (const file of files(pkg.root)) {
+    const path = relative('.', file).split(sep).join('/');
     const content = readFileSync(file, 'utf8');
     for (const match of content.matchAll(
       /(?:from\s*|import\s*\(?)["']([^"']+)["']/g,
@@ -77,13 +104,20 @@ for (const [name, pkg] of packages) {
           throw new Error(`Private package import ${specifier}`);
       } else if (specifier.startsWith('.')) {
         const target = resolve(file, '..', specifier);
-        if (relative(pkg.root, target).startsWith('..'))
+        if (
+          relative(pkg.root, target).startsWith('..') &&
+          !toolingImports.has(`${path} ${specifier}`)
+        )
           throw new Error(`Cross-package relative import: ${file}`);
       }
     }
+    const unapproved = (approvedStorage[path] ?? []).reduce(
+      (text, statement) => text.replace(statement, ''),
+      content,
+    );
     if (
       /\b(?:localStorage|sessionStorage)\b|dangerouslySetInnerHTML|postgres:\/\/|from ['"](?:pg|prisma|typeorm|@supabase)/.test(
-        content,
+        unapproved,
       )
     )
       throw new Error(`Unsafe platform pattern: ${file}`);
