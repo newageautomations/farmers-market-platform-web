@@ -6,7 +6,7 @@ import type {
   VendorBoothAssignment,
 } from '@market/api';
 import type { VendorService } from './service';
-import { safeStorefrontUrl } from '@market/api';
+import { safeError, safeStorefrontUrl } from '@market/api';
 import { mayCommand } from '@market/admin-core';
 import { hasPermission } from '@market/auth';
 
@@ -40,6 +40,8 @@ function applicationRank(row: ApplicantApplicationRow) {
 /** Use backend-supplied market origins, never construct domains from slugs. */
 export async function readMarketApplications(service: VendorService) {
   const websites = new Map<string, string>();
+  const financialApplications = new Map<string, ApplicantApplicationRow[]>();
+  const automaticPaymentMarkets = new Set<string>();
   const applications = new Map<
     string,
     MarketApplicationSummary & { rank: number }
@@ -48,7 +50,12 @@ export async function readMarketApplications(service: VendorService) {
     !service.applications ||
     !mayCommand(service.context, 'ManageOwnMarketParticipation')
   )
-    return { websites, applications };
+    return {
+      websites,
+      applications,
+      financialApplications,
+      automaticPaymentMarkets,
+    };
   try {
     let skip = 0;
     while (true) {
@@ -56,8 +63,15 @@ export async function readMarketApplications(service: VendorService) {
         vendorId: Number(service.vendorId),
         skip,
       });
+      for (const id of page.automaticPaymentMarketIds ?? [])
+        automaticPaymentMarkets.add(String(id));
       for (const row of [...page.drafts, ...page.items]) {
         const market = String(row.marketId);
+        if (row.hasFinancialAgreement) {
+          const rows = financialApplications.get(market) ?? [];
+          rows.push(row);
+          financialApplications.set(market, rows);
+        }
         const url = safeStorefrontUrl(row.origin);
         if (url && row.current) websites.set(market, url);
         const rank = applicationRank(row);
@@ -72,10 +86,22 @@ export async function readMarketApplications(service: VendorService) {
       skip += page.items.length;
       if (!page.items.length || skip >= page.totalItems) break;
     }
-  } catch {
+  } catch (error) {
     /* Optional website and application metadata must not block memberships. */
+    return {
+      websites,
+      applications,
+      financialApplications,
+      automaticPaymentMarkets,
+      financialApplicationsError: safeError(error),
+    };
   }
-  return { websites, applications };
+  return {
+    websites,
+    applications,
+    financialApplications,
+    automaticPaymentMarkets,
+  };
 }
 
 /** Membership, scheduled date and participation remain separate authorities. */

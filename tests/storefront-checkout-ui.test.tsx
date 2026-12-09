@@ -8,7 +8,11 @@ import {
   within,
 } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
-import type { CheckoutView, PublicCart } from '@market/api';
+import {
+  createCheckoutApi,
+  type CheckoutView,
+  type PublicCart,
+} from '@market/api';
 import type {
   StripePaymentElements,
   StripePaymentFactory,
@@ -108,6 +112,53 @@ function fill() {
   });
 }
 describe('market checkout review', () => {
+  it('keeps guest checkout on contact details when the email is unavailable', async () => {
+    const checkout = createCheckoutApi({
+      endpoint: 'http://localhost/shop-api',
+      channelToken: 'fixture',
+      fetch: vi.fn().mockResolvedValue(
+        new Response(
+          JSON.stringify({
+            errors: [
+              {
+                message: 'CHECKOUT_CONTACT_UNAVAILABLE',
+                extensions: { code: 'USER_INPUT_ERROR' },
+              },
+            ],
+          }),
+        ),
+      ),
+    });
+    vi.mocked(shopCall).mockImplementation(async (_id, action, input) => {
+      if (action === 'checkout-contact') {
+        await checkout.contact(input as Parameters<typeof checkout.contact>[0]);
+      }
+      return undefined as never;
+    });
+    render(<Checkout storefrontId="5" initial={view} />);
+    fireEvent.change(screen.getByLabelText(/^First name/), {
+      target: { value: 'Sam' },
+    });
+    fireEvent.change(screen.getByLabelText(/^Last name/), {
+      target: { value: 'Test' },
+    });
+    fireEvent.change(screen.getByLabelText(/^Email/), {
+      target: { value: 'dashboard@example.test' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Continue to pickup' }));
+    expect(
+      await screen.findByText(/Enter a different email address for your order/),
+    ).toBeVisible();
+    expect(screen.getByLabelText(/^Email/)).toHaveValue(
+      'dashboard@example.test',
+    );
+    expect(
+      vi
+        .mocked(shopCall)
+        .mock.calls.some(([, action]) => action === 'checkout-pickup'),
+    ).toBe(false);
+  });
+
   it('shows each saved pickup choice, including free pickup', async () => {
     window.history.replaceState(null, '', '/checkout?step=Pickup');
     const initial: CheckoutView = {

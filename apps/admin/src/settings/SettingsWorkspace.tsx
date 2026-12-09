@@ -4,6 +4,7 @@ import { hasPermission } from '@market/auth';
 import {
   notificationsHref,
   mayCommand,
+  mayMarketCommand,
   settingsHref,
   settingsView,
   settingsViewAllowed,
@@ -25,6 +26,10 @@ import { Payments } from '../management/payments';
 import { Pos } from '../management/pos';
 import { PlatformIntegrations } from '../management/platform';
 import { MarketSettings } from '../market/settings';
+import {
+  MarketPaymentArrangementSettings,
+  paymentArrangementHeading,
+} from '../market/phase14/PaymentArrangementSettings';
 import type { VendorService } from '../vendor/service';
 import type { MarketService } from '../market/service';
 import type { ManagementService } from '../management/service';
@@ -79,6 +84,12 @@ export function SettingsWorkspace({
 }) {
   const scope = context.scope;
   const notifications = vendor?.notifications ?? market?.notifications;
+  const marketPayments = hasPermission(
+    context.permissions,
+    'ReadOwnMarketApplications',
+  )
+    ? market?.phase14
+    : undefined;
   const stripe =
     !!management && hasPermission(context.permissions, 'ReadOwnPaymentAccount');
   const inPerson =
@@ -95,7 +106,7 @@ export function SettingsWorkspace({
     market: !!market,
     notifications: !!notifications,
     taxes: !!vendor,
-    payments: stripe || (inPerson && showInPersonProviders),
+    payments: !!marketPayments || stripe || (inPerson && showInPersonProviders),
     pos: !!management,
     integrations: !!management,
   };
@@ -203,11 +214,40 @@ export function SettingsWorkspace({
         )}
         {view === 'payments' && (
           <>
-            {vendor && context.permissions.includes('ReadOwnPaymentAccount') && (
-              <SettingsPanel icon="percent" title="Online payment fee settings" module="vendor-workspace">
-                <PreorderFeeSettings key={connection?.channelToken} service={vendor} />
+            {market && marketPayments && (
+              <SettingsPanel
+                icon="tag"
+                title={paymentArrangementHeading}
+                module="market-workspace"
+              >
+                <MarketPaymentArrangementSettings
+                  key={market.readKey}
+                  api={marketPayments}
+                  marketId={market.marketId}
+                  canManage={mayMarketCommand(
+                    context,
+                    'ManageOwnMarketApplications',
+                  )}
+                  canSchedule={
+                    mayMarketCommand(context, 'ManageOwnMarketApplications') &&
+                    mayMarketCommand(context, 'ManageOwnMarketBilling')
+                  }
+                />
               </SettingsPanel>
             )}
+            {vendor &&
+              context.permissions.includes('ReadOwnPaymentAccount') && (
+                <SettingsPanel
+                  icon="percent"
+                  title="Online payment fee settings"
+                  module="vendor-workspace"
+                >
+                  <PreorderFeeSettings
+                    key={connection?.channelToken}
+                    service={vendor}
+                  />
+                </SettingsPanel>
+              )}
             {stripe && (
               <SettingsPanel
                 icon="credit-card"

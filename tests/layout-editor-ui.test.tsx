@@ -11,6 +11,7 @@ import type { ComponentProps } from 'react';
 import type { MapElement } from '@market/api';
 import { LayoutEditor } from '../apps/admin/src/market/phase14/Layouts';
 import type { MapCanvas } from '../packages/ui/src/map/MapCanvas';
+import { boothTypeFixture } from './fixtures/phase15b-data';
 import { managerData } from './fixtures/market-dashboard-data';
 
 const canvas = vi.hoisted(() => ({
@@ -42,10 +43,15 @@ const decoration = (
 function editor(
   elements?: MapElement[],
   media?: ComponentProps<typeof LayoutEditor>['media'],
+  createBoothType?: ComponentProps<typeof LayoutEditor>['createBoothType'],
 ) {
   const data = managerData();
+  data.boothCategories = [boothTypeFixture(), boothTypeFixture(42, 'Free', 0)];
   const version = { ...data.layoutVersions![0]!, status: 'DRAFT' as const };
-  if (elements) data.assignments = [];
+  if (elements) {
+    data.assignments = [];
+    data.spaces = [];
+  }
   if (elements)
     version.definition = {
       ...version.definition,
@@ -61,67 +67,109 @@ function editor(
       canManage
       occurrenceId={101}
       media={media}
+      createBoothType={createBoothType}
     />,
   );
   return { run, version };
 }
 
-test('booth placement formats a price and reuses it for future standard and double booths', async () => {
+test('selected default type persists on standard and double booths without prices in the payload', async () => {
   const { run } = editor([]);
+  const defaults = screen.getByLabelText('Default booth type');
+  fireEvent.change(defaults, { target: { value: '41' } });
   fireEvent.click(screen.getByRole('button', { name: 'Add booth' }));
-  const dialog = screen.getByRole('dialog', {
-    name: 'Set default price for this booth',
-  });
-  const price = within(dialog).getByLabelText('Default price');
-  expect(price.parentElement).toHaveTextContent('$');
-  fireEvent.change(price, { target: { value: '25.5' } });
-  fireEvent.blur(price);
-  expect(price).toHaveValue('25.50');
-  fireEvent.click(
-    within(dialog).getByLabelText('Use this price for all future booths'),
-  );
-  fireEvent.submit(price.closest('form')!);
   fireEvent.click(screen.getByRole('button', { name: 'Add double booth' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Add booth' }));
+  expect(screen.queryByLabelText('Booth fee')).toBeNull();
   expect(
-    screen.queryByRole('dialog', { name: 'Set default price for this booth' }),
-  ).not.toBeInTheDocument();
-  expect(canvas.props.definition.elements).toHaveLength(3);
+    screen.queryByRole('button', { name: 'Create booth type' }),
+  ).toBeNull();
   await act(async () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save layout' }));
   });
-  const savedSpaces = run.mock.calls[0]![0].data.spaces;
-  const spaces = canvas.props.definition.elements.map(
-    (element) => savedSpaces[element.id],
-  );
-  expect(spaces).toHaveLength(3);
-  expect(spaces).toEqual(
-    expect.arrayContaining([
-      expect.objectContaining({ feeMinor: 2550, widthFeet: 10 }),
-      expect.objectContaining({ feeMinor: 2550, widthFeet: 20 }),
-    ]),
-  );
+  const saved = run.mock.calls[0]![0].data.spaces;
+  expect(canvas.props.definition.elements.map((e) => saved[e.id])).toEqual([
+    expect.objectContaining({ pricingCategoryId: 41, widthFeet: 10 }),
+    expect.objectContaining({ pricingCategoryId: 41, widthFeet: 20 }),
+  ]);
   expect(
-    spaces.every((space) => (space as { feeMinor: number }).feeMinor === 2550),
+    Object.values(saved).every(
+      (space) => !Object.hasOwn(space as object, 'feeMinor'),
+    ),
   ).toBe(true);
 });
 
-test('without opting in, each booth asks for a price and accepts zero', () => {
-  editor([]);
+test('inline copy selects an independent type and keeps unsaved layout edits', async () => {
+  const create = vi.fn(async () => boothTypeFixture(43, 'Standard Plus', 4500));
+  const { run } = editor([], undefined, create);
+  fireEvent.change(screen.getByLabelText('Default booth type'), {
+    target: { value: '42' },
+  });
   fireEvent.click(screen.getByRole('button', { name: 'Add booth' }));
-  let price = screen.getByLabelText('Default price');
-  fireEvent.change(price, { target: { value: '0' } });
-  fireEvent.submit(price.closest('form')!);
-  fireEvent.click(screen.getByRole('button', { name: 'Add double booth' }));
+  const type = screen.getByLabelText('Booth type', { exact: true });
+  expect(type).toHaveValue('42');
   expect(
-    screen.getByRole('dialog', { name: 'Set default price for this booth' }),
+    within(type).getByRole('option', { name: /Free.*0\.00/i }),
   ).toBeInTheDocument();
-  price = screen.getByLabelText('Default price');
-  expect(price).toHaveValue('');
-  fireEvent.change(price, { target: { value: '10' } });
-  fireEvent.submit(price.closest('form')!);
-  fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
-  expect(canvas.props.definition.elements).toHaveLength(1);
+  fireEvent.change(
+    screen.getByLabelText('Description', { selector: 'input' }),
+    { target: { value: 'Keep this edit' } },
+  );
+  const createHere = () =>
+    fireEvent.click(
+      screen.getAllByRole('button', { name: 'Create booth type' }).at(-1)!,
+    );
+  createHere();
+  fireEvent.click(
+    within(screen.getByRole('dialog', { name: 'Create booth type' })).getByRole(
+      'button',
+      { name: 'Cancel' },
+    ),
+  );
+  await waitFor(() =>
+    expect(
+      screen.queryByRole('dialog', { name: 'Create booth type' }),
+    ).toBeNull(),
+  );
+  expect(type).toHaveValue('42');
+  createHere();
+  const dialog = within(
+    screen.getByRole('dialog', { name: 'Create booth type' }),
+  );
+  fireEvent.change(dialog.getByLabelText('Copy settings from'), {
+    target: { value: '41' },
+  });
+  expect(dialog.getByLabelText('Width (feet, optional)')).toHaveValue(10);
+  expect(dialog.getByLabelText('Description')).toHaveValue('Shaded footprint');
+  fireEvent.change(dialog.getByLabelText('Name'), {
+    target: { value: 'Standard Plus' },
+  });
+  fireEvent.change(dialog.getByLabelText('Price per market date (USD)'), {
+    target: { value: '45.00' },
+  });
+  fireEvent.click(dialog.getByRole('button', { name: 'Add booth type' }));
+  await waitFor(() => expect(type).toHaveValue('43'));
+  expect(create).toHaveBeenCalledWith({
+    name: 'Standard Plus',
+    description: 'Shaded footprint',
+    priceMinor: 4500,
+    currency: 'USD',
+    pricingBasis: 'PER_OCCURRENCE',
+    spaceRequirements: '',
+    widthFeet: 10,
+    depthFeet: 10,
+  });
+  expect(
+    within(type).getByRole('option', { name: /Standard · .*40\.00/ }),
+  ).toHaveValue('41');
+  await act(async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Save layout' }));
+  });
+  expect(Object.values(run.mock.calls[0]![0].data.spaces)).toEqual([
+    expect.objectContaining({
+      pricingCategoryId: 43,
+      description: 'Keep this edit',
+    }),
+  ]);
 });
 
 test('tool groups preserve insertion and open the requested smart tool directly', () => {

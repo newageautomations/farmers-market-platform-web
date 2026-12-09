@@ -24,6 +24,33 @@
 .assignment-rental > :is(.ops-field, .field, p) {
   margin: 0;
 }
+/* Additional rentals: the compact Farmstand DDN-03 disclosure (the
+   `farmstand-controls` geometry values), set on the disclosure itself so the
+   card's labels and fields keep their presentation, with clear space above
+   the Confirm button. The repeated class outranks the dialogs' card-child
+   margin resets. */
+.assignment-rentals-more.assignment-rentals-more.ui-disclosure {
+  --ui-disclosure-border-color: color-mix(
+    in srgb,
+    var(--brand-primary) 16%,
+    var(--brand-surface)
+  );
+  --ui-disclosure-radius: 8px;
+  --ui-disclosure-summary-padding: 9px 12px;
+  --ui-disclosure-content-padding: 12px;
+  --ui-disclosure-hover-background: color-mix(
+    in srgb,
+    var(--brand-primary) 7%,
+    var(--brand-surface)
+  );
+  margin: 0 0 10px;
+}
+.assignment-rentals-more.assignment-rentals-more > summary {
+  min-height: 0;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.5;
+}
 .assignment-rental-requested,
 .assignment-rentals-none {
   margin: 0;

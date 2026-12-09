@@ -3,7 +3,10 @@ import { Alert, Dialog, UtilityIcon } from '@market/ui';
 import { FarmstandButton } from '@market/ui/farmstand';
 import type {
   AppError,
+  AutomaticCollectionPreview,
+  AutomaticCollectionResult,
   BoothInvoice,
+  MarketOperationsApi,
   MarketOperationsData,
   OperationsCommand,
 } from '@market/api';
@@ -12,6 +15,8 @@ import { StatusBadge, date } from '../presentation';
 import { moneyLabel } from './common';
 import { InvoiceHistory } from './InvoiceHistory';
 import { InvoiceTable } from './InvoiceTable';
+import { ManagerAdditionalCharges } from './AdditionalCharges';
+import { AutomaticCollectionReview, collectionReason, useAutomaticCollection } from './AutomaticCollection';
 import {
   AdjustAction,
   CancelAction,
@@ -19,6 +24,7 @@ import {
   MoneyRows,
   PaymentAction,
   RefundAction,
+  ReminderAction,
   VoidAction,
   outstanding,
   refundablePayments,
@@ -27,7 +33,15 @@ import {
 import './booth-invoices.css';
 
 type View =
-  'details' | 'payment' | 'adjust' | 'refund' | 'cancel' | 'issue' | 'void';
+  | 'details'
+  | 'collect'
+  | 'payment'
+  | 'adjust'
+  | 'refund'
+  | 'cancel'
+  | 'issue'
+  | 'void'
+  | 'reminder';
 type Outcome = {
   ok: boolean;
   title: string;
@@ -45,6 +59,8 @@ export function InvoiceDialog({
   canManage,
   error,
   occurrence,
+  collectionApi,
+  onCollection,
   onClose,
 }: {
   invoice: BoothInvoice;
@@ -56,6 +72,8 @@ export function InvoiceDialog({
   error?: AppError | null;
   /** Market date label, when the caller knows it. */
   occurrence?: string;
+  collectionApi?: MarketOperationsApi;
+  onCollection?: (result: AutomaticCollectionResult) => void;
   onClose: () => void;
 }) {
   const [view, setView] = useState<View>('details'),
@@ -64,6 +82,7 @@ export function InvoiceDialog({
     lock = useRef(false),
     root = useRef<HTMLDivElement>(null),
     heading = useRef<HTMLHeadingElement>(null);
+  const [reviewed, setReviewed] = useState<AutomaticCollectionPreview>();
   const capture = useWizardDialogHeight(root, `${view}:${!!outcome}`);
   const go = (next: View) => {
     capture();
@@ -106,6 +125,8 @@ export function InvoiceDialog({
   const status = i.billingStatus ?? i.status;
   const refundable = refundablePayments(i, payments).length > 0;
   const open = i.status === 'OPEN';
+  const automatic = useAutomaticCollection(canManage && open && !reserved ? collectionApi : undefined, { invoiceId: i.id });
+  const preview = automatic.data?.[0];
   const actionProps = { invoice: i, busy, submit, onBack: () => go('details') };
   return (
     <Dialog
@@ -203,11 +224,20 @@ export function InvoiceDialog({
                   <dd key={due}>{moneyLabel(Math.max(0, due), i.currency)}</dd>
                 </div>
               </dl>
+              {i.agreementId != null && (
+                <p className="booth-invoice-agreement">
+                  Billed from the vendor&apos;s accepted booth fee agreement.
+                  Its booth and rental charges use the agreed prices.
+                </p>
+              )}
               {reserved && (
                 <Alert severity="info">
                   A payment or refund is processing or needs reconciliation.
                   Changes and new payments are unavailable until it is resolved.
                 </Alert>
+              )}
+              {preview?.reason && !reserved && (
+                <Alert severity="info">{collectionReason(preview.reason)}</Alert>
               )}
               {i.status === 'CANCEL_PENDING' && (
                 <Alert severity="info">
@@ -285,6 +315,15 @@ export function InvoiceDialog({
                 payments={payments}
                 collections={collections}
               />
+              {collectionApi && canManage && i.agreementId && (
+                <ManagerAdditionalCharges
+                  api={collectionApi}
+                  assignmentId={i.assignmentId}
+                  occurrenceId={i.occurrenceId}
+                  onChanged={automatic.refresh}
+                  invoiceApprovalOnly
+                />
+              )}
               {canManage && (
                 <div className="ui-actions ui-modal-actions booth-invoice-actions">
                   {i.status === 'DRAFT' && (
@@ -327,20 +366,41 @@ export function InvoiceDialog({
                         Refund payment
                       </FarmstandButton>
                     )}
+                  {open && !reserved && !!i.dueAt && due > 0 && (
+                    <FarmstandButton
+                      variant="secondary"
+                      onClick={() => go('reminder')}
+                    >
+                      Review reminder
+                    </FarmstandButton>
+                  )}
                   {open && !reserved && (
-                    <FarmstandButton onClick={() => go('payment')}>
+                    <FarmstandButton variant={preview?.previewKey ? 'secondary' : 'primary'} onClick={() => go('payment')}>
                       Record payment
                     </FarmstandButton>
                   )}
+                  {preview?.previewKey && <FarmstandButton onClick={() => { setReviewed(preview); go('collect'); }}>Review collection</FarmstandButton>}
                 </div>
               )}
             </>
           )}
           {view === 'payment' && <PaymentAction {...actionProps} />}
+          {view === 'collect' && reviewed && collectionApi && (
+            <AutomaticCollectionReview api={collectionApi} target={{ invoiceId: i.id }} preview={reviewed} onBusy={setBusy}
+              onBack={() => { automatic.refresh(); go('details'); }}
+              onResult={(result) => { onCollection?.(result); onClose(); }} />
+          )}
           {view === 'adjust' && <AdjustAction {...actionProps} />}
           {view === 'cancel' && <CancelAction {...actionProps} />}
           {view === 'issue' && <IssueAction {...actionProps} />}
           {view === 'void' && <VoidAction {...actionProps} />}
+          {view === 'reminder' && (
+            <ReminderAction
+              invoice={i}
+              run={run}
+              onBack={() => go('details')}
+            />
+          )}
           {view === 'refund' && (
             <RefundAction
               {...actionProps}

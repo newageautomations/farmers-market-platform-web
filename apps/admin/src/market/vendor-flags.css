@@ -1,0 +1,97 @@
+.vendor-flag-indicator {
+  display: inline-flex;
+  white-space: nowrap;
+}
+.vendor-flag-indicator > span {
+  gap: 0.3rem;
+}
+.vendor-flag-indicator .farmstand-icon {
+  width: 0.85em;
+  height: 0.85em;
+}
+.vendor-flag-glyph {
+  display: inline-flex;
+  vertical-align: middle;
+  color: var(--brand-muted);
+}
+.vendor-flag-glyph[data-status='GREEN'] {
+  color: var(--status-success-fg);
+}
+.vendor-flag-glyph[data-status='RED'],
+.vendor-flag-indicator > .vendor-flag-orange {
+  color: #ad4d14;
+}
+.vendor-flag-glyph[data-status='BLACK'] {
+  color: var(--status-danger-fg);
+}
+.vendor-flag-control {
+  display: contents;
+}
+.vendor-flag-hover {
+  display: inline-flex;
+  flex: none;
+  vertical-align: middle;
+}
+.vendor-flag-hover .ui-tooltip-surface {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  max-width: min(25rem, calc(100vw - 16px));
+  max-height: calc(100vh - 16px);
+  overflow: auto;
+}
+.farmstand-button.vendor-flag-trigger.ui-button {
+  width: 24px;
+  height: 24px;
+  min-width: 24px;
+  min-height: 24px;
+  padding: 0;
+  margin: 0;
+}
+.vendor-flag-select {
+  position: relative;
+}
+.vendor-flag-select [role='option'] .vendor-flag-glyph,
+.vendor-flag-select option .vendor-flag-glyph,
+.vendor-flag-select selectedcontent .vendor-flag-glyph {
+  margin-inline-end: 0.45rem;
+}
+.vendor-flag-select-fallback {
+  position: relative;
+}
+.vendor-flag-select-fallback .market-search-select-control input {
+  padding-inline-start: 2.2rem;
+}
+.vendor-flag-select-fallback > .vendor-flag-glyph {
+  position: absolute;
+  inset-inline-start: 0.75rem;
+  inset-block-end: 0.8rem;
+  pointer-events: none;
+}
+.vendor-flag-content,
+.vendor-flag-content form,
+.vendor-flag-history {
+  display: grid;
+  gap: 0.7rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.vendor-flag-match {
+  display: block;
+}
+.vendor-flag-match p,
+.vendor-flag-history p {
+  margin: 0.3rem 0;
+  white-space: pre-wrap;
+}
+.vendor-flag-history small {
+  display: block;
+}
+.vendor-flag-history a,
+.vendor-flag-match li a {
+  margin-inline-start: 0.5rem;
+}
+/* Phase G.3 derived flag: updated financial terms are outstanding. */
+.vendor-flag-glyph[data-status='YELLOW'] {
+  color: #ffdf00;
+  filter: drop-shadow(0 0 0.65px #5a4913);
+}

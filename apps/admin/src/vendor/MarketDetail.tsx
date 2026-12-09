@@ -5,6 +5,9 @@ import { mayCommand, settingsHref } from '@market/admin-core';
 import { hasPermission } from '@market/auth';
 import {
   AppError,
+  usesSavedCard,
+  type ApplicantApplicationDetail,
+  type ApplicantApplicationsApi,
   type PreorderInput,
   type VendorBoothAssignment,
 } from '@market/api';
@@ -57,6 +60,16 @@ import '@market/ui/workspace-records.css';
 import '@market/ui/workspace.css';
 import './market-detail.css';
 import { usePhoneRecords } from '../market/mobile';
+import { VendorBoothFees } from './application-booth-fees';
+import { MembershipPaymentMethod } from './MembershipPaymentMethod';
+import {
+  VendorAdditionalCharges,
+  type VendorChargeState,
+} from '../market/phase14/AdditionalCharges';
+import {
+  useBoothFeesAnchor,
+  useRefreshBoothFeesOnFocus,
+} from './membership-agreements';
 
 /**
  * Vendor market page. Composes the application-detail panels and overview
@@ -77,10 +90,15 @@ export function MarketDetailPage({
   id: string;
 }) {
   const read = useCallback(() => readMarketDetail(service, id), [service, id]);
-  const query = useRead(`market-detail:${id}`, read, true, {
+  const query = useRead(`market-detail:${service.vendorId}:${id}`, read, true, {
     retainPreviousData: true,
   });
-  const detail = query.data;
+  useRefreshBoothFeesOnFocus(query.refresh);
+  const detail =
+    query.data?.state.membership.id === id &&
+    String(query.data.state.membership.vendorId) === String(service.vendorId)
+      ? query.data
+      : undefined;
   return (
     <div className="application-detail market-detail">
       <FarmstandLink
@@ -179,6 +197,13 @@ function MarketDetailContent({
       </FarmstandPanel>
       <div className="application-detail-columns">
         <div className="application-detail-main">
+          {can && detail.automaticPayments && service.applications && (
+            <MembershipAgreements
+              api={service.applications}
+              detail={detail}
+              refreshMembership={refresh}
+            />
+          )}
           {state.membership.market.ownerVendorId ? (
             <div className="ui-actions">
               {can && (
@@ -251,6 +276,121 @@ function MarketDetailContent({
         can={can}
       />
     </>
+  );
+}
+
+function MembershipAgreements({
+  api,
+  detail,
+  refreshMembership,
+}: {
+  api: ApplicantApplicationsApi;
+  detail: MarketDetail;
+  refreshMembership: () => void;
+}) {
+  const { id, marketId, vendorId } = detail.state.membership;
+  const [agreementRevision, setAgreementRevision] = useState(0);
+  // One-shot, in-memory: set by a successful acceptance that still needs payment authorization, cleared
+  // once the payment panel opens its dialog for those terms (or finds them already authorized).
+  const [authorizeAccepted, setAuthorizeAccepted] = useState<string>();
+  const loadSeries = useCallback(
+    () =>
+      api.command<
+        | (Pick<
+            ApplicantApplicationDetail,
+            | 'id'
+            | 'financial'
+            | 'financialAcceptance'
+            | 'vendorChannelId'
+            | 'definition'
+          > & { additionalCharges?: VendorChargeState })
+        | null
+      >('MEMBERSHIP_FINANCIAL_READ', {
+        membershipId: Number(id),
+        vendorId: Number(vendorId),
+      }),
+    [api, id, vendorId],
+  );
+  const series = useRead(
+    `vendor-membership-series:${marketId}:${vendorId}:${id}`,
+    loadSeries,
+    true,
+    { retainPreviousData: true },
+  );
+  useRefreshBoothFeesOnFocus(series.refresh);
+  useBoothFeesAnchor(!!series.data);
+  const seriesFinancial = series.data?.financial;
+  const hasSeries = !!(
+    seriesFinancial &&
+    (seriesFinancial.pending || seriesFinancial.versions.length)
+  );
+  return (
+    <div className="application-detail-main" id="booth-fees">
+      {series.data?.additionalCharges && (
+        <VendorAdditionalCharges
+          api={api}
+          membershipId={id}
+          vendorId={vendorId}
+          initial={series.data.additionalCharges}
+          onChanged={(result) => {
+            series.refresh();
+            setAgreementRevision((revision) => revision + 1);
+            if (result.futureAgreement?.status === 'ACCEPTED')
+              setAuthorizeAccepted(result.futureAgreement.contentHash);
+          }}
+        />
+      )}
+      <ReadState
+        loading={!series.data && series.loading}
+        error={series.error}
+        retry={series.refresh}
+        skeleton="detail"
+        label="Loading booth fees and agreements"
+      />
+      {usesSavedCard(seriesFinancial?.current?.terms) && (
+        <MembershipPaymentMethod
+          api={api}
+          id={id}
+          vendorId={vendorId}
+          agreementRevision={agreementRevision}
+          autoOpen={authorizeAccepted}
+          onAutoOpenHandled={() => setAuthorizeAccepted(undefined)}
+          // Authorizing activates the accepted terms server-side: re-read them so
+          // the fees show as in effect instead of awaiting authorization.
+          onAuthorized={() => {
+            series.refresh();
+            refreshMembership();
+          }}
+          collapsible
+        />
+      )}
+      {series.data && hasSeries && (
+        <VendorBoothFees
+          detail={{
+            ...series.data,
+            id: seriesFinancial?.proposalSubmissionId ?? series.data.id,
+          }}
+          title="Booth fees and agreements"
+          membership
+          membershipSeries={seriesFinancial?.proposalSubmissionId == null}
+          api={api}
+          onChanged={() => {
+            series.refresh();
+            setAgreementRevision((revision) => revision + 1);
+          }}
+          onAccepted={setAuthorizeAccepted}
+          paymentHolder={{ kind: 'membership', id, vendorId }}
+        />
+      )}
+      {series.data && !hasSeries && (
+        <Panel icon={{ farmstand: 'tag' }} title="Booth fees and agreements">
+          <p className="application-detail-empty">
+            This membership needs booth fee setup. Your market will let you know
+            when fees are ready for the business owner to review.
+          </p>
+        </Panel>
+      )}
+    </div>
   );
 }
 

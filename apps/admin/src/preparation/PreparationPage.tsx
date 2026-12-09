@@ -18,11 +18,11 @@ import {
   Alert,
   Badge,
   Card,
-  Checkbox,
   Dialog,
   Field,
   Input,
   Textarea,
+  CheckboxOption,
 } from '@market/ui';
 import {
   FarmstandButton,
@@ -503,13 +503,12 @@ export function PreparationPage({
                   placeholder="Search vendors"
                   aria-label="Search vendors"
                 />
-                <label>
-                  <Checkbox
-                    checked={attention}
-                    onChange={(e) => setAttention(e.target.checked)}
-                  />{' '}
+                <CheckboxOption
+                  checked={attention}
+                  onChange={(e) => setAttention(e.target.checked)}
+                >
                   Needs attention only
-                </label>
+                </CheckboxOption>
               </div>
               <FarmstandTable
                 label="Vendor preparation readiness"
@@ -643,19 +642,18 @@ export function PreparationPage({
                     const index = data.tasks.indexOf(task);
                     return (
                       <li key={task.id}>
-                        <label>
-                          <Checkbox
-                            checked={!!task.completedAt}
-                            onChange={(e) =>
-                              void run({
-                                action: 'COMPLETE',
-                                taskId: task.id,
-                                complete: e.target.checked,
-                              })
-                            }
-                          />{' '}
+                        <CheckboxOption
+                          checked={!!task.completedAt}
+                          onChange={(e) =>
+                            void run({
+                              action: 'COMPLETE',
+                              taskId: task.id,
+                              complete: e.target.checked,
+                            })
+                          }
+                        >
                           {task.title}
-                        </label>
+                        </CheckboxOption>
                         {task.completedAt && (
                           <small>
                             Completed{' '}

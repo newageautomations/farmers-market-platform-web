@@ -7,6 +7,7 @@ import { ApplicationInformationReview } from './ApplicationInformationReview';
 import { buttonClassName } from '@market/ui/presentation';
 import { useEffect, useRef, useState } from 'react';
 import { RequestedDates } from './RequestedDates';
+import { BoothFeesPanel, type PreviewFinancialTerms } from './BoothFees';
 import type {
   ApplicationSubmission,
   MarketOperationsData,
@@ -45,6 +46,7 @@ export function ApplicationReview({
   canManage,
   canConfirmDates = false,
   canBilling = false,
+  canReadInvoices = false,
   canRequestDocuments = false,
   onSaved,
   onBusy,
@@ -52,6 +54,7 @@ export function ApplicationReview({
   onDirty,
   runBatch,
   page = false,
+  previewTerms,
 }: {
   submission: ApplicationSubmission;
   data: MarketOperationsData;
@@ -59,6 +62,7 @@ export function ApplicationReview({
   canManage: boolean;
   canConfirmDates?: boolean;
   canBilling?: boolean;
+  canReadInvoices?: boolean;
   canRequestDocuments?: boolean;
   onRefresh?: () => void;
   onSaved: () => void;
@@ -67,6 +71,8 @@ export function ApplicationReview({
   /** Runs several commands with one refresh at the end (date decisions). */
   runBatch?: (commands: OperationsCommand[]) => Promise<boolean[]>;
   page?: boolean;
+  /** Phase G.3: the server's review of financial terms before a manager sends them. */
+  previewTerms?: PreviewFinancialTerms;
 }) {
   const [status, setStatus] = useState(s.status),
     [notes, setNotes] = useState(s.managerNotes),
@@ -217,6 +223,7 @@ export function ApplicationReview({
             />
           </div>
           {datesPanel()}
+          {boothFeesPanel()}
           {historyDropdown()}
         </div>
         <aside
@@ -277,6 +284,7 @@ export function ApplicationReview({
     return (
       <div className="application-review-inspector">
         {datesPanel()}
+        {boothFeesPanel()}
         {documentsPanel()}
         {requestsDropdown()}
         {historyDropdown()}
@@ -307,6 +315,20 @@ export function ApplicationReview({
           runBatch={batch}
         />
       </Panel>
+    );
+  }
+  function boothFeesPanel() {
+    return (
+      <BoothFeesPanel
+        submission={s}
+        data={data}
+        canManage={canManage}
+        busy={busy || requestDirty}
+        run={relatedCommand}
+        refresh={onSaved}
+        canReadInvoices={canReadInvoices}
+        previewTerms={previewTerms}
+      />
     );
   }
   function documentsPanel() {

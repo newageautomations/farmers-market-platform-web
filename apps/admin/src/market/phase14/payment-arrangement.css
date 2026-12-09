@@ -1,0 +1,23 @@
+/* Payment arrangement radios sit centered on the same line as their titles. */
+.payment-arrangement-choice {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 6px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.payment-arrangement-choice:hover:not(:has(input:disabled)) {
+  background: color-mix(in srgb, var(--brand-primary) 7%, var(--brand-surface));
+}
+
+.payment-arrangement-choice:has(input:disabled) {
+  cursor: not-allowed;
+}
+
+.payment-arrangement-choice input[type='radio'] {
+  margin: 0;
+  flex: none;
+  width: auto;
+}

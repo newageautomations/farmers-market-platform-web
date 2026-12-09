@@ -3429,6 +3429,7 @@ type Query {
   publicMarketApplication(slug: String): JSON!
   publicMarketApplications: JSON!
   publicMarketOccurrenceMap(occurrenceId: Int!): JSON!
+  marketApplicationFinancialQuote(input: JSON!): JSON!
   vendorStorefrontTaxonomy(categoryIds: [ID!], tagIds: [ID!]): JSON!
   vendorMarketAppearances: [VendorMarketAppearance!]!
   vendorPreorderOccurrences: [VendorPreorderOccurrence!]!
@@ -4110,6 +4111,7 @@ input MarketApplicationRentalRequest {
 }
 
 input MarketApplicationSubmissionInput {
+  paymentArrangementVersion: Int
   claimSecret: String
   accountAnswer: String!
   vendorId: Int
@@ -4120,6 +4122,10 @@ input MarketApplicationSubmissionInput {
   rentals: [MarketApplicationRentalRequest!]!
   idempotencyKey: String!
   acknowledgement: String
+  """
+  Phase C: { categoryId, offerHash, accept, acceptanceVersion } for forms that offer booth pricing.
+  """
+  financial: JSON
 }
 
 type VendorPreorderOccurrence {

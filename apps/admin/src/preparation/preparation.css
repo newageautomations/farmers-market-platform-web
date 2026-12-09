@@ -72,11 +72,6 @@
   padding-block: 1rem;
   border-bottom: 1px solid var(--brand-border, #d5dfd8);
 }
-.preparation-tasks label {
-  display: flex;
-  align-items: center;
-  gap: 0.625rem;
-}
 .preparation-templates {
   display: grid;
   gap: 1rem;

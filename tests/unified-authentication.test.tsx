@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import { safeAdminDestination } from '@market/config';
 import {
@@ -35,7 +35,10 @@ vi.mock('../apps/admin/src/account-login', async (importOriginal) => ({
   completePlatformAccountLogin: mocks.complete,
 }));
 import { AdminApp } from '../apps/admin/src/AdminApp';
-import { selectAuthorizedAccountContext } from '../apps/admin/src/account-login';
+import {
+  forgetWorkspaces,
+  selectAuthorizedAccountContext,
+} from '../apps/admin/src/account-login';
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -255,6 +258,142 @@ describe('React central entry ordering', () => {
     expect(
       screen.queryByLabelText(/password|username/i),
     ).not.toBeInTheDocument();
+  });
+});
+describe('workspace restoration on a full-page load', () => {
+  const endpoint = 'http://localhost:3000/admin-api';
+  // The dedicated assistant owner: three vendor and three market workspaces.
+  const vendors = ['103', '105', '107'];
+  const markets = ['104', '106', '108'];
+  const channels = [...vendors, ...markets].map((id) => ({
+    id,
+    code: id,
+    token: id,
+    permissions: vendors.includes(id)
+      ? ['ReadOwnVendorIdentity']
+      : ['ReadOwnMarket'],
+  }));
+  const restored = (id = vendors[0]!, principal = '161') =>
+    ({
+      status: 'authenticated',
+      user: { id: principal, identifier: 'owner@test.invalid', channels },
+      channel: channels.find((channel) => channel.id === id)!,
+    }) as SessionState;
+  const affiliations = (ids = [...vendors, ...markets]) => ({
+    platformAdministrator: false,
+    affiliations: ids.map((channelId) => ({
+      mode: vendors.includes(channelId) ? 'VENDOR' : 'MARKET_MANAGER',
+      channelId,
+    })),
+  });
+  /** A full-page load of `path`; resolves to the channel that was selected. */
+  async function load(path: string, principal = '161') {
+    window.history.replaceState(null, '', path);
+    mocks.restore.mockClear();
+    await selectAuthorizedAccountContext(
+      endpoint,
+      restored(undefined, principal),
+    );
+    return mocks.restore.mock.calls[0]![0] as string;
+  }
+  beforeEach(() => {
+    for (const mock of Object.values(mocks)) mock.mockReset();
+    mocks.contexts.mockResolvedValue(affiliations());
+    mocks.restore.mockImplementation(async (id?: string) => restored(id));
+  });
+  afterEach(() => {
+    window.sessionStorage.clear();
+    window.localStorage.clear();
+  });
+  it('stays closed when several workspaces match and none was ever opened', async () => {
+    await expect(load('/vendor/products')).rejects.toThrow();
+    expect(mocks.restore).not.toHaveBeenCalled();
+  });
+  it('keeps the opened workspace when deep routes without a channel are reloaded', async () => {
+    expect(await load('/vendor?channel=103&principal=161')).toBe('103');
+    for (const path of [
+      '/vendor/assistant',
+      '/vendor/products',
+      '/vendor/assistant?conversation=a',
+    ])
+      expect(await load(path)).toBe('103');
+  });
+  it('opens a copied address in a new tab on the same workspace', async () => {
+    await load('/vendor?channel=103');
+    window.sessionStorage.clear();
+    expect(await load('/vendor/assistant?conversation=a')).toBe('103');
+  });
+  it('lets each tab keep its own workspace, and a new tab take the latest', async () => {
+    await load('/vendor?channel=103');
+    const first = window.sessionStorage.getItem(
+      'platform-admin-workspace:161:VENDOR',
+    )!;
+    window.sessionStorage.clear();
+    await load('/vendor?channel=105');
+    window.sessionStorage.setItem('platform-admin-workspace:161:VENDOR', first);
+    expect(await load('/vendor/products')).toBe('103');
+    window.sessionStorage.clear();
+    // The reload above is now the latest use of a Vendor workspace.
+    expect(await load('/vendor/orders')).toBe('103');
+  });
+  it('remembers Vendor and Market separately across a switch and back', async () => {
+    await load('/vendor?channel=103');
+    await load('/market?channel=104');
+    expect(await load('/market/finances/invoices')).toBe('104');
+    expect(await load('/vendor/products')).toBe('103');
+    await load('/vendor?channel=105');
+    expect(await load('/vendor/products')).toBe('105');
+    expect(await load('/market/assistant')).toBe('104');
+  });
+  it('never uses memory for an address that names a workspace', async () => {
+    await load('/vendor?channel=103');
+    expect(await load('/vendor?channel=107')).toBe('107');
+    for (const path of [
+      '/vendor?channel=999',
+      '/vendor?channel=104',
+      '/vendor?channel=',
+      '/vendor?channel=103&principal=999',
+    ])
+      await expect(load(path)).rejects.toThrow();
+    expect(mocks.restore).not.toHaveBeenCalled();
+  });
+  it('does not substitute for a workspace the account can no longer open', async () => {
+    await load('/vendor?channel=103');
+    mocks.contexts.mockResolvedValue(affiliations(['105', '107']));
+    await expect(load('/vendor/products')).rejects.toThrow();
+    mocks.contexts.mockResolvedValue(affiliations(markets));
+    await expect(load('/vendor/products')).rejects.toThrow();
+    expect(mocks.restore).not.toHaveBeenCalled();
+  });
+  it('ignores another account and forgets everything on sign-out', async () => {
+    window.localStorage.setItem('unrelated', 'kept');
+    await load('/vendor?channel=103');
+    await expect(load('/vendor/products', '162')).rejects.toThrow();
+    forgetWorkspaces();
+    await expect(load('/vendor/products')).rejects.toThrow();
+    expect(window.localStorage.getItem('unrelated')).toBe('kept');
+  });
+  it('loads a copied assistant address without starting a new central sign-in', async () => {
+    await load('/vendor?channel=103');
+    window.sessionStorage.clear();
+    window.history.replaceState(null, '', '/vendor/assistant?conversation=a');
+    mocks.restore.mockClear();
+    mocks.complete.mockResolvedValue(undefined);
+    // Workspace reads after selection are outside this test and stay pending.
+    vi.spyOn(globalThis, 'fetch').mockReturnValue(new Promise(() => {}));
+    render(
+      <AdminApp
+        endpoint={endpoint}
+        accountOrigin="http://auth.platform.localhost:4321"
+      />,
+    );
+    await waitFor(() => expect(mocks.restore).toHaveBeenCalledWith('103'));
+    expect(
+      await screen.findByText('Loading your workspace'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Access restricted')).not.toBeInTheDocument();
+    expect(mocks.entry).not.toHaveBeenCalled();
+    expect(mocks.handoff).not.toHaveBeenCalled();
   });
 });
 describe('retired account bridge actions', () => {

@@ -17,3 +17,6 @@ query ApplicantApplications($input: JSON) {
 mutation ApplicantApplicationCommand($action: String!, $input: JSON!) {
   applicantApplicationCommand(action: $action, input: $input)
 }
+query MarketApplicationFinancialQuote($input: JSON!) {
+  marketApplicationFinancialQuote(input: $input)
+}

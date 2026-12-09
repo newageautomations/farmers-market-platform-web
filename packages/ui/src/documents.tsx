@@ -20,6 +20,7 @@ import {
   SearchSelect,
   Spinner,
   Tooltip,
+  CheckboxOption,
 } from './index';
 import { documentStatusTone } from './document-status';
 import { FarmstandIcon } from './farmstand';
@@ -108,15 +109,13 @@ export function MetadataFields({
           This request needs the document&apos;s expiration date.
         </p>
       ) : (
-        <label className="document-checkbox">
-          <input
-            type="checkbox"
-            name="noExpiration"
-            checked={noExpiration}
-            onChange={(e) => setNoExpiration(e.target.checked)}
-          />{' '}
+        <CheckboxOption
+          name="noExpiration"
+          checked={noExpiration}
+          onChange={(e) => setNoExpiration(e.target.checked)}
+        >
           This document does not expire
-        </label>
+        </CheckboxOption>
       )}
       <Field id={`${id}-expires`} label="Expiration date">
         <Input

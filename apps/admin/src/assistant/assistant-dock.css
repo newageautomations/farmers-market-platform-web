@@ -1,0 +1,74 @@
+/* Floating assistant placement and layout. Colors, borders and controls come from existing tokens
+   and shared components. Above the full-screen storefront editor (1200); native dialogs stay above. */
+.assistant-dock {
+  position: fixed;
+  right: max(16px, env(safe-area-inset-right));
+  bottom: max(16px, env(safe-area-inset-bottom));
+  z-index: 1250;
+}
+.assistant-dock .assistant-launcher {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  padding: 0;
+  border-radius: 50%;
+  box-shadow: 0 6px 20px rgb(0 0 0 / 18%);
+}
+.assistant-launcher svg {
+  width: 24px;
+  height: 24px;
+}
+.assistant-dock-frame[hidden] {
+  display: none;
+}
+.assistant-dock-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: min(25rem, calc(100vw - 32px));
+  height: min(38rem, calc(100dvh - 96px));
+  padding: 14px;
+  overflow: hidden;
+  box-shadow: 0 12px 40px rgb(0 0 0 / 20%);
+}
+.assistant-dock-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.assistant-dock-head h2 {
+  margin: 0 auto 0 0;
+  font-size: 16px;
+}
+.assistant-dock-chat,
+.assistant-dock-history {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+  overflow-y: auto;
+}
+.assistant-dock .assistant-transcript {
+  flex: 1;
+  align-content: start;
+  min-height: 8rem;
+  max-height: none;
+}
+.assistant-dock .assistant-history-list {
+  max-height: none;
+}
+.assistant-dock .assistant-composer {
+  margin-top: auto;
+}
+/* Editors keep their own bottom toolbar on small screens. */
+@media (max-width: 760px) {
+  .assistant-dock.over-editor {
+    bottom: calc(88px + env(safe-area-inset-bottom));
+  }
+  .assistant-dock.over-editor .assistant-dock-panel {
+    height: min(38rem, calc(100dvh - 168px));
+  }
+}

@@ -28,6 +28,7 @@ import {
   ApplicationFlow,
   applicationFlowSteps,
   Badge,
+  BoothCategoryChoice,
   Button,
   Checkbox,
   Dialog,
@@ -41,6 +42,7 @@ import {
   FarmstandButton,
   FarmstandIcon,
   FarmstandLink,
+  FarmstandPanel,
 } from '@market/ui/farmstand';
 import { platformName } from '@market/config';
 import { go } from '../../vendor/common';
@@ -71,9 +73,12 @@ import {
 } from './application-status';
 import '@market/ui/farmstand.css';
 import '@market/ui/application-flow.css';
+import '@market/ui/financial-terms.css';
 import '../../vendor/application-detail.css';
 import '../../vendor/loyalty-reward-wizard.css';
 import './applications.css';
+import { PaymentArrangementSelector } from './PaymentArrangementSettings';
+import { useRefreshBoothFeesOnFocus } from '../../vendor/membership-agreements';
 
 type Command = (c: OperationsCommand) => Promise<unknown>;
 const AUTOSAVE_DELAY = 800;
@@ -293,6 +298,7 @@ export function ApplicationBuilder({
   data,
   run,
   persist = run,
+  refreshArrangement,
   canManage,
 }: {
   /** Omitted for a new application that has not been saved yet. */
@@ -301,6 +307,7 @@ export function ApplicationBuilder({
   run: Command;
   /** Quiet command path for autosave; defaults to `run`. */
   persist?: Command;
+  refreshArrangement?: () => void;
   canManage: boolean;
 }) {
   const row = templateId
@@ -364,6 +371,7 @@ export function ApplicationBuilder({
       base={base}
       data={data}
       persist={persist}
+      refreshArrangement={refreshArrangement}
       canManage={canManage}
       backLink={backLink}
       onRestore={
@@ -386,6 +394,7 @@ function Builder({
   base,
   data,
   persist,
+  refreshArrangement,
   canManage,
   backLink,
   onRestore,
@@ -394,10 +403,23 @@ function Builder({
   base: ApplicationDefinition;
   data: MarketOperationsData;
   persist: Command;
+  refreshArrangement?: () => void;
   canManage: boolean;
   backLink: ReactNode;
   onRestore?: () => void;
 }) {
+  const refreshOnFocus = useCallback(
+    () => refreshArrangement?.(),
+    [refreshArrangement],
+  );
+  useRefreshBoothFeesOnFocus(refreshOnFocus, !!refreshArrangement);
+  const automatic =
+    data.paymentArrangement?.arrangement === 'AUTOMATIC_PAYMENTS';
+  const activeBoothIds = new Set(
+    data.boothCategories
+      ?.filter((category) => category.status === 'ACTIVE')
+      .map((category) => category.id),
+  );
   const editable =
     canManage && (!row || row.state === 'DRAFT' || row.state === 'PUBLISHED');
   const [name, setName] = useState(
@@ -406,6 +428,27 @@ function Builder({
   const [definition, setDefinition] = useState<ApplicationDefinition>(() =>
     structuredClone(base),
   );
+  const [openedAt] = useState(Date.now);
+  const futureDateIds = new Set(
+    data.occurrences
+      .filter(
+        (date) =>
+          date.status === 'scheduled' && Date.parse(date.startsAt) > openedAt,
+      )
+      .map((date) => date.id),
+  );
+  const boothIds = definition.boothCategoryIds ?? [];
+  const missingBoothSetup =
+    automatic &&
+    (!boothIds.length ||
+      boothIds.some((id) => !activeBoothIds.has(id)) ||
+      !definition.occurrenceIds.some((id) => futureDateIds.has(id)));
+  const published = row?.published?.definition;
+  const liveBoothSetupRequired =
+    automatic &&
+    published &&
+    (!(published.boothCategoryIds ?? []).some((id) => activeBoothIds.has(id)) ||
+      !published.occurrenceIds.some((id) => futureDateIds.has(id)));
   const [selected, setSelected] = useState('');
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(
     () => new Set(),
@@ -777,7 +820,7 @@ function Builder({
           {editable && (
             <FarmstandButton
               variant="primary"
-              disabled={issues.length > 0}
+              disabled={issues.length > 0 || missingBoothSetup}
               onClick={() => setPublishing(true)}
             >
               {row?.state === 'PUBLISHED' ? 'Publish changes' : 'Publish'}
@@ -831,6 +874,24 @@ function Builder({
               <li key={issue}>{issue}</li>
             ))}
           </ul>
+        </Alert>
+      )}
+      {data.paymentArrangement && (
+        <FarmstandPanel as="section" className="application-builder-payment">
+          <PaymentArrangementSelector
+            state={data.paymentArrangement}
+            canManage={canManage}
+            run={persist}
+            refresh={refreshArrangement}
+          />
+        </FarmstandPanel>
+      )}
+      {(liveBoothSetupRequired || (editable && missingBoothSetup)) && (
+        <Alert severity="warning">
+          {liveBoothSetupRequired &&
+            'This published application cannot accept submissions until booth fees are configured. '}
+          Select a future market date and at least one active booth type, remove
+          any retired booth types, then publish the application.
         </Alert>
       )}
       <div className="application-detail-columns application-builder-columns">
@@ -1349,6 +1410,16 @@ function PreviewPanel({
   const [checked, setChecked] = useState(false);
   const [now] = useState(() => Date.now());
   const [acknowledged, setAcknowledged] = useState(false);
+  const [booth, setBooth] = useState<number | null>(null);
+  const offered = (
+    data.paymentArrangement?.arrangement === 'AUTOMATIC_PAYMENTS'
+      ? (data.boothCategories ?? [])
+      : []
+  ).filter(
+    (c) =>
+      c.status === 'ACTIVE' &&
+      (definition.boothCategoryIds ?? []).includes(c.id),
+  );
   const application = {
     definition,
     occurrences: data.occurrences
@@ -1387,6 +1458,40 @@ function PreviewPanel({
     onDates: setDates,
     rentals,
     onRentals: setRentals,
+    // Vendors see the same booth choice; their fee review is priced by the
+    // server for their own dates and rentals, so the preview describes it.
+    trailing: offered.length
+      ? [
+          {
+            id: 'booth-fees',
+            title: 'Booth & fees',
+            complete: !!booth,
+            items: [
+              offered.find((c) => c.id === booth)?.name ??
+                'Choose a booth type',
+            ],
+            content: () => (
+              <>
+                <p className="application-flow-lead">
+                  Which booth type are you applying for? (required)
+                </p>
+                <BoothCategoryChoice
+                  categories={offered}
+                  value={booth}
+                  onChange={setBooth}
+                />
+                <p className="application-flow-note">
+                  Vendors then see their price per market for the booth and
+                  rentals they chose, in two closed dropdowns: Fees &amp; Taxes
+                  (including the online payment fee range) and Terms &amp;
+                  Conditions (your payment, cancellation and refund terms). They
+                  must agree to both before continuing.
+                </p>
+              </>
+            ),
+          },
+        ]
+      : [],
     leading: [
       {
         id: 'account',
@@ -1477,6 +1582,12 @@ function SettingsPanels({
   const rentals = (data.rentals ?? []).filter(
     (r) => r.details.enabled || definition.rentalIds.includes(r.id),
   );
+  const offeredBooths = definition.boothCategoryIds ?? [];
+  // Retired booth types stay listed only while this form still offers them,
+  // so they can be removed; publishing requires active booth types.
+  const booths = [...(data.boothCategories ?? [])]
+    .filter((c) => c.status === 'ACTIVE' || offeredBooths.includes(c.id))
+    .sort((a, b) => a.sortOrder - b.sortOrder || a.id - b.id);
   const submissionWindow = windowSummary(definition, timeZone);
   const toggle = (
     key: 'occurrenceIds' | 'rentalIds',
@@ -1624,6 +1735,52 @@ function SettingsPanels({
           </p>
         )}
       </Panel>
+      {data.paymentArrangement?.arrangement === 'AUTOMATIC_PAYMENTS' && (
+        <Panel icon={{ farmstand: 'tag' }} title="Booth types and fees">
+          {booths.length ? (
+            <>
+              <fieldset
+                className="application-builder-fieldset application-builder-choices"
+                disabled={!editable}
+              >
+                <legend className="sr-only">Booth types offered</legend>
+                {booths.map((c) => (
+                  <Check
+                    animated
+                    key={c.id}
+                    label={`${c.name} · ${c.priceMinor === 0 ? 'Free' : `${moneyLabel(c.priceMinor, c.currency)} per date`}${c.status === 'RETIRED' ? ' · retired, remove before publishing' : ''}`}
+                    checked={offeredBooths.includes(c.id)}
+                    onChange={(on) =>
+                      setDefinition((d) => {
+                        const ids = d.boothCategoryIds ?? [];
+                        return {
+                          ...d,
+                          boothCategoryIds: on
+                            ? [...ids, c.id]
+                            : ids.filter((value) => value !== c.id),
+                        };
+                      })
+                    }
+                  />
+                ))}
+              </fieldset>
+              <p className="application-detail-note">
+                Vendors choose one booth type and review its fees before
+                submitting. The business owner accepts the fees. Select at least
+                one booth type and market date to publish.
+              </p>
+            </>
+          ) : (
+            <p className="application-detail-empty">
+              No booth types are set up. Add them under{' '}
+              <FarmstandLink href="/market/rentals/booth-pricing">
+                Booth pricing
+              </FarmstandLink>
+              .
+            </p>
+          )}
+        </Panel>
+      )}
     </>
   );
 }
@@ -1815,6 +1972,16 @@ function PublishDialog({
             {submissionWindow.label} · {submissionWindow.detail}
           </dd>
         </div>
+        {data.paymentArrangement?.arrangement === 'AUTOMATIC_PAYMENTS' && (
+          <div>
+            <dt>Booth fees</dt>
+            <dd>
+              {definition.boothCategoryIds?.length
+                ? plural(definition.boothCategoryIds.length, 'booth type')
+                : 'Not offered'}
+            </dd>
+          </div>
+        )}
       </dl>
       {!definition.occurrenceIds.length && (
         <Alert severity="warning">

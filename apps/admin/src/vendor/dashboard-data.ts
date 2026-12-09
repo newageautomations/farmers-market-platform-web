@@ -1,4 +1,5 @@
 import type {
+  ApplicantApplicationList,
   ApplicantApplicationRow,
   ComplianceData,
   Customer,
@@ -425,6 +426,50 @@ export function boothFeeUrgencies(
 }
 
 /** Applications where the market is waiting on the vendor. */
+export function financialAgreementUrgencies(
+  requests: Readonly<
+    NonNullable<ApplicantApplicationList['financialRequests']>
+  >,
+  vendorChannelId?: string,
+): UrgentItem[] {
+  return requests.map((request) => {
+    const path = request.membershipId
+      ? `/vendor/markets/${request.membershipId}`
+      : `/vendor/applications/${request.submissionId}`;
+    return {
+      id: `financial-agreement:${request.id}`,
+      tone: 'warning',
+      icon: 'info',
+      title: 'Booth fees require your approval',
+      detail: `${request.marketName} has proposed booth fees for you to review.`,
+      href: `${path}${vendorChannelId ? `?channel=${encodeURIComponent(vendorChannelId)}` : ''}#booth-fees`,
+    };
+  });
+}
+
+export function paymentSetupUrgencies(
+  requests: NonNullable<ApplicantApplicationList['paymentSetupRequests']>,
+  vendorChannelId?: string,
+): UrgentItem[] {
+  return requests.map((request) => {
+    const path = request.membershipId
+      ? `/vendor/markets/${request.membershipId}`
+      : `/vendor/applications/${request.submissionId}`;
+    return {
+      id: request.membershipId
+        ? `payment-setup:${request.membershipId}`
+        : `payment-setup:application:${request.submissionId}`,
+      tone: 'warning',
+      icon: 'info',
+      title: request.renew
+        ? 'Renew automatic payment authorization'
+        : 'Authorize a payment method',
+      detail: `${request.marketName} collects booth fees automatically. Review the payment terms and authorize a card.`,
+      href: `${path}${vendorChannelId ? `?channel=${encodeURIComponent(vendorChannelId)}` : ''}#booth-fees`,
+    };
+  });
+}
+
 export function applicationUrgencies(
   rows: readonly ApplicantApplicationRow[],
 ): UrgentItem[] {

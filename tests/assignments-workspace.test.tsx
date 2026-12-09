@@ -1,10 +1,12 @@
+import { boothTypeFixture } from './fixtures/phase15b-data';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expect, test, vi } from 'vitest';
-import type { OperationsCommand } from '@market/api';
+import type { MarketOperationsApi, OperationsCommand } from '@market/api';
 import { AssignmentsWorkspace } from '../apps/admin/src/market/phase14/AssignmentsWorkspace';
 import {
   AssignmentCard,
+  AssignmentPricingApi,
   BoothAssignmentDialog,
 } from '../apps/admin/src/market/phase14/Assignments';
 import { amountToMinor, minorToAmount } from '../apps/admin/src/PriceInput';
@@ -26,6 +28,35 @@ function renderWorkspace(canAssign = true) {
   );
   return { run, onOccurrenceChange };
 }
+
+test.each(['FINANCIAL_APPROVAL_REQUIRED', 'FINANCIAL_SINGLE_BOOTH_REQUIRED'])(
+  'explains the saved payment method approval requirement for %s',
+  async (blocked) => {
+    const api = {
+      read: async () => ({
+        assignmentPricing: { blocked, currency: 'USD', spaceCurrency: 'USD' },
+      }),
+    } as unknown as MarketOperationsApi;
+    render(
+      <AssignmentPricingApi.Provider value={api}>
+        <AssignmentCard
+          data={boothData}
+          approval={boothData.approvals![0]!}
+          assignments={boothData.assignments!}
+          run={vi.fn()}
+          canAssign
+          canDay={false}
+          canBill={false}
+        />
+      </AssignmentPricingApi.Provider>,
+    );
+    expect(
+      await screen.findByText(
+        /Additional approval is required to charge this vendor's saved payment method\./,
+      ),
+    ).toBeVisible();
+  },
+);
 
 test('summarizes booths and lists the date vendors without a documentation link', () => {
   renderWorkspace();
@@ -227,9 +258,10 @@ test('price amounts convert between dollars and minor units', () => {
   expect(amountToMinor('')).toBe(0);
 });
 
-test('Edit booth switches the dialog to booth details and saves this date in dollars', async () => {
+test('Edit booth switches the dialog to booth details and saves a booth type for this date', async () => {
   const user = userEvent.setup();
   const data = structuredClone(boothData);
+  data.boothCategories = [boothTypeFixture()];
   const run = vi.fn(async (_c: OperationsCommand) => ({ id: 1 }));
   render(
     <BoothAssignmentDialog
@@ -245,13 +277,8 @@ test('Edit booth switches the dialog to booth details and saves this date in dol
   );
   await user.click(screen.getByRole('button', { name: 'Edit booth' }));
   const dialog = screen.getByRole('dialog', { name: /Edit booth/ });
-  const fee = within(dialog).getByLabelText('Booth fee');
-  expect(fee).toHaveValue('25.00');
-  expect(within(dialog).queryByLabelText(/minor units/)).toBeNull();
-  await user.clear(fee);
-  await user.type(fee, '40');
-  await user.tab();
-  expect(fee).toHaveValue('40.00');
+  expect(within(dialog).queryByLabelText('Booth fee')).toBeNull();
+  await user.selectOptions(within(dialog).getByLabelText('Booth type'), '41');
   await user.click(
     within(dialog).getByRole('combobox', { name: 'Physical amenities' }),
   );
@@ -265,10 +292,11 @@ test('Edit booth switches the dialog to booth details and saves this date in dol
   const saved = (
     command.data.spaces as Record<
       string,
-      { feeMinor: number; amenities: string[] }
+      { pricingCategoryId: number; amenities: string[] }
     >
   )[data.spaces![0]!.elementId]!;
-  expect(saved.feeMinor).toBe(4000);
+  expect(saved.pricingCategoryId).toBe(41);
+  expect(saved).not.toHaveProperty('feeMinor');
   expect(saved.amenities).toContain('WATER');
   expect(await screen.findByRole('dialog', { name: /^Booth / })).toBeVisible();
 });
@@ -303,7 +331,7 @@ test('booths are a table with a side panel instead of a modal', async () => {
   expect(screen.queryByRole('dialog')).toBeNull();
   await user.click(within(panel).getByRole('button', { name: 'Edit booth' }));
   const edit = screen.getByRole('region', { name: 'Edit booth A3' });
-  expect(within(edit).getByLabelText('Booth fee')).toHaveValue('25.00');
+  expect(within(edit).getByLabelText('Booth type')).toHaveValue('');
   await user.click(within(edit).getByRole('button', { name: 'Cancel' }));
   expect(screen.getByRole('region', { name: 'Booth A3' })).toBeVisible();
 });

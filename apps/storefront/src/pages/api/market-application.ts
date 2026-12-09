@@ -3,6 +3,39 @@ import type { APIRoute } from 'astro';
 import { boundedBody } from '@market/config';
 import { AppError, safeError, applicationErrorMessage } from '@market/api';
 import { requestPublicMarketOperations } from '../../lib/shop';
+/** Phase C booth choice, reviewed offer hash and the owner's separate acceptance. */
+function validFinancial(value: unknown) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const f = value as Record<string, unknown>;
+  return (
+    Object.keys(f).every((k) =>
+      [
+        'categoryId',
+        'offerHash',
+        'accept',
+        'acceptanceVersion',
+        'feesAccepted',
+        'termsAccepted',
+        'paymentSetupId',
+      ].includes(k),
+    ) &&
+    Number.isSafeInteger(f.categoryId) &&
+    Number(f.categoryId) > 0 &&
+    typeof f.offerHash === 'string' &&
+    /^[a-f0-9]{64}$/.test(f.offerHash) &&
+    typeof f.accept === 'boolean' &&
+    (f.feesAccepted === undefined || typeof f.feesAccepted === 'boolean') &&
+    (f.termsAccepted === undefined || typeof f.termsAccepted === 'boolean') &&
+    (f.paymentSetupId === undefined ||
+      (typeof f.paymentSetupId === 'string' &&
+        /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(
+          f.paymentSetupId,
+        ))) &&
+    (f.acceptanceVersion === undefined ||
+      (typeof f.acceptanceVersion === 'string' &&
+        f.acceptanceVersion.length <= 40))
+  );
+}
 export const POST: APIRoute = async (context) => {
   const headers = {
     'Content-Type': 'application/json',
@@ -29,6 +62,7 @@ export const POST: APIRoute = async (context) => {
           ![
             'slug',
             'versionId',
+            'paymentArrangementVersion',
             'answers',
             'occurrenceIds',
             'rentals',
@@ -36,6 +70,7 @@ export const POST: APIRoute = async (context) => {
             'accountAnswer',
             'vendorId',
             'acknowledgement',
+            'financial',
           ].includes(k),
       )
     )
@@ -48,6 +83,10 @@ export const POST: APIRoute = async (context) => {
         (!Number.isSafeInteger(input.vendorId) ||
           Number(input.vendorId) <= 0)) ||
       typeof input.versionId !== 'number' ||
+      (input.paymentArrangementVersion !== undefined &&
+        (!Number.isInteger(input.paymentArrangementVersion) ||
+          Number(input.paymentArrangementVersion) < 0 ||
+          Number(input.paymentArrangementVersion) > 2147483647)) ||
       typeof input.idempotencyKey !== 'string' ||
       (input.acknowledgement !== undefined &&
         (typeof input.acknowledgement !== 'string' ||
@@ -56,7 +95,8 @@ export const POST: APIRoute = async (context) => {
       typeof input.answers !== 'object' ||
       Array.isArray(input.answers) ||
       !Array.isArray(input.occurrenceIds) ||
-      !Array.isArray(input.rentals)
+      !Array.isArray(input.rentals) ||
+      (input.financial !== undefined && !validFinancial(input.financial))
     )
       throw new AppError('validation');
     let claimSecret: string | undefined;
@@ -105,6 +145,12 @@ export const POST: APIRoute = async (context) => {
           safeError(error).code === 'APPLICATION_DOCUMENTS_REQUIRED'
             ? 'APPLICATION_DOCUMENTS_REQUIRED'
             : 'APPLICATION_SUBMISSION_UNAVAILABLE',
+        // Lets the form re-quote and clear acceptance when the reviewed offer changed.
+        code: /^(FINANCIAL_|BOOTH_CATEGORY_|BOOTH_CARD_|AUTOMATIC_PAYMENTS_)/.test(
+          safeError(error).code ?? '',
+        )
+          ? safeError(error).code
+          : undefined,
       }),
       { status: 400, headers },
     );

@@ -16,6 +16,7 @@ import { Fact, Panel } from './application-detail';
 import { navigate } from './MarketApplications';
 import { AttendanceBadge } from './UpcomingMarketDates';
 import { BoothAssignment, PreorderingPanel } from './MarketDetail';
+import { VendorAdditionalCharges } from '../market/phase14/AdditionalCharges';
 import {
   dateAttendance,
   dateLocation,
@@ -188,6 +189,8 @@ function OccurrenceContent({
       : undefined;
   return (
     <>
+      {detail.automaticPayments && service.applications && <VendorAdditionalCharges api={service.applications}
+        membershipId={state.membership.id} vendorId={state.membership.vendorId} occurrenceId={date.occurrence.id} onChanged={refresh} />}
       {date.occurrence.status === 'cancelled' && (
         <Alert severity="info">
           {state.membership.market.ownerVendorId

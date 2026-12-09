@@ -1,5 +1,12 @@
 import { useCallback, useState } from 'react';
-import { Badge, Checkbox, EmptyState, Field, UtilityIcon } from '@market/ui';
+import {
+  Badge,
+  Checkbox,
+  EmptyState,
+  Field,
+  UtilityIcon,
+  CheckboxOption,
+} from '@market/ui';
 import {
   FarmstandButton,
   FarmstandIcon,
@@ -579,10 +586,9 @@ export function PickupDetails({
           }
           onDone={refresh}
         >
-          <label className="pickup-confirm" htmlFor="pickup-verified">
-            <Checkbox id="pickup-verified" name="verified" required />
+          <CheckboxOption long id="pickup-verified" name="verified" required>
             I’ve confirmed the customer’s name or order number
-          </label>
+          </CheckboxOption>
           <p className="pickup-muted">
             Records pickup of all remaining items in this order.
           </p>

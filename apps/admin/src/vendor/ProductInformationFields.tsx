@@ -1,5 +1,5 @@
 import { useId, useState } from 'react';
-import { Checkbox, Input, Textarea, UtilityIcon } from '@market/ui';
+import { Input, Textarea, UtilityIcon, CheckboxOption } from '@market/ui';
 import { FarmstandButton as Button, FarmstandIcon } from '@market/ui/farmstand';
 import { disclosureClassName } from '@market/ui/presentation';
 import { readProductInformation, type ProductInformation } from '@market/api';
@@ -47,17 +47,13 @@ export function ProductInformationFields({
           name="productInformation"
           value={JSON.stringify(info)}
         />
-        <label
-          className="product-information-toggle"
-          htmlFor={`${prefix}-pickupEnabled`}
+        <CheckboxOption
+          id={`${prefix}-pickupEnabled`}
+          checked={info.pickupEnabled}
+          onChange={(e) => update({ pickupEnabled: e.target.checked })}
         >
-          <Checkbox
-            id={`${prefix}-pickupEnabled`}
-            checked={info.pickupEnabled}
-            onChange={(e) => update({ pickupEnabled: e.target.checked })}
-          />
           Show market pickup information
-        </label>
+        </CheckboxOption>
         {(['ingredients', 'allergens', 'storage', 'pickup'] as const).map(
           (key) => {
             const title = {
@@ -68,21 +64,17 @@ export function ProductInformationFields({
             }[key];
             return (
               <div className="product-information-row" key={key}>
-                <label
-                  className="product-information-toggle"
-                  htmlFor={`${prefix}-${key}-enabled`}
+                <CheckboxOption
+                  id={`${prefix}-${key}-enabled`}
+                  checked={info[key].enabled}
+                  onChange={(e) =>
+                    update({
+                      [key]: { ...info[key], enabled: e.target.checked },
+                    })
+                  }
                 >
-                  <Checkbox
-                    id={`${prefix}-${key}-enabled`}
-                    checked={info[key].enabled}
-                    onChange={(e) =>
-                      update({
-                        [key]: { ...info[key], enabled: e.target.checked },
-                      })
-                    }
-                  />
                   {title}
-                </label>
+                </CheckboxOption>
                 <div
                   className="product-information-reveal"
                   data-open={info[key].enabled}
@@ -112,17 +104,13 @@ export function ProductInformationFields({
         {info.custom.map((entry, index) => (
           <div key={index} className="product-information-row">
             <div className="product-information-custom-heading">
-              <label
-                className="product-information-toggle"
-                htmlFor={`${prefix}-enabled-${index}`}
+              <CheckboxOption
+                id={`${prefix}-enabled-${index}`}
+                checked={entry.enabled}
+                onChange={(e) => custom(index, { enabled: e.target.checked })}
               >
-                <Checkbox
-                  id={`${prefix}-enabled-${index}`}
-                  checked={entry.enabled}
-                  onChange={(e) => custom(index, { enabled: e.target.checked })}
-                />
                 {entry.title || 'New information section'}
-              </label>
+              </CheckboxOption>
               <Button
                 variant="destructive-outline"
                 size="compact"

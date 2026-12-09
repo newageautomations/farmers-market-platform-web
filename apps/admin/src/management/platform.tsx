@@ -2,10 +2,9 @@ import { EmptyState } from '@market/ui';
 import { Badge } from '@market/ui';
 import { managementStatusTone } from './status-presentation';
 import { cardClassName } from '@market/ui/presentation';
-import { Input } from '@market/ui';
 import { useCallback, useState } from 'react';
 import type { TenantKind, TenantOptions } from '@market/api';
-import { Card, Button } from '@market/ui';
+import { Card, Button, CheckboxOption } from '@market/ui';
 import type { ManagementService } from './service';
 import {
   CommandForm,
@@ -288,22 +287,15 @@ function Provisioning({
               label="Preorder closing time"
               type="time"
             />
-            <label htmlFor="platform-membership">
-              <Input
-                id="platform-membership"
-                type="checkbox"
-                name="membershipAllowed"
-              />{' '}
+            <CheckboxOption id="platform-membership" name="membershipAllowed">
               Allow membership window overrides
-            </label>
-            <label htmlFor="platform-participation">
-              <Input
-                id="platform-participation"
-                type="checkbox"
-                name="participationAllowed"
-              />{' '}
+            </CheckboxOption>
+            <CheckboxOption
+              id="platform-participation"
+              name="participationAllowed"
+            >
               Allow participation window overrides
-            </label>
+            </CheckboxOption>
             <Choice name="windowMode" label="Vendor window rule">
               <option value="narrower">Narrower</option>
               <option value="withinBoundary">Within boundary</option>

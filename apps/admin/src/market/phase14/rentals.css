@@ -66,3 +66,51 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Booth pricing tab (BoothPricing.tsx) */
+.booth-pricing-order,
+.booth-pricing-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.booth-pricing-add {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 0.75rem;
+}
+/* FarmstandPanel renders with padding="none"; the terms card supplies its own inset. */
+.booth-pricing-policy.farmstand-panel.card.ui-card {
+  display: grid;
+  gap: 0.6rem;
+  padding: 18px;
+}
+.booth-pricing-policy h2 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+.booth-pricing-form {
+  display: grid;
+  gap: 0.9rem;
+}
+.booth-pricing-form .ui-control-row {
+  justify-content: flex-end;
+}
+/* Terms fields sit in two columns; the save row and status span both. */
+.booth-pricing-terms-form {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  column-gap: 1.25rem;
+}
+.booth-pricing-terms-form > :is(.ui-alert, [role='alert'], [role='status'], .ui-control-row) {
+  grid-column: 1 / -1;
+}
+@media (max-width: 767px) {
+  .booth-pricing-terms-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.booth-pricing-fee-note {
+  margin: 0;
+  font-size: 0.9rem;
+}

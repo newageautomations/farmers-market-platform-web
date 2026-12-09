@@ -16,8 +16,10 @@ import {
 } from '@market/ui/farmstand';
 import type {
   AppError,
+  AutomaticCollectionResult,
   BoothInvoice,
   MarketOperationsData,
+  MarketOperationsApi,
   OperationsCommand,
 } from '@market/api';
 import { MarketsSummary } from '../../vendor/MarketsSummary';
@@ -27,6 +29,7 @@ import { StatusBadge, date } from '../presentation';
 import { moneyLabel } from './common';
 import { InvoiceDialog } from './InvoiceDialog';
 import { outstanding } from './InvoiceActions';
+import { CollectionResult } from './AutomaticCollection';
 import './booth-invoices.css';
 
 const PAGE = 20;
@@ -48,11 +51,15 @@ export function Billing({
   canManage,
   error,
   occurrence,
+  collectionApi,
+  refresh,
 }: {
   data: MarketOperationsData;
   run: (c: OperationsCommand) => Promise<unknown>;
   canManage: boolean;
   error?: AppError | null;
+  collectionApi?: MarketOperationsApi;
+  refresh?: () => void;
   /** Market date filter owned by the operations controller. */
   occurrence?: {
     value: number;
@@ -66,7 +73,12 @@ export function Billing({
       const status = new URLSearchParams(window.location.search).get('status');
       return STATUSES.some(([value]) => value === status) ? status! : 'ALL';
     }),
-    [openId, setOpenId] = useState<number | null>(null);
+    [openId, setOpenId] = useState<number | null>(() => {
+      const invoice = new URLSearchParams(window.location.search).get(
+        'invoice',
+      );
+      return invoice && /^[1-9]\d*$/.test(invoice) ? Number(invoice) : null;
+    });
   const invoices = data.invoices ?? [];
   const [page, setPage] = useResettingState(0, [
     search,
@@ -81,6 +93,7 @@ export function Billing({
   const [issuing, setIssuing] = useState(false);
   const issueLock = useRef(false);
   const [dueAt, setDueAt] = useState('');
+  const [collectionResult, setCollectionResult] = useState<AutomaticCollectionResult>();
   const [issueResult, setIssueResult] = useState<{
     issued: number;
     failed: number[];
@@ -210,6 +223,7 @@ export function Billing({
           ]}
         />
       )}
+      {collectionResult && <CollectionResult result={collectionResult} />}
       <FarmstandPanel
         as="section"
         className="markets-list market-applications-list finance-list"
@@ -442,6 +456,8 @@ export function Billing({
           canManage={canManage}
           error={error}
           occurrence={occurrenceLabel}
+          collectionApi={collectionApi}
+          onCollection={(result) => { setCollectionResult(result); refresh?.(); }}
           onClose={() => setOpenId(null)}
         />
       )}

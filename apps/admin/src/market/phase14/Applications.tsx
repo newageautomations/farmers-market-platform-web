@@ -62,21 +62,25 @@ function inApp(event: MouseEvent<HTMLAnchorElement>, href: string) {
  */
 export function Applications({
   api,
+  refreshArrangement,
   data,
   run,
   canManage,
   canConfirmDates = false,
   canBilling = false,
+  canReadInvoices = false,
   canRequestDocuments = false,
   view = 'templates',
   path = '/market/applications',
 }: {
   api?: MarketOperationsApi;
+  refreshArrangement?: () => void;
   data: MarketOperationsData;
   run: (c: OperationsCommand) => Promise<unknown>;
   canManage: boolean;
   canConfirmDates?: boolean;
   canBilling?: boolean;
+  canReadInvoices?: boolean;
   canRequestDocuments?: boolean;
   view?: 'templates' | 'submissions';
   path?: string;
@@ -99,6 +103,7 @@ export function Applications({
         canManage={canManage}
         canConfirmDates={canConfirmDates}
         canBilling={canBilling}
+        canReadInvoices={canReadInvoices}
         canRequestDocuments={canRequestDocuments}
       />
     ) : (
@@ -113,6 +118,7 @@ export function Applications({
         data={data}
         run={run}
         persist={api ? (command) => api.command(command) : run}
+        refreshArrangement={refreshArrangement}
         canManage={canManage}
       />
     );

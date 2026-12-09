@@ -1,4 +1,4 @@
-import { SelectField, Input } from '@market/ui';
+import { SelectField, CheckboxOption } from '@market/ui';
 import { useState } from 'react';
 import {
   AppError,
@@ -111,17 +111,16 @@ export function RecurrenceFields({
           <legend>Which occurrence of each weekday?</legend>
           {['First', 'Second', 'Third', 'Fourth', 'Fifth'].map(
             (label, index) => (
-              <label key={label}>
-                <Input
-                  type="checkbox"
-                  name="monthWeeks"
-                  value={index + 1}
-                  defaultChecked={(recurrence?.monthWeeks ?? [2, 4]).includes(
-                    index + 1,
-                  )}
-                />
+              <CheckboxOption
+                key={label}
+                name="monthWeeks"
+                value={index + 1}
+                defaultChecked={(recurrence?.monthWeeks ?? [2, 4]).includes(
+                  index + 1,
+                )}
+              >
                 {label}
-              </label>
+              </CheckboxOption>
             ),
           )}
         </fieldset>

@@ -274,24 +274,6 @@ export function createManagementApi(options: TransportOptions) {
           },
         )
       ).platformStripeConnections,
-    beginPlatformStripeConnect: async (target: StripeConnectionTarget) =>
-      (
-        await execute(
-          { api: 'admin', document: g.PlatformBeginStripeConnectDocument },
-          { target },
-        )
-      ).platformBeginStripeConnect,
-    completePlatformStripeConnect: async (
-      state: string,
-      code: string | null,
-      cancelled: boolean,
-    ) =>
-      (
-        await execute(
-          { api: 'admin', document: g.PlatformCompleteStripeConnectDocument },
-          { state, code, cancelled },
-        )
-      ).platformCompleteStripeConnect,
     refreshPlatformStripeConnection: async (target: StripeConnectionTarget) =>
       (
         await execute(
@@ -319,15 +301,17 @@ export function createManagementApi(options: TransportOptions) {
         { api: 'admin', document: g.ManagementStripeDashboardDocument },
         {},
       ),
-    completeStripeConnect: (state: string, code: string) =>
+    stripeShareOptions: async () =>
+      (
+        await execute(
+          { api: 'admin', document: g.ManagementStripeShareOptionsDocument },
+          {},
+        )
+      ).ownStripeShareOptions,
+    shareStripe: (source: string) =>
       execute(
-        { api: 'admin', document: g.ManagementCompleteStripeConnectDocument },
-        { state, code },
-      ),
-    connectStripe: (mode: g.StripeAccountMode) =>
-      execute(
-        { api: 'admin', document: g.ManagementConnectStripeDocument },
-        { mode },
+        { api: 'admin', document: g.ManagementShareStripeDocument },
+        { source },
       ),
     refreshStripe: (mode: g.StripeAccountMode) =>
       execute(

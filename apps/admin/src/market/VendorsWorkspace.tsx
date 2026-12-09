@@ -42,6 +42,7 @@ import '@market/ui/workspace.css';
 import '@market/ui/workspace-records.css';
 import './market-occurrences.css';
 import './vendors.css';
+import { displayFlag, flagLabels, VendorFlagControl } from './VendorFlags';
 
 const PAGE_SIZE = 10;
 type Membership = Awaited<
@@ -167,6 +168,30 @@ export function VendorsWorkspace({
   );
   const directoryAllowed =
     !!service.phase14 && permissions.includes('ReadOwnMarketApplications');
+  const flagApi = directoryAllowed ? service.phase14?.vendorFlags : undefined;
+  const [flagFilter, setFlagFilter] = useState('');
+  const readFlags = useCallback(() => flagApi!.list(), [flagApi]);
+  const flags = useRead(
+    `${service.readKey}:vendor-flags`,
+    readFlags,
+    !!flagApi,
+  );
+  const flagBySubject = new Map(
+    flags.data?.map((item) => [item.subject, item.status]),
+  );
+  const financialBySubject = new Map(
+    flags.data?.map((item) => [item.subject, item.financial]),
+  );
+  const subjectFor = (row: BusinessRow) =>
+    row.vendorId === undefined
+      ? `directory:${row.directory?.id}`
+      : `vendor:${row.vendorId}`;
+  const flagFor = (row: BusinessRow) =>
+    flagBySubject.get(subjectFor(row)) ?? 'UNFLAGGED';
+  const financialFor = (row: BusinessRow) =>
+    row.vendorId === undefined
+      ? undefined
+      : financialBySubject.get(subjectFor(row));
   const readDirectory = useCallback(
     () => service.phase14!.read('DIRECTORY'),
     [service],
@@ -244,6 +269,9 @@ export function VendorsWorkspace({
       const ready = compliance.readiness(row.vendorId);
       const contact = row.directory?.contact;
       return (
+        (!flagFilter ||
+          (!!flags.data &&
+            displayFlag(flagFor(row), financialFor(row)) === flagFilter)) &&
         (account === 'all' ||
           (account === 'platform' && row.kind === 'platform') ||
           (account === 'external' && state === 'EXTERNAL') ||
@@ -379,7 +407,9 @@ export function VendorsWorkspace({
             className="markets-list market-applications-list vendors-list"
             aria-label="Market businesses"
           >
-            <div className="markets-filters vendors-filters">
+            <div
+              className={`markets-filters vendors-filters${flagApi ? ' vendors-filters-with-flags' : ''}`}
+            >
               <Field
                 id={`${id}-search`}
                 label={<span className="sr-only">Search businesses</span>}
@@ -426,7 +456,37 @@ export function VendorsWorkspace({
                   <option value="ready">Ready</option>
                 </FarmstandSelect>
               </Field>
+              {flagApi && (
+                <Field
+                  id={`${id}-flag`}
+                  label={<span className="sr-only">Vendor flag</span>}
+                >
+                  <FarmstandSelect
+                    id={`${id}-flag`}
+                    value={flagFilter}
+                    disabled={!flags.data}
+                    onChange={(event) =>
+                      changeFilter(() => setFlagFilter(event.target.value))
+                    }
+                  >
+                    <option value="">Any flag</option>
+                    <option value="YELLOW">Yellow</option>
+                    {Object.entries(flagLabels).map(([value, label]) => (
+                      <option key={value} value={value}>
+                        {label}
+                      </option>
+                    ))}
+                  </FarmstandSelect>
+                </Field>
+              )}
             </div>
+            {flags.error && (
+              <ReadState
+                loading={false}
+                error={flags.error}
+                retry={flags.refresh}
+              />
+            )}
             {compliance.limited && (
               <Alert severity="info">
                 Compliance is shown for the first 50 platform Vendors. Open
@@ -465,6 +525,20 @@ export function VendorsWorkspace({
                     >
                       <th scope="row">
                         <div className="markets-identity">
+                          <VendorFlagControl
+                            compact
+                            api={flagApi}
+                            status={flagFor(row)}
+                            financial={financialFor(row)}
+                            target={
+                              row.vendorId === undefined
+                                ? { kind: 'directory', id: row.directory!.id }
+                                : { kind: 'vendor', id: row.vendorId }
+                            }
+                            name={row.name}
+                            canManage={canExternal}
+                            onSaved={flags.refresh}
+                          />
                           <IdentityIcon
                             icon={
                               row.kind === 'platform' ? 'store' : 'user-round'
@@ -548,9 +622,7 @@ export function VendorsWorkspace({
             data={directory.data}
             compliance={compliance}
             canEditExternal={canExternal}
-            canNotes={
-              !!run && permissions.includes('ManageOwnMarketApplications')
-            }
+            canNotes={canExternal}
             onEdit={setEditor}
             onNotes={setNotesFor}
           />
@@ -575,16 +647,21 @@ export function VendorsWorkspace({
           />
         )}
       </Dialog>
-      {notesFor && run && notesFor.vendorId !== undefined && (
+      {notesFor && run && (
         <VendorNotesDialog
           open
           vendorId={notesFor.vendorId}
+          directory={notesFor.directory}
+          flagApi={flagApi}
           name={notesFor.name}
           notes={notesFor.notes}
           revision={notesFor.note?.revision}
           run={run}
           onClose={() => setNotesFor(undefined)}
-          onSaved={directory.refresh}
+          onSaved={() => {
+            directory.refresh();
+            flags.refresh();
+          }}
         />
       )}
     </WorkspaceFrame>
@@ -719,7 +796,7 @@ function BusinessDetails({
                 <FarmstandIcon name="chevron-right" />
               </FarmstandButton>
             )}
-            {row.kind === 'platform' && canNotes && (
+            {canNotes && (
               <FarmstandButton variant="secondary" onClick={() => onNotes(row)}>
                 Edit private notes
               </FarmstandButton>

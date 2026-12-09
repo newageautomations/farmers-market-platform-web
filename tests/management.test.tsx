@@ -236,7 +236,7 @@ describe('Phase 13G safe contracts', () => {
     expect(screen.getAllByText('Not ready')).toHaveLength(2);
     expect(
       screen.getByText(
-        /Payment collection, checkout capture and booth invoice collection remain disabled/,
+        /Live payment collection is disabled/,
       ),
     ).toBeVisible();
     expect(connect).not.toHaveBeenCalled();

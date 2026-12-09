@@ -2,6 +2,7 @@ import { usePreparationDates } from './preparation/PreparationWorkspace';
 import {
   lazy,
   Suspense,
+  type ComponentType,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -9,6 +10,9 @@ import {
   type MouseEvent,
   type ReactNode,
 } from 'react';
+import type { AssistantLauncherProps } from './assistant/AssistantLauncher';
+import { createAssistantPreferences } from './assistant/preferences';
+import { AssistantHostContext } from './assistant/assistant-host';
 import {
   routeAllowed,
   visibleNavigation,
@@ -22,7 +26,11 @@ import {
   type AdminContext,
   type AdminScope,
 } from '@market/admin-core';
-import { AppError, createMarketContactApi } from '@market/api';
+import {
+  AppError,
+  createAssistantApi,
+  createMarketContactApi,
+} from '@market/api';
 import {
   storefrontEditorDocument,
   stripeInvoiceDocument,
@@ -104,6 +112,54 @@ const notificationAccountOrigin =
   typeof __PLATFORM_ACCOUNT_ORIGIN__ === 'undefined'
     ? undefined
     : __PLATFORM_ACCOUNT_ORIGIN__ || undefined;
+const AssistantWorkspace = lazy(() =>
+  import('./assistant/AssistantWorkspace').then((module) => ({
+    default: module.AssistantWorkspace,
+  })),
+);
+const assistantPaths = ['/vendor/assistant', '/market/assistant'];
+/** A failed chunk load only leaves the launcher out; it never takes the dashboard down. */
+const AssistantLauncher = lazy(
+  (): Promise<{ default: ComponentType<AssistantLauncherProps> }> =>
+    import('./assistant/AssistantLauncher').then(
+      (module) => ({ default: module.AssistantLauncher }),
+      () => ({ default: () => null }),
+    ),
+);
+/**
+ * The backend assistantAvailability gate for the active workspace: null while it is read,
+ * false when denied or unreachable. It only hides or shows the link; every assistant call is
+ * re-authorised by the backend.
+ */
+function useAssistantAvailability(
+  scope: AdminScope,
+  connection?: { endpoint: string; channelToken: string },
+) {
+  const endpoint = connection?.endpoint,
+    channelToken = connection?.channelToken;
+  const supported =
+    !!endpoint && !!channelToken && (scope === 'VENDOR' || scope === 'MARKET');
+  const current = `${scope}:${endpoint}:${channelToken}`;
+  // The answer is kept with the workspace it belongs to, so a switch reads as pending.
+  const [answer, setAnswer] = useState<{ key: string; value: boolean } | null>(
+    null,
+  );
+  useEffect(() => {
+    if (!supported || !endpoint || !channelToken) return;
+    let live = true;
+    createAssistantApi({ endpoint, channelToken })
+      .availability()
+      .then(
+        (value) => live && setAnswer({ key: current, value: value === true }),
+        () => live && setAnswer({ key: current, value: false }),
+      );
+    return () => {
+      live = false;
+    };
+  }, [supported, endpoint, channelToken, current]);
+  if (!supported) return false;
+  return answer?.key === current ? answer.value : null;
+}
 const DocumentsWorkspace = lazy(() =>
   import('./documents/DocumentsWorkspace').then((module) => ({
     default: module.DocumentsWorkspace,
@@ -126,7 +182,7 @@ function currentPath(scope: AdminScope) {
   return next;
 }
 function Shell({
-  context,
+  context: baseContext,
   onLogout,
   onLogoutEverywhere,
   controls,
@@ -149,6 +205,42 @@ function Shell({
     onAuthorityFailure?: () => void;
   };
 }) {
+  const assistantAvailable = useAssistantAvailability(
+    baseContext.scope,
+    documentConnection,
+  );
+  const assistantPreferences = useMemo(
+    () => createAssistantPreferences(),
+    // Workspace switches or credential changes discard the previous in-memory selection.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [
+      baseContext.scope,
+      documentConnection?.endpoint,
+      documentConnection?.channelToken,
+    ],
+  );
+  const context = useMemo(
+    () => ({ ...baseContext, assistantAvailable: assistantAvailable === true }),
+    [baseContext, assistantAvailable],
+  );
+  // Embedded market assistant surfaces (the layout editor's Design with AI drawer) use the same
+  // gate and connection as the floating launcher.
+  const assistantHost = useMemo(
+    () =>
+      assistantAvailable === true &&
+      documentConnection &&
+      context.scope === 'MARKET'
+        ? {
+            connection: {
+              endpoint: documentConnection.endpoint,
+              channelToken: documentConnection.channelToken,
+            },
+            preferences: assistantPreferences,
+            allowed: (to: string) => routeAllowed(context, to),
+          }
+        : null,
+    [assistantAvailable, documentConnection, context, assistantPreferences],
+  );
   const appearance = useDashboardAppearance();
   // The shell stays hidden until the account's saved dashboard colors load,
   // then fades in, so it never paints in the default palette first. A stalled
@@ -375,7 +467,7 @@ function Shell({
     </nav>
   );
   return (
-    <>
+    <AssistantHostContext.Provider value={assistantHost}>
       {colorsPending && <AdminShellSkeleton label="Loading your workspace" />}
       <div
         className={
@@ -605,7 +697,13 @@ function Shell({
                   }
                   summaryCarousel={context.scope === 'VENDOR'}
                 >
-                  {!routeAllowed(context, path) ? (
+                  {assistantAvailable === null &&
+                  assistantPaths.includes(path) ? (
+                    <LoadingSkeleton
+                      variant="detail"
+                      label="Loading assistant"
+                    />
+                  ) : !routeAllowed(context, path) ? (
                     <>
                       <h1>Access restricted</h1>
                       <ErrorState error={new AppError('forbidden')} />
@@ -621,6 +719,8 @@ function Shell({
                           ['/vendor/documents', '/market/documents'].includes(
                             path,
                           )) ||
+                        (!!documentConnection &&
+                          assistantPaths.includes(path)) ||
                         (context.scope === 'VENDOR' &&
                           /^\/vendor\/(finances(\/|$)|analytics$)/.test(
                             vendorPath(path),
@@ -742,6 +842,26 @@ function Shell({
                           </NotificationsWorkspace>
                         ) : (
                           <EmptyState title="Connect to the backend to view notifications" />
+                        )
+                      ) : assistantPaths.includes(path) ? (
+                        documentConnection ? (
+                          <Suspense
+                            fallback={
+                              <LoadingSkeleton
+                                variant="detail"
+                                label="Loading assistant"
+                              />
+                            }
+                          >
+                            <AssistantWorkspace
+                              key={`${context.scope}:${documentConnection.channelToken}`}
+                              connection={documentConnection}
+                              preferences={assistantPreferences}
+                              allowed={(to) => routeAllowed(context, to)}
+                            />
+                          </Suspense>
+                        ) : (
+                          <EmptyState title="Connect to the backend to use the assistant" />
                         )
                       ) : ['/vendor/documents', '/market/documents'].includes(
                           path,
@@ -897,8 +1017,27 @@ function Shell({
             </LoadGateProvider>
           </main>
         </DashboardFrame>
+        {assistantAvailable === true &&
+          documentConnection &&
+          (context.scope === 'VENDOR' || context.scope === 'MARKET') && (
+            <Suspense fallback={null}>
+              <AssistantLauncher
+                key={`${context.scope}:${documentConnection.channelToken}`}
+                connection={documentConnection}
+                preferences={assistantPreferences}
+                page={
+                  context.scope === 'VENDOR'
+                    ? '/vendor/assistant'
+                    : '/market/assistant'
+                }
+                path={path}
+                allowed={(to) => routeAllowed(context, to)}
+                navigate={visit}
+              />
+            </Suspense>
+          )}
       </div>
-    </>
+    </AssistantHostContext.Provider>
   );
 }
 
@@ -906,7 +1045,10 @@ function Shell({
  * Vendor Dashboard at `/`). Pages not listed fall into the final section. */
 type NavigationSection = { title: string | null; pages: string[] };
 const marketSections: NavigationSection[] = [
-  { title: null, pages: ['market', 'notifications', 'preparation'] },
+  {
+    title: null,
+    pages: ['market', 'notifications', 'assistant', 'preparation'],
+  },
   {
     title: 'Market days',
     pages: [
@@ -934,7 +1076,7 @@ const platformSections: NavigationSection[] = [
   { title: 'Workspace', pages: ['settings'] },
 ];
 const vendorSections: NavigationSection[] = [
-  { title: null, pages: ['', 'notifications', 'preparation'] },
+  { title: null, pages: ['', 'notifications', 'assistant', 'preparation'] },
   {
     title: 'Selling',
     pages: ['pos', 'products', 'orders', 'packing', 'pickup'],

@@ -40,12 +40,20 @@ import {
 import { WorkspaceMenu } from '../WorkspaceMenu';
 import { Fact, Panel } from '../vendor/application-detail';
 import { VendorsWorkspace, inApp, vendorRows } from './VendorsWorkspace';
+import { VendorFlagControl } from './VendorFlags';
+import type {
+  FinancialTermsFlag,
+  VendorFlagStatus,
+  VendorFlagsApi,
+} from '@market/api';
 import { VendorNotesDialog } from './VendorNotes';
 import { ListingReview } from './ListingReview';
 import { periodRange, periods } from './occurrences';
 import { addDays, readableDate } from './occurrences-data';
 import { OrdersDateRange } from '../vendor/OrdersDateRange';
 import { CompactLabel } from './mobile';
+import { useRefreshBoothFeesOnFocus } from '../vendor/membership-agreements';
+import { MembershipBoothFees } from './phase14/MembershipBoothFees';
 import '../vendor/orders.css';
 import {
   AccountBadge,
@@ -411,6 +419,17 @@ function Relationship({
   const notesAllowed =
     !!service.phase14 &&
     service.context.permissions.includes('ReadOwnMarketApplications');
+  const flagApi = notesAllowed ? service.phase14?.vendorFlags : undefined;
+  const flagsRead = useCallback(() => flagApi!.list(), [flagApi]);
+  const flags = useRead(
+    `${service.readKey}:vendor-flags`,
+    flagsRead,
+    !!flagApi,
+  );
+  const vendorFlag = flags.data?.find(
+    (flag) => flag.subject === `vendor:${vendorId}`,
+  );
+  const vendorFlagStatus = vendorFlag?.status;
   const operationsRead = useCallback(
     () => service.phase14!.read('DIRECTORY'),
     [service],
@@ -419,7 +438,9 @@ function Relationship({
     `${service.readKey}:vendor-notes`,
     operationsRead,
     notesAllowed,
+    { retainPreviousData: true },
   );
+  useRefreshBoothFeesOnFocus(operations.refresh, notesAllowed);
   const row = operations.data
     ? vendorRows([member], operations.data).find(
         (candidate) => candidate.membership?.id === member.id,
@@ -475,6 +496,23 @@ function Relationship({
         {tab === 'memberships' && (
           <div className="application-detail-columns">
             <div className="application-detail-main">
+              {notesAllowed &&
+                service.phase14 &&
+                operations.data?.paymentArrangement?.arrangement ===
+                  'AUTOMATIC_PAYMENTS' && (
+                  <MembershipBoothFees
+                    api={service.phase14}
+                    membership={member}
+                    directory={operations.data}
+                    canManage={canNotes}
+                    canCollectCards={service.context.permissions.includes(
+                      'ManageOwnMarketBilling',
+                    )}
+                    canReadInvoices={service.context.permissions.includes(
+                      'ReadOwnMarketBilling',
+                    )}
+                  />
+                )}
               <Panel
                 icon={{ farmstand: 'shield-check' }}
                 title="Document compliance"
@@ -784,6 +822,11 @@ function Relationship({
                 state={state}
                 refresh={refresh}
                 editable={canParticipation}
+                flagApi={flagApi}
+                flagStatus={vendorFlagStatus}
+                flagFinancial={vendorFlag?.financial}
+                canManageFlags={canNotes}
+                onFlagSaved={flags.refresh}
               />
             </div>
           </Panel>
@@ -1051,12 +1094,16 @@ function Relationship({
         <VendorNotesDialog
           open
           vendorId={vendorId}
+          flagApi={flagApi}
           name={member.vendor.name}
           notes={row?.notes ?? ''}
           revision={row?.note?.revision}
           run={(command) => service.phase14!.command(command)}
           onClose={close}
-          onSaved={operations.refresh}
+          onSaved={() => {
+            operations.refresh();
+            flags.refresh();
+          }}
         />
       )}
     </>
@@ -1067,11 +1114,21 @@ function ParticipationPanel({
   state,
   refresh,
   editable,
+  flagApi,
+  flagStatus,
+  flagFinancial,
+  canManageFlags,
+  onFlagSaved,
 }: {
   service: MarketService;
   state: MarketRelationshipState;
   refresh: () => void;
   editable: boolean;
+  flagApi?: VendorFlagsApi;
+  flagStatus?: VendorFlagStatus;
+  flagFinancial?: FinancialTermsFlag | null;
+  canManageFlags: boolean;
+  onFlagSaved: () => void;
 }) {
   // The market-date period presets from Market Occurrences, plus a custom range.
   const [period, setPeriod] = useState('next-30');
@@ -1198,7 +1255,24 @@ function ParticipationPanel({
                 );
                 return (
                   <tr key={o.id}>
-                    <th scope="row">{date(o.startsAt, o.timezone)}</th>
+                    <th scope="row">
+                      {participation && (
+                        <VendorFlagControl
+                          compact
+                          api={flagApi}
+                          status={flagStatus}
+                          financial={flagFinancial}
+                          target={{
+                            kind: 'participation',
+                            id: Number(participation.id),
+                          }}
+                          name={state.membership.vendor.name}
+                          canManage={canManageFlags}
+                          onSaved={onFlagSaved}
+                        />
+                      )}
+                      {date(o.startsAt, o.timezone)}
+                    </th>
                     <td>
                       <Badge>
                         {participation?.status ?? 'not participating'}
@@ -1210,14 +1284,16 @@ function ParticipationPanel({
                       )}
                     </td>
                     <td>
-                      <FarmstandButton
-                        variant="secondary"
-                        aria-label={`Open ${date(o.startsAt, o.timezone)}`}
-                        onClick={() => setSelected(o.id)}
-                      >
-                        {editable ? 'Edit' : 'View'}
-                        <FarmstandIcon name="chevron-right" />
-                      </FarmstandButton>
+                      <div className="markets-row-actions">
+                        <FarmstandButton
+                          variant="secondary"
+                          aria-label={`Open ${date(o.startsAt, o.timezone)}`}
+                          onClick={() => setSelected(o.id)}
+                        >
+                          {editable ? 'Edit' : 'View'}
+                          <FarmstandIcon name="chevron-right" />
+                        </FarmstandButton>
+                      </div>
                     </td>
                   </tr>
                 );

@@ -1,0 +1,516 @@
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
+import {
+  AppError,
+  createAssistantApi,
+  createEmailCreditPurchaseApi,
+  type AssistantAction,
+  type AssistantChatMessage,
+  type AssistantConversation,
+  type AssistantConversationSummary,
+  type AssistantCreditBalance,
+  type AssistantModelCatalog,
+  type AssistantEffort,
+} from '@market/api';
+import type { Confirmation } from './ActionPreview';
+import { currentPageContext } from './page-context';
+import {
+  createAssistantPreferences,
+  type AssistantPreferences,
+} from './preferences';
+
+/**
+ * Conversation state and decisions shared by the assistant page and the floating panel. Both talk
+ * to the same backend conversations and single-use action handles; neither stores chat content.
+ */
+export const maxChars = 4000;
+const blockedStatuses: Record<string, string> = {
+  BUSY: 'The assistant is still answering another request in this workspace. Try again when it finishes.',
+  RATE_LIMITED:
+    'The assistant request limit for this workspace has been reached. Try again later.',
+  UNAVAILABLE:
+    'The assistant is not configured on this server yet. Nothing was sent to a model.',
+  INVALID_INPUT:
+    'That message could not be sent. Check its length and try again.',
+  INSUFFICIENT_CREDITS:
+    'Your remaining AI credits are below the amount required to reserve the next model step.',
+  CREDIT_LIMIT: 'This request reached the AI credit or input limit.',
+  CREDITS_UNAVAILABLE:
+    'AI credits are unavailable in this workspace right now.',
+};
+const blockedCodes: Record<string, string> = {
+  IMAGE_SEND_LIMIT:
+    'This reference image has already been sent the maximum number of times. The assistant keeps its saved description; continue without attaching it again, or upload a new image.',
+};
+/** Extra data one message may carry: a P10/P11 private layout reference image id. */
+export interface SendOptions {
+  referenceId?: string;
+  /** Sends this text instead of the composer draft (for example a guided starter prompt). */
+  text?: string;
+}
+/** Where the open conversation is kept between mounts. */
+export interface ConversationMemory {
+  initial(): string | null;
+  remember(id: string | null): void;
+}
+export type AssistantConnection = { endpoint: string; channelToken: string };
+
+/** The conversation is not visible here; anything else may be a passing failure. */
+function gone(error: unknown) {
+  return (
+    error instanceof AppError &&
+    (error.kind === 'forbidden' || error.kind === 'not-found')
+  );
+}
+/** Errors the server raises before anything runs. Anything else leaves it unknown. */
+function refused(error: unknown) {
+  return (
+    error instanceof AppError &&
+    ['forbidden', 'authentication', 'validation'].includes(error.kind)
+  );
+}
+
+/** `connection` and `memory` must not change workspace during one mount: callers key by it. */
+export function useAssistantChat(
+  connection: AssistantConnection,
+  memory: ConversationMemory,
+  sharedPreferences?: AssistantPreferences,
+) {
+  const api = useMemo(
+    () =>
+      createAssistantApi({
+        endpoint: connection.endpoint,
+        channelToken: connection.channelToken,
+      }),
+    [connection.endpoint, connection.channelToken],
+  );
+  const [conversations, setConversations] = useState<
+    AssistantConversationSummary[] | null
+  >(null);
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
+  const [listError, setListError] = useState<unknown>(null);
+  const [balance, setBalance] = useState<AssistantCreditBalance | null>(null);
+  const [balanceError, setBalanceError] = useState(false);
+  const [catalog, setCatalog] = useState<AssistantModelCatalog | null>(null);
+  const [catalogError, setCatalogError] = useState(false);
+  const [localPreferences] = useState(createAssistantPreferences);
+  const preferences = sharedPreferences ?? localPreferences;
+  const { selection, busy } = useSyncExternalStore(
+    preferences.subscribe,
+    preferences.read,
+    preferences.read,
+  );
+  const model = catalog?.models.find(
+    (entry) =>
+      entry.enabled && entry.id === (selection?.model ?? catalog.defaultModel),
+  );
+  const effort = selection?.effort ?? model?.defaultEffort;
+  const selected =
+    model && effort && model.efforts.includes(effort)
+      ? { model: model.id, effort }
+      : undefined;
+  const balanceRequest = useRef(0);
+  const [activeId, setActiveId] = useState<string | null>(() =>
+    memory.initial(),
+  );
+  const [conversation, setConversation] =
+    useState<AssistantConversation | null>(null);
+  const [loadingConversation, setLoadingConversation] = useState(
+    () => !!memory.initial(),
+  );
+  const [conversationError, setConversationError] = useState<unknown>(null);
+  const [draft, setDraft] = useState('');
+  const [sending, setSending] = useState(false);
+  const settingsLocked = busy || !!conversation?.activeRunId;
+  const [notice, setNotice] = useState<string | null>(null);
+  const [needsCredits, setNeedsCredits] = useState(false);
+  const purchaseApi = useMemo(
+    () =>
+      createEmailCreditPurchaseApi(
+        {
+          endpoint: connection.endpoint,
+          channelToken: connection.channelToken,
+        },
+        'ai',
+      ),
+    [connection.endpoint, connection.channelToken],
+  );
+  const [sendError, setSendError] = useState<unknown>(null);
+  const [deciding, setDeciding] = useState<string | null>(null);
+  const [confirmations, setConfirmations] = useState<
+    Record<string, Confirmation>
+  >({});
+  // Kept until the backend answers, so resending after a network error or client
+  // timeout reuses the id and the backend deduplicates the message.
+  const unconfirmed = useRef<{ text: string; id: string } | null>(null);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+  /** A reply that arrives after the view was left must not rewrite the new page's address. */
+  const remember = useCallback(
+    (id: string | null) => {
+      if (mounted.current) memory.remember(id);
+    },
+    [memory],
+  );
+
+  const loadList = useCallback(
+    async (cursor?: string | null) => {
+      try {
+        const page = await api.conversations(cursor);
+        setConversations((current) =>
+          cursor ? [...(current ?? []), ...page.items] : page.items,
+        );
+        setNextCursor(page.nextCursor);
+        setListError(null);
+      } catch (error) {
+        setListError(error);
+        if (gone(error)) {
+          // Access to this workspace's assistant ended: drop what was loaded.
+          setConversations([]);
+          setNextCursor(null);
+          setConversation(null);
+          setActiveId(null);
+          remember(null);
+        } else setConversations((current) => current ?? []);
+      }
+    },
+    [api, remember],
+  );
+  const loadConversation = useCallback(
+    async (id: string) => {
+      setLoadingConversation(true);
+      try {
+        setConversation(await api.conversation(id));
+        setConversationError(null);
+        return true;
+      } catch (error) {
+        if (gone(error)) {
+          // Not visible in this workspace (or gone): start fresh instead.
+          setConversation(null);
+          setActiveId(null);
+          remember(null);
+          setConversationError(error);
+        } else {
+          setConversation((current) => (current?.id === id ? current : null));
+          setSendError(error);
+        }
+        return false;
+      } finally {
+        setLoadingConversation(false);
+      }
+    },
+    [api, remember],
+  );
+
+  const loadBalance = useCallback(async () => {
+    const request = ++balanceRequest.current;
+    try {
+      const value = await api.balance();
+      if (!mounted.current || balanceRequest.current !== request) return;
+      setBalance(value ?? null);
+      setBalanceError(!value);
+    } catch {
+      if (!mounted.current || balanceRequest.current !== request) return;
+      setBalance(null);
+      setBalanceError(true);
+    }
+  }, [api]);
+  const loadModels = useCallback(async () => {
+    try {
+      const value = await api.models();
+      if (!mounted.current) return;
+      setCatalog(value ?? null);
+      setCatalogError(!value);
+    } catch {
+      if (!mounted.current) return;
+      setCatalog(null);
+      setCatalogError(true);
+    }
+  }, [api]);
+
+  // Initial reads (callers remount per workspace). Later reads follow user actions.
+  useEffect(() => {
+    let live = true;
+    void loadBalance();
+    void loadModels();
+    api.conversations().then(
+      (page) => {
+        if (!live) return;
+        setConversations(page.items);
+        setNextCursor(page.nextCursor);
+      },
+      (error) => {
+        if (!live) return;
+        setListError(error);
+        setConversations([]);
+      },
+    );
+    const initial = memory.initial();
+    if (initial)
+      api.conversation(initial).then(
+        (value) => {
+          if (!live) return;
+          setConversation(value);
+          setLoadingConversation(false);
+        },
+        (error) => {
+          if (!live) return;
+          if (gone(error)) {
+            // No longer visible in this workspace: start fresh without an error.
+            memory.remember(null);
+            setActiveId(null);
+          } else setSendError(error);
+          setLoadingConversation(false);
+        },
+      );
+    return () => {
+      live = false;
+    };
+  }, [api, memory, loadBalance, loadModels]);
+
+  const activeRun = conversation?.activeRunId;
+  useEffect(() => {
+    if (!activeRun || !activeId || sending) return;
+    const timer = window.setTimeout(
+      () => void loadConversation(activeId),
+      2500,
+    );
+    return () => window.clearTimeout(timer);
+  }, [activeRun, activeId, conversation, sending, loadConversation]);
+
+  const chooseModel = (id: string) => {
+    const next = catalog?.models.find(
+      (entry) => entry.enabled && entry.id === id,
+    );
+    if (next && !settingsLocked)
+      preferences.select({ model: next.id, effort: next.defaultEffort });
+  };
+  const chooseEffort = (next: AssistantEffort) => {
+    if (model?.efforts.includes(next) && !settingsLocked)
+      preferences.select({ model: model.id, effort: next });
+  };
+
+  const select = (id: string | null) => {
+    if (sending) return;
+    setActiveId(id);
+    remember(id);
+    setNotice(null);
+    setNeedsCredits(false);
+    setSendError(null);
+    setConversationError(null);
+    if (id) void loadConversation(id);
+    else setConversation(null);
+  };
+
+  /** Re-reads server state, for example after the conversation was used on another surface. */
+  const refresh = async () => {
+    if (sending || deciding) return;
+    await Promise.all([loadList(), loadBalance(), loadModels()]);
+    if (activeId) await loadConversation(activeId);
+  };
+
+  /** Resolves true when the turn was accepted (not blocked before it ran). */
+  const send = async (options: SendOptions = {}) => {
+    const fromDraft = options.text === undefined;
+    const text = (options.text ?? draft).trim();
+    if (
+      !text ||
+      settingsLocked ||
+      !selected ||
+      text.length > maxChars ||
+      !preferences.begin()
+    )
+      return false;
+    let accepted = false;
+    setSending(true);
+    setNotice(null);
+    setNeedsCredits(false);
+    setSendError(null);
+    const pendingUser: AssistantChatMessage = {
+      id: 'pending',
+      seq: Number.MAX_SAFE_INTEGER,
+      role: 'user',
+      text,
+      createdAt: new Date().toISOString(),
+      toolName: null,
+      toolOutcome: null,
+      data: null,
+      action: null,
+    };
+    setConversation((current) =>
+      current
+        ? { ...current, messages: [...current.messages, pendingUser] }
+        : current,
+    );
+    // Taken now: the page the person is looking at as they send.
+    const context = currentPageContext();
+    let id = activeId;
+    try {
+      if (!id) {
+        const created = await api.createConversation();
+        id = created.id;
+        setActiveId(id);
+        remember(id);
+        setConversation({
+          id,
+          title: created.title,
+          hasEarlier: false,
+          activeRunId: null,
+          messages: [pendingUser],
+        });
+      }
+      const clientMessageId =
+        unconfirmed.current?.text === text
+          ? unconfirmed.current.id
+          : crypto.randomUUID();
+      unconfirmed.current = { text, id: clientMessageId };
+      const turn = await api.send({
+        conversationId: id,
+        text,
+        clientMessageId,
+        context,
+        selection: selected,
+        ...(options.referenceId ? { referenceId: options.referenceId } : {}),
+      });
+      unconfirmed.current = null;
+      setNeedsCredits(turn.status === 'INSUFFICIENT_CREDITS');
+      const blocked =
+        turn.code === 'MODEL_CONFIGURATION'
+          ? 'This model or effort is unavailable. Choose an available setting and try again.'
+          : ((turn.code && blockedCodes[turn.code]) ??
+            blockedStatuses[turn.status]);
+      if (turn.code === 'MODEL_CONFIGURATION') void loadModels();
+      accepted = !blocked;
+      if (!blocked && fromDraft) setDraft('');
+      else if (
+        blocked &&
+        !turn.messages.some(
+          (message) =>
+            message.role === 'notice' && message.text.startsWith(blocked),
+        )
+      )
+        setNotice(blocked);
+      await Promise.all([loadConversation(id), loadList(), loadBalance()]);
+    } catch (error) {
+      setSendError(error);
+      if (id) await loadConversation(id);
+      await loadBalance();
+    } finally {
+      setSending(false);
+      preferences.finish();
+    }
+    return accepted;
+  };
+
+  const cancel = async () => {
+    if (!activeId) return;
+    try {
+      const current = await api.conversation(activeId);
+      if (current.activeRunId) await api.cancel(current.activeRunId);
+    } catch {
+      // The turn may already have finished; its result will load normally.
+    }
+  };
+
+  const decide = async (
+    action: AssistantAction,
+    approve: boolean,
+    confirmation?: string,
+  ): Promise<string | null> => {
+    if (!activeId || deciding) return null;
+    let status: string | null = null;
+    setDeciding(action.id);
+    setSendError(null);
+    setNotice(null);
+    const unconfirm = () =>
+      setConfirmations((all) => ({ ...all, [action.id]: 'unchecked' }));
+    try {
+      if (!approve) status = (await api.reject(action.id)).status;
+      else if (action.previewHash) {
+        const decision = await api.approve(
+          action.id,
+          action.previewHash,
+          confirmation,
+        );
+        status = decision.status;
+        if (decision.status === 'UNCERTAIN') unconfirm();
+        else if (decision.status === 'FAILED')
+          setNotice('The approved action failed. Nothing was changed.');
+        else if (decision.status === 'ALREADY_COMPLETED')
+          setNotice('That action already completed. Nothing was repeated.');
+      }
+    } catch (error) {
+      if (error instanceof AppError && error.kind === 'forbidden')
+        setNotice(
+          'This request can no longer be used: it expired, was already decided, or your session or access changed. Nothing new was done.',
+        );
+      // Never prepare or send the write again: only the same handle can be re-read.
+      else if (approve && !refused(error)) unconfirm();
+      else setSendError(error);
+    } finally {
+      await loadConversation(activeId);
+      setDeciding(null);
+    }
+    return status;
+  };
+
+  const check = async (action: AssistantAction) => {
+    if (!activeId || deciding) return;
+    setDeciding(action.id);
+    setSendError(null);
+    setNotice(null);
+    if (await loadConversation(activeId))
+      setConfirmations((all) => ({ ...all, [action.id]: 'checked' }));
+    setDeciding(null);
+  };
+
+  return {
+    balance,
+    loadBalance,
+    needsCredits,
+    purchaseApi,
+    balanceError,
+    catalog,
+    catalogError,
+    model,
+    effort,
+    selected,
+    settingsLocked,
+    chooseModel,
+    chooseEffort,
+    loadModels,
+    conversations,
+    nextCursor,
+    listError,
+    activeId,
+    conversation,
+    loadingConversation,
+    conversationError,
+    draft,
+    setDraft,
+    sending,
+    notice,
+    sendError,
+    deciding,
+    confirmations,
+    loadList,
+    select,
+    refresh,
+    send,
+    cancel,
+    decide,
+    check,
+  };
+}
+export type AssistantChatState = ReturnType<typeof useAssistantChat>;

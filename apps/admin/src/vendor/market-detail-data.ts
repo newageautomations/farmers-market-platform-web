@@ -59,6 +59,10 @@ export async function readMarketDetail(
     booths,
     boothsAvailable: !!booths,
     website: applications.websites.get(marketId),
+    automaticPayments: applications.automaticPaymentMarkets.has(marketId),
+    financialApplications:
+      applications.financialApplications.get(marketId) ?? [],
+    financialApplicationsError: applications.financialApplicationsError,
     now,
   };
 }

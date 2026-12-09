@@ -71,7 +71,12 @@ export function invoiceHistory(
     ...collections.map((c) => ({
       key: `collection:${c.id}`,
       at: c.createdAt ?? '',
-      message: `Online payment · ${c.state === 'CARD_REQUIRED' ? 'awaiting payment details' : c.state.toLowerCase().replaceAll('_', ' ')}${c.reviewCode ? ' · requires reconciliation' : ''}`,
+      message: c.automatic ? `Automatic card payment · ${c.reviewCode === 'AUTOMATIC_CARD_DECLINED' ? 'card declined'
+        : c.state === 'CARD_REQUIRED' ? 'vendor authentication required'
+          : c.state === 'CANCELED' ? 'failed'
+            : c.state === 'REVIEW' || c.reviewCode === 'INVOICE_RECOVERY_PENDING' ? 'awaiting reconciliation'
+              : c.state === 'CAPTURED' ? 'processing' : c.state.toLowerCase()}`
+        : `Online payment · ${c.state === 'CARD_REQUIRED' ? 'awaiting payment details' : c.state.toLowerCase().replaceAll('_', ' ')}${c.reviewCode ? ' · requires reconciliation' : ''}`,
       detail: `Invoice principal ${moneyLabel(c.quote.base, c.quote.currency)} · Online charge ${moneyLabel(c.quote.gross, c.quote.currency)} · Online processing fee ${moneyLabel(c.quote.fee, c.quote.currency)}`,
       balance: null,
     })),

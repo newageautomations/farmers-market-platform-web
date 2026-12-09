@@ -547,9 +547,7 @@ export function RefundAction({
     fundsReturned: confirmed,
     method: payment?.method,
     returnedAt:
-      stripe || !returnedAt
-        ? request.date
-        : new Date(returnedAt).toISOString(),
+      stripe || !returnedAt ? request.date : new Date(returnedAt).toISOString(),
   };
   const change = () => {
     setPreview(null);
@@ -829,5 +827,114 @@ export function RefundAction({
         )}
       </div>
     </div>
+  );
+}
+
+type ReminderReview = {
+  token: string;
+  recipients: {
+    id: number;
+    invoiceNumber: string;
+    vendor: string;
+    destination: string;
+    amount: number;
+    currency: string;
+    purpose: string;
+  }[];
+};
+type ReminderResult = {
+  queued: number;
+  skipped: number;
+  failed: number;
+  uncertain: number;
+};
+
+/** Reuses the native invoice action form for the reviewed reminder recipient. */
+export function ReminderAction({
+  invoice,
+  run,
+  onBack,
+}: {
+  invoice: BoothInvoice;
+  run: (command: OperationsCommand) => Promise<unknown>;
+  onBack: () => void;
+}) {
+  const [review, setReview] = useState<ReminderReview | null>(null);
+  const [result, setResult] = useState<ReminderResult | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string>();
+  const lock = useRef(false);
+  async function act() {
+    if (lock.current) return;
+    lock.current = true;
+    setBusy(true);
+    setProblem(undefined);
+    try {
+      if (review) {
+        const value = (await run({
+          action: 'QUEUE_INVOICE_REMINDERS',
+          data: { token: review.token },
+        })) as ReminderResult | undefined;
+        if (value) setResult(value);
+        else
+          setProblem(
+            'The queue result is unconfirmed. Check Email Activity before making another request.',
+          );
+      } else {
+        const value = (await run({
+          action: 'PREVIEW_INVOICE_REMINDERS',
+          data: { invoiceIds: [invoice.id] },
+        })) as ReminderReview | undefined;
+        if (value?.recipients.length) setReview(value);
+        else
+          setProblem(
+            'This invoice is unavailable for a reminder. Check the invoice, email credit balance, and Email Activity.',
+          );
+      }
+    } catch {
+      setProblem(
+        'The reminder result could not be confirmed. Check Email Activity.',
+      );
+    } finally {
+      lock.current = false;
+      setBusy(false);
+    }
+  }
+  const recipient = review?.recipients[0];
+  return (
+    <ActionForm
+      title="Invoice reminder"
+      intro="Review the recipient and balance before queueing the reminder."
+      onSubmit={() => void act()}
+      onBack={onBack}
+      busy={busy}
+      disabled={!!result || !!(review && problem)}
+      submitLabel={review ? 'Queue reminder' : 'Get reminder preview'}
+    >
+      {recipient && (
+        <MoneyRows
+          label="Reminder details"
+          rows={[
+            ['Recipient', recipient.destination],
+            ['Invoice', recipient.invoiceNumber || '#' + recipient.id],
+            ['Outstanding', moneyLabel(recipient.amount, recipient.currency)],
+            [
+              'Purpose',
+              recipient.purpose === 'INVOICE_OVERDUE'
+                ? 'Overdue reminder'
+                : 'Invoice due notice',
+            ],
+          ]}
+        />
+      )}
+      {problem && <Alert severity="warning">{problem}</Alert>}
+      {result && (
+        <Alert severity={result.queued ? 'success' : 'info'}>
+          {result.queued} queued, {result.skipped} skipped, {result.failed}{' '}
+          failed, {result.uncertain} need reconciliation. Check Email Activity
+          for delivery status.
+        </Alert>
+      )}
+    </ActionForm>
   );
 }

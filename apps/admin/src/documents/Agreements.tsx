@@ -10,13 +10,13 @@ import {
   Alert,
   SearchSelect,
   SearchableMultiSelect,
-  Checkbox,
   Dialog,
   EmptyState,
   Field,
   Input,
   SelectField,
   Textarea,
+  CheckboxOption,
 } from '@market/ui';
 import {
   FarmstandButton as Button,
@@ -302,34 +302,28 @@ export function AgreementEditor({
               defaultValue={policy?.due_on ?? ''}
             />
           </Field>
-          <label className="document-checkbox" htmlFor={`${id}-required`}>
-            <Checkbox
-              id={`${id}-required`}
-              name="required"
-              defaultChecked={policy?.required}
-            />{' '}
-            Required acknowledgment
-          </label>
-          <label
-            className="document-checkbox"
-            htmlFor={`${id}-affectsReadiness`}
+          <CheckboxOption
+            id={`${id}-required`}
+            name="required"
+            defaultChecked={policy?.required}
           >
-            <Checkbox
-              id={`${id}-affectsReadiness`}
-              name="affectsReadiness"
-              defaultChecked={policy?.affects_readiness}
-            />{' '}
+            Required acknowledgment
+          </CheckboxOption>
+          <CheckboxOption
+            id={`${id}-affectsReadiness`}
+            name="affectsReadiness"
+            defaultChecked={policy?.affects_readiness}
+          >
             Count required outstanding acknowledgments in readiness
-          </label>
-          <label className="document-checkbox" htmlFor={`${id}-automatic`}>
-            <Checkbox
-              id={`${id}-automatic`}
-              name="automatic"
-              defaultChecked={policy?.automatic}
-            />{' '}
+          </CheckboxOption>
+          <CheckboxOption
+            id={`${id}-automatic`}
+            name="automatic"
+            defaultChecked={policy?.automatic}
+          >
             Automatically assign at the collection stage for future eligible
             vendors
-          </label>
+          </CheckboxOption>
           <p className="documents-note">
             Automatic distribution requires the existing Market automation
             setting. On request policies remain manual. No historical vendors
@@ -471,16 +465,16 @@ export function AgreementReader({
             own.version_id === data.version?.id &&
             !data.policy.archived && (
               <div className="documents-callout">
-                <label className="document-checkbox" htmlFor={`${uid}-confirm`}>
-                  <Checkbox
-                    id={`${uid}-confirm`}
-                    checked={confirmed}
-                    onChange={(e) => setConfirmed(e.target.checked)}
-                    disabled={!canWrite || busy}
-                  />{' '}
+                <CheckboxOption
+                  long
+                  id={`${uid}-confirm`}
+                  checked={confirmed}
+                  onChange={(e) => setConfirmed(e.target.checked)}
+                  disabled={!canWrite || busy}
+                >
                   I have read and acknowledge {data.version.title}, Version{' '}
                   {data.version.number}.
-                </label>
+                </CheckboxOption>
                 <Button
                   disabled={!canWrite || !confirmed || busy}
                   onClick={() =>
@@ -555,14 +549,13 @@ export function AgreementReader({
                     {preview.assigned} existing assignments, including{' '}
                     {preview.acknowledged} acknowledged requests.
                   </p>
-                  <label className="document-checkbox" htmlFor={`${uid}-again`}>
-                    <Checkbox
-                      id={`${uid}-again`}
-                      checked={again}
-                      onChange={(e) => setAgain(e.target.checked)}
-                    />{' '}
+                  <CheckboxOption
+                    id={`${uid}-again`}
+                    checked={again}
+                    onChange={(e) => setAgain(e.target.checked)}
+                  >
                     Request this version again from existing assigned vendors
-                  </label>
+                  </CheckboxOption>
                   <p className="documents-note">
                     {again
                       ? `${preview.assigned} requests will target the new version. Previous acknowledgments remain in history.`

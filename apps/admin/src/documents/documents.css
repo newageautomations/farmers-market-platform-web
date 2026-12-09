@@ -409,20 +409,6 @@
 .documents-summary.markets-summary {
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
-.documents-workspace .document-checkbox {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin: 0;
-  font-size: 14px;
-  line-height: 1.4;
-}
-.documents-workspace .document-checkbox input[type='checkbox'] {
-  width: 16px;
-  height: 16px;
-  margin: 0;
-  accent-color: var(--brand-primary);
-}
 
 /* ---------- Dialogs: shared Dialog with Farmstand controls ---------- */
 .documents-workspace dialog.ui-dialog .ui-dialog-header > h2 {

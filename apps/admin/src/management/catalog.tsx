@@ -3,12 +3,12 @@ import type { CatalogRecord, CatalogSection } from '@market/api';
 import { AppError } from '@market/api';
 import {
   Badge,
-  Checkbox,
   Dialog,
   Dropdown,
   EmptyState,
   Field,
   Input,
+  CheckboxOption,
 } from '@market/ui';
 import {
   FarmstandButton,
@@ -84,6 +84,9 @@ const emailMetricCode = 'communications.email.recipient';
 const emailMetricSource = 'communication.email';
 const emailRulePolicy = 'BUSINESS_EMAIL:v1';
 const billingPeriodPolicy = 'SUBSCRIPTION_PERIOD:v1';
+const assistantCreditFeature = 'assistant.credits';
+const assistantCreditMetric = 'assistant.model.credits';
+const assistantCreditPolicy = 'assistant-credits:v1';
 
 function RuleFields({
   features,
@@ -99,9 +102,13 @@ function RuleFields({
     feature = features.find((f) => f.id === featureId),
     kind = feature?.valueKind;
   const email = feature?.featureCode === emailFeatureCode;
+  const ai = feature?.featureCode === assistantCreditFeature;
   const [unlimited, setUnlimited] = useState(rule?.unlimited ?? false);
   const emailMetric = metrics.find(
     (metric) => metric.metricCode === emailMetricCode,
+  );
+  const aiMetric = metrics.find(
+    (metric) => metric.metricCode === assistantCreditMetric,
   );
   return (
     <>
@@ -150,6 +157,19 @@ function RuleFields({
             </p>
           )}
         </>
+      ) : ai ? (
+        <>
+          <TextField
+            name="limit"
+            label="Included AI credits per billing period"
+            type="number"
+            value={rule?.allowanceAmount ?? undefined}
+            info="Applies to this paid plan version with Assistant access enabled. Publishing a new version leaves existing subscriptions on their current version."
+          />
+          <input type="hidden" name="metric" value={aiMetric?.id ?? ''} />
+          <input type="hidden" name="window" value={billingPeriodPolicy} />
+          {!aiMetric && <p>The AI credit usage measure is unavailable.</p>}
+        </>
       ) : kind === 'BOOLEAN' ? (
         <Choice
           name="enabled"
@@ -162,15 +182,14 @@ function RuleFields({
       ) : (
         kind && (
           <>
-            <label htmlFor={unlimitedId}>
-              <Checkbox
-                id={unlimitedId}
-                name="unlimited"
-                checked={unlimited}
-                onChange={(event) => setUnlimited(event.target.checked)}
-              />{' '}
+            <CheckboxOption
+              id={unlimitedId}
+              name="unlimited"
+              checked={unlimited}
+              onChange={(event) => setUnlimited(event.target.checked)}
+            >
               Unlimited
-            </label>
+            </CheckboxOption>
             {!unlimited && (
               <TextField
                 name="limit"
@@ -213,6 +232,12 @@ function RuleFields({
       )}
       {email ? (
         <input type="hidden" name="policyVersion" value={emailRulePolicy} />
+      ) : ai ? (
+        <input
+          type="hidden"
+          name="policyVersion"
+          value={assistantCreditPolicy}
+        />
       ) : (
         kind && (
           <Dropdown label="Advanced settings">
@@ -233,12 +258,13 @@ function ruleValues(f: FormData, features: readonly CatalogRecord[]) {
   const feature = features.find((x) => x.id === text(f, 'feature'));
   if (!feature?.valueKind) throw new AppError('validation');
   const email = feature.featureCode === emailFeatureCode;
-  const unlimited = !email && f.get('unlimited') === 'on';
+  const ai = feature.featureCode === assistantCreditFeature;
+  const unlimited = !email && !ai && f.get('unlimited') === 'on';
   const emailLowThreshold =
     email && text(f, 'lowThreshold')
       ? integer(f.get('lowThreshold'), { zero: true })
       : null;
-  if (email && !text(f, 'metric')) throw new AppError('validation');
+  if ((email || ai) && !text(f, 'metric')) throw new AppError('validation');
   return {
     featureId: feature.id,
     valueKind: feature.valueKind,
@@ -265,6 +291,7 @@ const groupLinks = [
   { label: 'Subscription plans', paths: ['plans', 'versions', 'offers'] },
   { label: 'Features and allowances', paths: ['rules', 'features', 'metrics'] },
   { label: 'Email credit packages', paths: ['email-credits'] },
+  { label: 'TEST AI credits', paths: ['ai-credits'] },
   { label: 'Business exceptions', paths: ['overrides'] },
   {
     label: 'Advanced settings',
@@ -278,7 +305,7 @@ const catalogDescriptions: Record<CatalogSection, string> = {
   VERSIONS:
     'Prepare changes in a draft. Publishing locks the version. Setting a default does not move existing subscribers.',
   RULES:
-    'Set what each draft includes. Email credits reset at the start of each billing period.',
+    'Set what each draft includes. Included email and AI credits follow their billing-period allowances.',
   OFFERS:
     'Set a price and billing interval for a published version. These prices do not enable subscription checkout.',
   FEATURES:
@@ -326,12 +353,16 @@ function readableKey(key: string | null | undefined) {
 }
 
 function featureLabel(feature: CatalogRecord | undefined) {
+  if (feature?.featureCode === assistantCreditFeature)
+    return 'Included AI credits';
+  if (feature?.featureCode === 'assistant.access') return 'Assistant access';
   return feature?.featureCode === emailFeatureCode
     ? 'Included email credits'
     : readableKey(feature?.featureCode);
 }
 
 function metricLabel(metric: CatalogRecord | undefined) {
+  if (metric?.metricCode === assistantCreditMetric) return 'AI credits';
   return metric?.metricCode === emailMetricCode
     ? 'Email recipients'
     : readableKey(metric?.metricCode);
@@ -412,10 +443,14 @@ export function Catalog({
   path: string;
 }) {
   const emailCredits = path === '/platform/billing/email-credits';
+  const aiCredits = path === '/platform/billing/ai-credits';
   const section = sectionForPath(path);
-  const subpath = emailCredits
-    ? 'email-credits'
-    : catalogSections.find((item) => item.section === section)!.path;
+  const [showAiCredits, setShowAiCredits] = useState(false);
+  const subpath = aiCredits
+    ? 'ai-credits'
+    : emailCredits
+      ? 'email-credits'
+      : catalogSections.find((item) => item.section === section)!.path;
   const group = groupLinks.find((item) => item.paths.includes(subpath))!;
   return (
     <>
@@ -447,10 +482,132 @@ export function Catalog({
             ))}
         </nav>
       )}
-      {emailCredits ? (
-        <PlatformEmailCreditCatalog service={service} />
+      {emailCredits || aiCredits ? (
+        <PlatformEmailCreditCatalog
+          key={subpath}
+          service={service}
+          ai={aiCredits}
+        />
       ) : (
         <SubscriptionCatalog section={section} service={service} />
+      )}
+      {section === 'RULES' && (
+        <details
+          onToggle={(event) => setShowAiCredits(event.currentTarget.open)}
+        >
+          <summary>AI credit rates and activity</summary>
+          {showAiCredits && <AssistantCreditAudit service={service} />}
+        </details>
+      )}
+    </>
+  );
+}
+
+function AssistantCreditAudit({ service }: { service: ManagementService }) {
+  const loadRates = useCallback(() => service.assistantTestRates(), [service]);
+  const rates = useRead('assistant-test-rates', loadRates);
+  const [runId, setRunId] = useState('');
+  const loadAudit = useCallback(
+    () => service.assistantCreditAudit(runId),
+    [service, runId],
+  );
+  const audit = useRead(runId, loadAudit, Boolean(runId));
+  return (
+    <>
+      <p>Test rates are listed in thousandths of a credit per 1,000 tokens.</p>
+      <ReadState {...rates} retry={rates.refresh} />
+      {rates.data && (
+        <FarmstandTable
+          label="AI test rates"
+          headings={[
+            'Version',
+            'Provider and model',
+            'Input',
+            'Output',
+            'Cache read',
+            'Cache write',
+            'Published',
+          ]}
+        >
+          {rates.data.map((rate) => (
+            <tr key={rate.id}>
+              <th scope="row">{rate.id}</th>
+              <td>
+                {rate.provider} · {rate.model}
+              </td>
+              <td>{rate.input}</td>
+              <td>{rate.output}</td>
+              <td>{rate.cacheRead}</td>
+              <td>{rate.cacheWrite}</td>
+              <td>{date(rate.publishedAt)}</td>
+            </tr>
+          ))}
+        </FarmstandTable>
+      )}
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          const selected = text(new FormData(event.currentTarget), 'runId');
+          if (selected === runId) audit.refresh();
+          else setRunId(selected);
+        }}
+      >
+        <TextField name="runId" label="Assistant run ID" maxLength={36} />
+        <FarmstandButton type="submit" variant="secondary">
+          Look up credit activity
+        </FarmstandButton>
+      </form>
+      <ReadState {...audit} retry={audit.refresh} />
+      {audit.data?.length === 0 && <p>No credit activity for this run.</p>}
+      {Boolean(audit.data?.length) && (
+        <FarmstandTable
+          label="AI credit activity"
+          headings={[
+            'Model attempt',
+            'Model and effort',
+            'Rate version',
+            'Status',
+            'Reserved credits',
+            'Used credits',
+            'API cost (USD)',
+            'Farmerlane charge (USD)',
+            'Provider request ID',
+          ]}
+        >
+          {audit.data?.map((row) => (
+            <tr key={row.ordinal}>
+              <th scope="row">{row.ordinal}</th>
+              <td>
+                {row.model}
+                {row.effort ? ` · ${row.effort}` : ''}
+                {row.provider === 'fake-replay' && ' · Simulated'}
+              </td>
+              <td>{row.rateId}</td>
+              <td>{row.status.toLowerCase()}</td>
+              <td>
+                {row.reservedExact == null
+                  ? row.reserved / 1000
+                  : Number(row.reservedExact) / 1_000_000_000}
+              </td>
+              <td>
+                {row.chargedExact == null
+                  ? (row.charged ?? 0) / 1000
+                  : Number(row.chargedExact) / 1_000_000_000}
+              </td>
+              <td>
+                {row.providerCostUsdBillionths == null
+                  ? 'Unavailable'
+                  : Number(row.providerCostUsdBillionths) / 1_000_000_000}
+              </td>
+              <td>
+                {row.customerChargeUsdBillionths == null
+                  ? 'Unavailable'
+                  : Number(row.customerChargeUsdBillionths) / 1_000_000_000}
+              </td>
+              <td>{row.requestId ?? 'Unavailable'}</td>
+            </tr>
+          ))}
+        </FarmstandTable>
       )}
     </>
   );
@@ -1478,9 +1635,9 @@ function CatalogCommands({
           'ENDED',
           'RECONCILIATION_REQUIRED',
         ].map((s) => (
-          <label key={s}>
-            <Checkbox name={s} /> {stateLabel(s)}
-          </label>
+          <CheckboxOption key={s} name={s}>
+            {stateLabel(s)}
+          </CheckboxOption>
         ))}
       </CommandForm>
     );

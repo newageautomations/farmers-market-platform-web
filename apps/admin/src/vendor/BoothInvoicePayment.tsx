@@ -199,8 +199,8 @@ export function BoothInvoicePayment({
           ['VOID', 'CANCELED', 'CANCEL_PENDING'].includes(d.invoice.status)
         )
           return;
-        const returning = d.collections.some((c) => String(c.id) === returned);
-        if (!returning && !d.collections.some((c) => c.active)) return;
+        const returning = d.collections.some((c) => !c.automatic && String(c.id) === returned);
+        if (!returning && !d.collections.some((c) => !c.automatic && c.active)) return;
         const p = await api.act(invoiceId, 'STATUS');
         if (!active || !p) return;
         setPayment(p);

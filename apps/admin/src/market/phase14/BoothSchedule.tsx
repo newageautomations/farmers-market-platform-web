@@ -13,7 +13,6 @@ import {
   Badge,
   Button,
   Card,
-  Checkbox,
   EmptyState,
   ErrorState,
   Input,
@@ -22,6 +21,7 @@ import {
   Textarea,
   LoadingSkeleton,
   useLoadGate,
+  CheckboxOption,
 } from '@market/ui';
 import { MarketDialog, date } from '../presentation';
 import { Control } from './common';
@@ -541,16 +541,15 @@ function ScheduleDetails({
             </p>
           )}
           {canBill && (
-            <label>
-              <Checkbox
-                checked={voidDraft}
-                onChange={(e) => {
-                  setVoidDraft(e.target.checked);
-                  setPreview(undefined);
-                }}
-              />{' '}
+            <CheckboxOption
+              checked={voidDraft}
+              onChange={(e) => {
+                setVoidDraft(e.target.checked);
+                setPreview(undefined);
+              }}
+            >
               Allow voiding affected draft invoices when releasing booths
-            </label>
+            </CheckboxOption>
           )}
           {!assignment && mode === 'date' && vendorAssignments.length > 1 && (
             <SelectField

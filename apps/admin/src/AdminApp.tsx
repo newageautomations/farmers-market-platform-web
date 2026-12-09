@@ -13,6 +13,7 @@ import { AdminShell, AdminShellSkeleton } from './AdminShell';
 import { AccountModes } from './AccountModes';
 import {
   completePlatformAccountLogin,
+  forgetWorkspaces,
   platformAccountLogin,
   selectAuthorizedAccountContext,
 } from './account-login';
@@ -231,6 +232,7 @@ export function AdminApp({
     setSession({ status: 'loading' });
     try {
       await createAdminSession(endpoint).logout(everywhere);
+      forgetWorkspaces();
       window.history.replaceState(null, '', '/');
       setSignedOutEverywhere(everywhere);
       setSession({ status: 'anonymous' });

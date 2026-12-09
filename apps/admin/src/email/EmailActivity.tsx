@@ -77,6 +77,7 @@ export const emailPurposeLabels: Record<BusinessEmailPurpose, string> = {
   APPLICATION_ACCEPTED: 'Application accepted',
   APPLICATION_DECLINED: 'Application declined',
   APPLICATION_INFO_REQUESTED: 'Information requested',
+  FINANCIAL_AGREEMENT: 'Booth fee agreement',
   BOOTH_ASSIGNED: 'Booth assigned',
   BOOTH_CHANGED: 'Booth changed',
   DOCUMENT_REQUESTED: 'Document requested',

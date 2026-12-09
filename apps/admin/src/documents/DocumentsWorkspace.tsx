@@ -28,6 +28,7 @@ import {
   Tabs,
   Tooltip,
   LoadingSkeleton,
+  CheckboxOption,
 } from '@market/ui';
 import {
   FarmstandButton as Button,
@@ -194,15 +195,13 @@ function DistributionSettings({
         </option>
       </SelectField>
       {stage === 'Application' && automatic && r.required && (
-        <label className="document-checkbox">
-          <input
-            type="checkbox"
-            checked={blocking}
-            disabled={disabled || busy}
-            onChange={(e) => setBlocking(e.target.checked)}
-          />{' '}
+        <CheckboxOption
+          checked={blocking}
+          disabled={disabled || busy}
+          onChange={(e) => setBlocking(e.target.checked)}
+        >
           Must be shared before submission
-        </label>
+        </CheckboxOption>
       )}
       {automatic && (
         <p className="documents-note">
@@ -618,28 +617,23 @@ export function RequirementDialog({
           <Field id={`${id}-due`} label="Due date (optional)">
             <Input id={`${id}-due`} name="dueOn" type="date" />
           </Field>
-          <label className="document-checkbox">
-            <input
-              type="checkbox"
-              name="required"
-              checked={required}
-              onChange={(e) => setRequired(e.target.checked)}
-            />{' '}
+          <CheckboxOption
+            name="required"
+            checked={required}
+            onChange={(e) => setRequired(e.target.checked)}
+          >
             Required
-          </label>
-          <label className="document-checkbox">
-            <input type="checkbox" name="approvalRequired" defaultChecked />{' '}
+          </CheckboxOption>
+          <CheckboxOption name="approvalRequired" defaultChecked>
             Manager approval required
-          </label>
-          <label className="document-checkbox">
-            <input
-              key={template}
-              type="checkbox"
-              name="expirationRequired"
-              defaultChecked={suggestion?.expirationRelevant ?? false}
-            />{' '}
+          </CheckboxOption>
+          <CheckboxOption
+            key={template}
+            name="expirationRequired"
+            defaultChecked={suggestion?.expirationRelevant ?? false}
+          >
             An expiration date is required
-          </label>
+          </CheckboxOption>
           <SelectField
             id={`${id}-distribution`}
             label="Distribution"
@@ -658,10 +652,9 @@ export function RequirementDialog({
             </p>
           )}
           {automatic && stage === 'Application' && required && (
-            <label className="document-checkbox">
-              <input name="submissionBlocking" type="checkbox" /> Require a
-              valid shared document before application submission
-            </label>
+            <CheckboxOption name="submissionBlocking">
+              Require a valid shared document before application submission
+            </CheckboxOption>
           )}
           {stage === 'On request' && automatic && (
             <p className="documents-note">
@@ -669,14 +662,12 @@ export function RequirementDialog({
             </p>
           )}
           {!automatic && (
-            <label className="document-checkbox">
-              <input
-                type="checkbox"
-                checked={wide}
-                onChange={(e) => setWide(e.target.checked)}
-              />{' '}
+            <CheckboxOption
+              checked={wide}
+              onChange={(e) => setWide(e.target.checked)}
+            >
               Assign to all associated vendors now
-            </label>
+            </CheckboxOption>
           )}
           {!wide && !automatic && (
             <SearchableMultiSelect
@@ -1091,8 +1082,8 @@ export function Workspace({
                   {latest?.status !== 'Available' && current && (
                     <Alert severity="info">
                       The replacement is unavailable. The previous
-                      {current.staging_scan_bypassed ? ' unscanned' : ''} version
-                      can still be downloaded.
+                      {current.staging_scan_bypassed ? ' unscanned' : ''}{' '}
+                      version can still be downloaded.
                     </Alert>
                   )}
                   <div className="documents-actions">

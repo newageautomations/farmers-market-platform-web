@@ -2,6 +2,7 @@ import * as shop from './generated/shop';
 import * as admin from './generated/admin';
 import { transport, type TransportOptions } from './transport';
 export * from './vendor';
+export * from './vendor-flags';
 export * from './packing';
 export * from './market';
 export * from './storefront';
@@ -63,6 +64,7 @@ export function createAdminApi(options: TransportOptions) {
   };
 }
 export * from './market-operations';
+export * from './financial-agreements';
 export * from './notifications';
 export type * from './compliance-phase3';
 
@@ -82,6 +84,7 @@ export * from './business-profile-image';
 export * from './product-information';
 
 export * from './contact';
+export * from './assistant';
 
 export * from './applicant-applications';
 export * from './market-discovery';
@@ -116,3 +119,4 @@ export * from './business-email-automations';
 export * from './business-email-audience';
 export * from './business-email-campaigns';
 export * from './business-email-templates';
+export * from './additional-charges';

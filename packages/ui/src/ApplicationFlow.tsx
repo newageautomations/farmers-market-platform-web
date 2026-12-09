@@ -14,6 +14,7 @@ import {
 import { Button, Checkbox } from './index';
 import { Input } from './form-controls';
 import { ApplicationFields } from './ApplicationFields';
+import { formatMinorUnits } from './FinancialTerms';
 
 /**
  * Sectioned vendor application: a step list beside one section at a time.
@@ -34,6 +35,11 @@ export interface ApplicationFlowStep {
    * `type="submit"` buttons advance to the next step.
    */
   hideNavigation?: boolean;
+  /**
+   * Keeps Next unavailable until the step's own requirement is met, such as
+   * agreements that must be checked before continuing.
+   */
+  nextDisabled?: boolean;
   content: () => ReactNode;
   /** Shown after the step's form, for content with its own controls. */
   extra?: () => ReactNode;
@@ -67,15 +73,7 @@ export function rentalSection(definition: ApplicationDefinition) {
   )?.section;
 }
 
-/** Integer minor units as currency (packages/ui does not depend on @market/config). */
-function money(minor: number, currency: string) {
-  const format = new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency,
-  });
-  const digits = format.resolvedOptions().maximumFractionDigits ?? 2;
-  return format.format(minor / 10 ** digits);
-}
+const money = formatMinorUnits;
 
 const dateFormat = (value: string, options: Intl.DateTimeFormatOptions) =>
   new Intl.DateTimeFormat('en-US', options).format(new Date(value));
@@ -462,6 +460,7 @@ export function ApplicationFlow({
     if (target === current || target < 0 || target >= steps.length) return;
     // Moving forward checks the current section first.
     if (target > current && !form.current?.reportValidity()) return;
+    if (target > current && steps[current]!.nextDisabled) return;
     if (target > current)
       setPassed((all) => new Set(all).add(steps[current]!.id));
     setDirection(target > current ? 'forward' : 'back');
@@ -641,7 +640,11 @@ export function ApplicationFlow({
                     type="submit"
                     form={id}
                     variant="primary"
-                    disabled={disabled || pending || (last && submitDisabled)}
+                    disabled={
+                      disabled ||
+                      pending ||
+                      (last ? submitDisabled : !!step.nextDisabled)
+                    }
                     loading={last && pending}
                   >
                     {last ? (pending ? pendingLabel : submitLabel) : 'Next'}

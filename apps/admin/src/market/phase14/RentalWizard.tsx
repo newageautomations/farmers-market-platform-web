@@ -18,6 +18,12 @@ import { Check, Control, Entry, moneyLabel } from './common';
 import { usdToMinor } from './rental-data';
 import type { RentalMedia } from './Rentals';
 import { rentalStockImages } from './rental-stock';
+import {
+  PricingUpdateConfirmation,
+  pricingUpdateSaved,
+  usePricingConfirmation,
+  type CheckPricingChange,
+} from './PricingUpdateConfirmation';
 
 const steps = ['Equipment details', 'Price & availability', 'Review & save'];
 const initial: RentalDetails = {
@@ -43,12 +49,15 @@ export function RentalWizard({
   run,
   onBusyChange,
   onClose,
+  checkPricing,
 }: {
   original?: RentalOption;
   media?: RentalMedia;
   run: (command: OperationsCommand) => Promise<unknown>;
   onBusyChange: (busy: boolean) => void;
   onClose: () => void;
+  /** Phase G.3: whether the saved price sends updated financial terms. */
+  checkPricing?: CheckPricingChange;
 }) {
   const root = useRef<HTMLDivElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -66,6 +75,20 @@ export function RentalWizard({
   const [uncertain, setUncertain] = useState(false);
   const [problem, setProblem] = useState('');
   const [error, setError] = useState<AppError>();
+  const [termsUpdated, setTermsUpdated] = useState(false);
+  let priceMinor: number | null = null;
+  try {
+    priceMinor = usdToMinor(price);
+  } catch {
+    priceMinor = null;
+  }
+  const pricing = usePricingConfirmation(checkPricing, {
+    kind: 'RENTAL',
+    id: original?.id,
+    priceMinor,
+    active: details.enabled,
+    currency: details.currency,
+  });
   const captureHeight = useWizardDialogHeight(root, `${step}:${busy}:${saved}`);
   const previousStage = useRef(`${step}:${saved}`);
   useEffect(() => {
@@ -107,6 +130,8 @@ export function RentalWizard({
       move(step + 1);
       return;
     }
+    if (!pricing.ready) return;
+    const financialTermsUpdate = pricing.confirmation;
     locked.current = true;
     captureHeight();
     setBusy(true);
@@ -124,6 +149,7 @@ export function RentalWizard({
             priceMinor: usdToMinor(price),
             currency: 'USD',
           },
+          ...(financialTermsUpdate && { financialTermsUpdate }),
         },
       });
       if (!result) {
@@ -133,10 +159,13 @@ export function RentalWizard({
         return;
       }
       captureHeight();
+      setTermsUpdated(!!financialTermsUpdate);
       setSaved(true);
     } catch (cause) {
       const safe = safeError(cause);
       setError(safe);
+      if (safe.code === 'FINANCIAL_TERMS_UPDATE_CONFIRMATION_REQUIRED')
+        pricing.require();
       if (['network', 'unavailable', 'graphql', 'unknown'].includes(safe.kind))
         setUncertain(true);
     } finally {
@@ -161,6 +190,7 @@ export function RentalWizard({
               ? 'available to include on vendor applications.'
               : 'saved and disabled for applicants.'}
           </p>
+          {termsUpdated && <p>{pricingUpdateSaved}</p>}
         </div>
         <FarmstandButton onClick={onClose}>Done</FarmstandButton>
       </div>
@@ -421,6 +451,9 @@ export function RentalWizard({
               </Card>
             )}
           </div>
+          {step === 2 && (
+            <PricingUpdateConfirmation state={pricing} disabled={busy} />
+          )}
           {problem && <Alert severity="error">{problem}</Alert>}
           {error && <ErrorState error={error} />}
           {uncertain && (
@@ -442,7 +475,7 @@ export function RentalWizard({
               <FarmstandButton
                 type="submit"
                 loading={busy}
-                disabled={busy || uncertain}
+                disabled={busy || uncertain || (step === 2 && !pricing.ready)}
               >
                 {step === 2 ? (
                   <>

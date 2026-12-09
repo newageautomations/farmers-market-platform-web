@@ -40,6 +40,14 @@ const allowed: Record<string, readonly string[]> = {
     '@market/ui',
   ],
 };
+// One reviewed exception to the browser storage rule: the Admin app remembers which workspace
+// each role was last opened in (channel IDs only; a preference that grants nothing). Only that
+// declaration is exempt, so any other storage mention in the same file still fails.
+const workspaceMemory = {
+  file: resolve('apps/admin/src/account-login.ts'),
+  declaration:
+    "const workspaceStores = ['sessionStorage', 'localStorage'] as const;",
+};
 function files(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((item) =>
     ['node_modules', 'dist', '.astro'].includes(item.name)
@@ -81,9 +89,13 @@ for (const [name, pkg] of packages) {
           throw new Error(`Cross-package relative import: ${file}`);
       }
     }
+    const scanned =
+      file === workspaceMemory.file
+        ? content.replace(workspaceMemory.declaration, '')
+        : content;
     if (
       /\b(?:localStorage|sessionStorage)\b|dangerouslySetInnerHTML|postgres:\/\/|from ['"](?:pg|prisma|typeorm|@supabase)/.test(
-        content,
+        scanned,
       )
     )
       throw new Error(`Unsafe platform pattern: ${file}`);

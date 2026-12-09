@@ -14,15 +14,24 @@ import {
   DocumentUploadDialog,
 } from '@market/ui/documents';
 
+/** Request states that are never accepted as shared for submission. */
+const notShared = ['Missing', 'Access revoked', 'Expired', 'Rejected'];
+
 export function ApplicationDocuments({
   application,
   vendorId,
   onAccount,
+  onReadyChange,
 }: {
   application: PublicApplication;
   vendorId: number | null;
   /** Shown to applicants who are not signed in: save answers, then sign in or sign up. */
   onAccount?: (signup: boolean) => void;
+  /**
+   * Whether every request that must be shared before submitting is shared or
+   * waived, as far as this page knows. The server checks again on submit.
+   */
+  onReadyChange?: (ready: boolean) => void;
 }) {
   const [data, setData] = useState<ComplianceData>(),
     [error, setError] = useState<unknown>(),
@@ -77,6 +86,20 @@ export function ApplicationDocuments({
     };
   }, [api, vendorId, revision, application.documentRequirements?.length]);
   const requirements = application.documentRequirements ?? [];
+  const ready = requirements.every((r) => {
+    if (!r.submission_blocking) return true;
+    const request = data?.requests.find((a) => a.requirement_id === r.id);
+    // Only states that certainly fail the server's check hold Submit back, so
+    // this never blocks an application the server would accept.
+    return (
+      !!vendorId &&
+      !!request &&
+      (request.waived || !notShared.includes(request.status))
+    );
+  });
+  useEffect(() => {
+    onReadyChange?.(ready);
+  }, [ready, onReadyChange]);
   if (!requirements.length) return null;
   return (
     <Card as="section" aria-label="Application documents">

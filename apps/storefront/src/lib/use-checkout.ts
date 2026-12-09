@@ -159,9 +159,12 @@ export function useCheckout({
     setError('');
     try {
       await work();
-    } catch {
+    } catch (cause) {
       setError(
-        'The Shop could not complete this step. Refresh to check the current checkout status before trying again.',
+        cause instanceof AppError &&
+          cause.code === 'CHECKOUT_CONTACT_UNAVAILABLE'
+          ? cause.message
+          : 'The Shop could not complete this step. Refresh to check the current checkout status before trying again.',
       );
     } finally {
       lock.current = false;

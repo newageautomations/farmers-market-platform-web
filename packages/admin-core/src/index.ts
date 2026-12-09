@@ -17,6 +17,11 @@ export interface AdminContext {
   membershipRole?: 'owner' | 'administrator' | 'lead' | 'staff';
   marketStatus?: 'active' | 'suspended';
   testAccountsAvailable?: boolean;
+  /**
+   * Set from the backend `assistantAvailability` gate for the active workspace. The assistant link and
+   * route stay hidden unless it is exactly true; the backend re-authorises every assistant operation.
+   */
+  assistantAvailable?: boolean;
 }
 export interface NavItem {
   label: string;
@@ -31,6 +36,8 @@ export const navigation: readonly NavItem[] = [
   // One inbox per role, each under its own scope so a page refresh keeps the role.
   { label: 'Notifications', path: '/vendor/notifications', scopes: ['VENDOR'] },
   { label: 'Notifications', path: '/market/notifications', scopes: ['MARKET'] },
+  { label: 'Assistant', path: '/vendor/assistant', scopes: ['VENDOR'] },
+  { label: 'Assistant', path: '/market/assistant', scopes: ['MARKET'] },
   {
     label: 'Email',
     path: '/vendor/email/overview',
@@ -365,6 +372,7 @@ export function visibleNavigation(context: AdminContext) {
           context.permissions.includes('ManageOwnMarketParticipation')) &&
         (item.path !== '/platform/test-accounts' ||
           context.testAccountsAvailable === true) &&
+        (item.label !== 'Assistant' || context.assistantAvailable === true) &&
         // Same rule as routeAllowed, so the link never opens Access restricted.
         (item.path !== '/vendor/products/sales' ||
           (hasPermission(context.permissions, 'ReadOwnCatalog') &&
@@ -398,6 +406,7 @@ export function visibleNavigation(context: AdminContext) {
     const order = [
       '/',
       '/vendor/notifications',
+      '/vendor/assistant',
       '/vendor/pos',
       '/vendor/products',
       '/vendor/orders',
@@ -433,6 +442,7 @@ export function visibleNavigation(context: AdminContext) {
     ? [
         'Overview',
         'Notifications',
+        'Assistant',
         'Occurrences',
         'Vendors',
         'Operations',
@@ -563,6 +573,8 @@ export function settingsViewAllowed(context: AdminContext, view: SettingsView) {
       return mayCommand(context, 'ManageOwnCatalog');
     case 'payments':
       return (
+        (context.scope === 'MARKET' &&
+          hasPermission(context.permissions, 'ReadOwnMarketApplications')) ||
         hasPermission(context.permissions, 'ReadOwnPaymentAccount') ||
         mayCommand(context, 'ManageOwnPosIntegrations')
       );
@@ -618,7 +630,7 @@ export function routeAllowed(context: AdminContext, path: string) {
               canonical,
             )) ||
           (item.path === '/platform/billing' &&
-            /^\/platform\/billing\/(plans|versions|rules|offers|features|metrics|policies|change-policies|provider-mappings|overrides|email-credits)$/.test(
+            /^\/platform\/billing\/(plans|versions|rules|offers|features|metrics|policies|change-policies|provider-mappings|overrides|email-credits|ai-credits)$/.test(
               canonical,
             )),
       )
@@ -653,8 +665,11 @@ export function routeAllowed(context: AdminContext, path: string) {
       return visibleNavigation(context).some(
         (item) => item.path === '/market/vendors',
       );
-    // Legacy creation links open the inventory's modal, with no sidebar page.
-    if (canonical === '/market/rentals/new')
+    // The pricing tab and legacy creation link share Rental equipment access.
+    if (
+      canonical === '/market/rentals/booth-pricing' ||
+      canonical === '/market/rentals/new'
+    )
       return visibleNavigation(context).some(
         (item) => item.path === '/market/rentals',
       );

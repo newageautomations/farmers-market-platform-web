@@ -1,0 +1,254 @@
+/* Phase C booth fee review (FinancialTerms.tsx). Brand and status tokens only. */
+.financial-terms {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+.financial-terms-rows {
+  display: grid;
+  gap: 0.45rem;
+  margin: 0;
+}
+.financial-terms-rows > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-width: 0;
+}
+.financial-terms-rows dt {
+  color: var(--brand-muted);
+}
+.financial-terms .financial-terms-rows dd {
+  margin: 0;
+  align-self: center;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+.financial-terms-totals {
+  padding-top: 0.6rem;
+  border-top: 1px solid color-mix(in srgb, var(--brand-muted) 30%, transparent);
+}
+.financial-terms-total dt,
+.financial-terms .financial-terms-total dd {
+  color: var(--brand-foreground);
+  font-weight: 700;
+}
+.financial-terms-lines th small {
+  display: block;
+  color: var(--brand-muted);
+  font-weight: 400;
+}
+.financial-terms-note {
+  margin: 0;
+  color: var(--brand-muted);
+  font-size: 0.9rem;
+}
+ul.financial-terms-note {
+  padding-left: 1.2rem;
+}
+.financial-terms-section {
+  display: grid;
+  gap: 0.4rem;
+}
+.financial-terms-section h3 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.5rem;
+  margin: 0;
+  font-size: 1rem;
+}
+.financial-terms-section h3 span {
+  color: var(--brand-muted);
+  font-size: 0.85rem;
+  font-weight: 400;
+}
+.financial-terms-section p,
+.financial-terms-section ul {
+  margin: 0;
+}
+.financial-terms-section ul {
+  padding-left: 1.2rem;
+}
+.financial-terms-accept {
+  display: grid;
+  gap: 0.5rem;
+  padding: 1rem 1.1rem;
+  border: 1px solid var(--brand-primary);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--brand-primary) 5%, var(--brand-surface));
+}
+.financial-terms-accept label {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  font-weight: 600;
+  line-height: 1.5;
+}
+.financial-terms-accept input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0.15rem 0 0;
+  accent-color: var(--brand-primary);
+}
+.financial-terms-choice .application-flow-date-text small + small {
+  margin-top: 0.15rem;
+}
+.financial-terms-choice + * {
+  margin-top: 1.25rem;
+}
+/* Applicant agreements (FinancialAgreementDropdown): closed DDN-03 dropdowns,
+   each with its required checkbox below. Brand tokens follow the market theme. */
+.financial-terms-agreements {
+  display: grid;
+  gap: 1rem;
+  margin-top: 1.25rem;
+}
+.financial-terms-agreement {
+  display: grid;
+  gap: 0.6rem;
+}
+.financial-terms-agreement > .financial-terms-agreement-panel {
+  --ui-disclosure-border-color: color-mix(
+    in srgb,
+    var(--brand-muted) 30%,
+    transparent
+  );
+  margin: 0;
+}
+.financial-terms-agreement[data-agreed] > .financial-terms-agreement-panel {
+  --ui-disclosure-border-color: var(--brand-primary);
+}
+.financial-terms-agreement-title {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 0.65rem;
+  min-width: 0;
+}
+.financial-terms-agreement-marker {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 2px solid color-mix(in srgb, var(--brand-muted) 55%, transparent);
+  border-radius: 50%;
+  color: var(--brand-surface);
+}
+.financial-terms-agreement[data-agreed] .financial-terms-agreement-marker {
+  border-color: var(--brand-primary);
+  background: var(--brand-primary);
+}
+.financial-terms-agreement-marker svg {
+  width: 14px;
+  height: 14px;
+}
+.financial-terms-agreement-state {
+  flex: none;
+  margin-left: auto;
+  color: var(--brand-muted);
+  font-size: 0.85rem;
+  font-weight: 400;
+}
+.financial-terms-agreement[data-agreed] .financial-terms-agreement-state {
+  color: var(--brand-primary);
+  font-weight: 600;
+}
+.financial-terms-agreement-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 0 0.25rem;
+  font-weight: 600;
+  line-height: 1.5;
+}
+.financial-terms-agreement-check input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0.15rem 0 0;
+  accent-color: var(--brand-primary);
+}
+.application-flow-confirm > .application-flow-note {
+  margin: 0.75rem 0 0;
+}
+.application-flow-confirm > .financial-terms-accept,
+.application-flow-confirm > .ui-alert {
+  margin-top: 1rem;
+}
+
+/* Booth fees panels: market review (BoothFees.tsx) and vendor application (application-booth-fees.tsx). */
+.booth-fees-body,
+.booth-fees-pending,
+.booth-fees-form {
+  display: grid;
+  gap: 0.75rem;
+}
+/* Same side padding as the other application detail panels' bodies; notes
+ * and actions inside it drop their own panel-edge inset. */
+.booth-fees-body {
+  padding: 6px 24px 18px;
+}
+.booth-fees-body .booth-fees-facts dd {
+  margin: 0;
+  align-self: center;
+}
+.application-detail-panel
+  .booth-fees-body
+  :is(.application-detail-note, .application-detail-panel-actions) {
+  margin: 0;
+  padding: 0;
+}
+.booth-fees-body > p,
+.booth-fees-pending > p,
+.booth-fees-pending h3 {
+  margin: 0;
+}
+.booth-fees-pending {
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--status-warning-fg, var(--brand-primary));
+  border-radius: 10px;
+}
+.booth-fees-pending h3 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 1rem;
+}
+.booth-fees-history {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0;
+  padding-left: 1.2rem;
+}
+.booth-fees-history ul {
+  margin: 0.25rem 0 0;
+  padding-left: 1rem;
+  color: var(--brand-muted);
+  font-size: 0.9rem;
+}
+.booth-fees-dates {
+  display: grid;
+  gap: 0.4rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.booth-fees-dates > legend {
+  margin-bottom: 0.4rem;
+  font-weight: 600;
+}
+
+/* Phase D.1: the server's saved-card disclosure keeps its line breaks. */
+.booth-card-disclosure {
+  white-space: pre-line;
+}
+/* Phase G.3 per-vendor discount entry inside the proposal price table. */
+.booth-fees-form .booth-fees-discount {
+  max-width: 8rem;
+}

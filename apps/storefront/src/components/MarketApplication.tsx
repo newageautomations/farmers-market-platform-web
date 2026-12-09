@@ -1,19 +1,25 @@
 import { buttonClassName } from '@market/ui/presentation';
 import {
+  Alert,
   ApplicationAcknowledgement,
   ApplicationFlow,
   applicationFlowSteps,
+  BoothCategoryChoice,
   Button,
+  FinancialAgreementDropdown,
+  FinancialTermsSummary,
   LoadingSkeleton,
   Select,
   type ApplicationFlowStep,
 } from '@market/ui';
 import '@market/ui/application-flow.css';
+import '@market/ui/financial-terms.css';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type {
   PublicApplication,
   ApplicationApplicant,
   ApplicantDraftDetail,
+  FinancialQuote,
 } from '@market/api';
 import {
   AppError,
@@ -21,9 +27,15 @@ import {
   activeApplicationAnswers,
   applicationAcknowledgementVersion,
   applicationAvailabilityMessage,
+  financialErrorMessages,
+  usesSavedCard,
 } from '@market/api';
 import { platformName } from '@market/config';
 import { ApplicationDocuments } from './ApplicationDocuments';
+import {
+  ApplicationCardAuthorization,
+  type ApplicationCard,
+} from './ApplicationCardAuthorization';
 const subscribe = () => () => {};
 class ApplicationResponseError extends Error {}
 function submissionKey() {
@@ -91,12 +103,41 @@ export function MarketApplication({
       : null,
   );
   const [hasDraft, setHasDraft] = useState(!!initialDraft);
+  // The saved draft's id, kept in state so render can bind the card step to it.
+  const [draftId, setDraftId] = useState<number | null>(
+    initialDraft?.draft.id ?? null,
+  );
+  // One idempotency key per mount: the card step binds to it before the first save or submit uses it.
+  const [directKey, setDirectKey] = useState(submissionKey);
   const [lastSaved, setLastSaved] = useState(
     initialDraft?.draft.updatedAt ?? '',
   );
   const [submissionId, setSubmissionId] = useState<number | null>(null);
   const [invitation, setInvitation] = useState(true);
   const [acknowledged, setAcknowledged] = useState(false);
+  // Phase C: booth type, the server's quote for the current selection, and the
+  // Fees & Taxes and Terms & Conditions agreements, each bound to the exact
+  // quote hash it was given for. Only an owner's agreement is sent as the
+  // financial acceptance; other applicants confirm they reviewed the terms.
+  const offer = a.financialOffer ?? null;
+  const [boothCategoryId, setBoothCategoryId] = useState<number | null>(() => {
+    const saved = initialDraft?.draft.progress.boothCategoryId ?? null;
+    return offer?.categories.some((c) => c.id === saved) ? saved : null;
+  });
+  // Each quote (or error) is kept with the exact selection it was priced for.
+  const [quoted, setQuoted] = useState<{
+      input: string;
+      quote?: FinancialQuote;
+      error?: string;
+    } | null>(null),
+    [quoteRequest, setQuoteRequest] = useState(0),
+    [feesAgreedHash, setFeesAgreedHash] = useState(''),
+    [termsAgreedHash, setTermsAgreedHash] = useState(''),
+    // Phase D.1: the owner's verified card for automatic-payment markets.
+    [card, setCard] = useState<ApplicationCard | null>(null);
+  const [documentsReady, setDocumentsReady] = useState(
+    !a.documentRequirements?.some((r) => r.submission_blocking),
+  );
   useEffect(() => {
     let active = true;
     void (async () => {
@@ -153,6 +194,7 @@ export function MarketApplication({
               setDates(saved.progress.dates);
               setRentals(saved.progress.rentals);
               key.current = saved.progress.key;
+              if (saved.progress.key) setDirectKey(saved.progress.key);
               if (profile.vendors.length) setAccountChoice('YES');
               if (
                 profile.vendors.some(
@@ -201,7 +243,7 @@ export function MarketApplication({
   async function saveDraft() {
     if (!applicant || accountChoice !== 'YES' || !vendorChoice)
       throw new Error();
-    key.current ??= submissionKey();
+    key.current ??= directKey;
     const response = await fetch('/api/applicant-applications', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
@@ -220,6 +262,7 @@ export function MarketApplication({
             quantity: rentals[r.id] ?? 0,
           })),
           vendorId: Number(vendorChoice),
+          ...(offer ? { boothCategoryId } : {}),
         },
       }),
     });
@@ -238,6 +281,7 @@ export function MarketApplication({
     draftRef.current = { id: saved.id, revision: saved.revision };
     setLastSaved(saved.updatedAt);
     setHasDraft(true);
+    setDraftId(saved.id);
     window.history.replaceState(
       null,
       '',
@@ -262,7 +306,8 @@ export function MarketApplication({
             answers,
             dates,
             rentals,
-            key: key.current,
+            // The card step binds to this key, so a sign-in round trip must restore the same one.
+            key: key.current ?? directKey,
             vendorChoice,
           },
         }),
@@ -295,10 +340,57 @@ export function MarketApplication({
         (accountChoice === 'YES' && (!applicant || !vendorChoice))
       )
         throw new Error();
-      key.current ??= submissionKey();
+      if (offer && (!boothCategoryId || !dates.length || !quote)) {
+        setError(
+          !boothCategoryId
+            ? financialErrorMessages.BOOTH_CATEGORY_REQUIRED!
+            : !dates.length
+              ? financialErrorMessages.FINANCIAL_DATES_REQUIRED!
+              : quoteError ||
+                'Review your booth fees on the Booth & fees step, then submit.',
+        );
+        return;
+      }
+      const accept = owner && agreed;
+      if (automatic && accountChoice === 'NO') {
+        setError(
+          financialErrorMessages.AUTOMATIC_PAYMENTS_VENDOR_ACCOUNT_REQUIRED!,
+        );
+        return;
+      }
+      if (offer && !agreed) {
+        setError(
+          'Agree to Fees & Taxes and Terms & Conditions on the Booth & fees step, then submit.',
+        );
+        return;
+      }
+      if (requiresCardAuthorization && !cardReady) {
+        setError(
+          'Please authorize a payment method on the Booth & fees step before submitting.',
+        );
+        return;
+      }
+      const financial =
+        offer && quote && boothCategoryId
+          ? {
+              categoryId: boothCategoryId,
+              offerHash: quote.contentHash,
+              accept,
+              feesAccepted: feesAgreed,
+              termsAccepted: termsAgreed,
+              ...(accept
+                ? { acceptanceVersion: quote.terms.acceptance.version }
+                : {}),
+              ...(requiresCardAuthorization && authorizedCard
+                ? { paymentSetupId: authorizedCard.attemptId }
+                : {}),
+            }
+          : undefined;
+      key.current ??= directKey;
       const payload = {
         slug: a.slug,
         versionId: a.versionId,
+        paymentArrangementVersion: a.paymentArrangementVersion,
         answers: activeApplicationAnswers(a.definition, answers),
         occurrenceIds: dates,
         rentals: a.rentals.map((r) => ({
@@ -309,6 +401,7 @@ export function MarketApplication({
         acknowledgement: applicationAcknowledgementVersion,
         accountAnswer: accountChoice,
         vendorId: accountChoice === 'YES' ? Number(vendorChoice) : null,
+        ...(financial ? { financial } : {}),
       };
       let response: Response;
       if (draftRef.current) {
@@ -324,6 +417,21 @@ export function MarketApplication({
               revision: saved.revision,
               vendorId: Number(vendorChoice),
               acknowledgement: applicationAcknowledgementVersion,
+              paymentArrangementVersion: a.paymentArrangementVersion,
+              ...(financial
+                ? {
+                    financial: {
+                      offerHash: financial.offerHash,
+                      accept: financial.accept,
+                      acceptanceVersion: financial.acceptanceVersion,
+                      feesAccepted: financial.feesAccepted,
+                      termsAccepted: financial.termsAccepted,
+                      ...(financial.paymentSetupId
+                        ? { paymentSetupId: financial.paymentSetupId }
+                        : {}),
+                    },
+                  }
+                : {}),
             },
           }),
         });
@@ -335,6 +443,33 @@ export function MarketApplication({
         });
       if (!response.ok) {
         const result = await response.json().catch(() => ({}));
+        if (
+          [
+            'BOOTH_CARD_AUTHORIZATION_REQUIRED',
+            'BOOTH_CARD_SETUP_EXPIRED',
+          ].includes(result.code)
+        ) {
+          setCard(null);
+          setError(
+            'Please authorize a payment method again on the Booth & fees step, then submit.',
+          );
+          return;
+        }
+        if (
+          [
+            'FINANCIAL_OFFER_CHANGED',
+            'FINANCIAL_ACCEPTANCE_OUTDATED',
+            'BOOTH_CATEGORY_UNAVAILABLE',
+            'BOOTH_CARD_TERMS_CHANGED',
+          ].includes(result.code)
+        ) {
+          // The reviewed terms are no longer current: fetch them again and
+          // require a fresh acceptance.
+          setFeesAgreedHash('');
+          setTermsAgreedHash('');
+          setCard(null);
+          setQuoteRequest((n) => n + 1);
+        }
         if (result.message || (draftRef.current && result.error)) {
           setError(result.message || result.error);
           return;
@@ -380,6 +515,100 @@ export function MarketApplication({
     autofill();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [accountChoice, applicant, vendorChoice]);
+
+  const rentalSelection = a.rentals.map((r) => ({
+    optionId: r.id,
+    quantity: rentals[r.id] ?? 0,
+  }));
+  const quoteInput =
+    offer && boothCategoryId && dates.length
+      ? JSON.stringify({
+          slug: a.slug,
+          versionId: a.versionId,
+          accountAnswer: accountChoice === 'YES' ? 'YES' : 'NO',
+          vendorId:
+            accountChoice === 'YES' && vendorChoice
+              ? Number(vendorChoice)
+              : null,
+          categoryId: boothCategoryId,
+          occurrenceIds: [...dates].sort((x, y) => x - y),
+          rentals: rentalSelection,
+        })
+      : '';
+  useEffect(() => {
+    // Prices come only from the server; re-quote whenever the selection changes.
+    if (!quoteInput) return;
+    let active = true;
+    const timer = window.setTimeout(() => {
+      void fetch('/api/market-application-quote', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: quoteInput,
+      })
+        .then(async (response) => {
+          const result = await response.json().catch(() => ({}));
+          if (!active) return;
+          setQuoted(
+            response.ok
+              ? { input: quoteInput, quote: result as FinancialQuote }
+              : {
+                  input: quoteInput,
+                  error:
+                    result.message ||
+                    'Booth fees could not be calculated. Check your booth type and dates, then try again.',
+                },
+          );
+        })
+        .catch(() => {
+          if (!active) return;
+          setQuoted({
+            input: quoteInput,
+            error:
+              'Booth fees could not be calculated. Check your connection and try again.',
+          });
+        });
+    }, 300);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [quoteInput, quoteRequest]);
+  const quote =
+    quoted && quoted.input === quoteInput ? (quoted.quote ?? null) : null;
+  const quoteError =
+    quoted && quoted.input === quoteInput ? (quoted.error ?? '') : '';
+  const currentQuote = quote;
+  const selectedCategory = offer?.categories.find(
+    (c) => c.id === boothCategoryId,
+  );
+  const feesAgreed = !!quote && feesAgreedHash === quote.contentHash;
+  const termsAgreed = !!quote && termsAgreedHash === quote.contentHash;
+  const agreed = feesAgreed && termsAgreed;
+  const owner = quote?.acceptance === 'OWNER';
+  const automatic = usesSavedCard(quote?.terms);
+  const requiresCardAuthorization = automatic && owner;
+  // The card is bound to the saved draft, or to this mount's submission key for a direct submission.
+  const cardBinding = draftId ? `draft:${draftId}` : `key:${directKey}`;
+  const authorizedCard =
+    card &&
+    card.offerHash === quote?.contentHash &&
+    card.binding === cardBinding
+      ? card
+      : null;
+  const cardReady = !!authorizedCard;
+  const cardInput =
+    requiresCardAuthorization && agreed && boothCategoryId
+      ? {
+          vendorId: Number(vendorChoice),
+          marketId: a.marketId,
+          slug: a.slug,
+          versionId: a.versionId,
+          categoryId: boothCategoryId,
+          occurrenceIds: [...dates].sort((x, y) => x - y),
+          rentals: rentalSelection,
+          ...(draftId ? { draftId } : { submissionKey: directKey }),
+        }
+      : null;
 
   const accountStep: ApplicationFlowStep = {
     id: 'account',
@@ -521,9 +750,148 @@ export function MarketApplication({
               onAccount={
                 applicant ? undefined : (signup) => void signIn(signup)
               }
+              onReadyChange={setDocumentsReady}
             />
           ),
         } satisfies ApplicationFlowStep,
+      ]
+    : [];
+  const boothReady =
+    !!selectedCategory &&
+    dates.length > 0 &&
+    agreed &&
+    !(automatic && accountChoice === 'NO') &&
+    (!requiresCardAuthorization || cardReady);
+  const boothStep: ApplicationFlowStep[] = offer
+    ? [
+        {
+          id: 'booth-fees',
+          title: 'Booth & fees',
+          complete: boothReady,
+          nextDisabled: !boothReady,
+          items: [
+            selectedCategory ? selectedCategory.name : 'Choose a booth type',
+          ],
+          content: () => (
+            <>
+              <p className="application-flow-lead">
+                Which booth type are you applying for? (required)
+              </p>
+              <p className="application-flow-note">
+                Your booth, rental and date selections help the market plan. The
+                financial terms cover the market’s booth and rental rates for
+                confirmed dates. No payment is taken with this application.
+              </p>
+              <BoothCategoryChoice
+                categories={offer.categories}
+                value={boothCategoryId}
+                onChange={setBoothCategoryId}
+                disabled={pending}
+              />
+              {selectedCategory &&
+                (!dates.length ? (
+                  <Alert severity="info">
+                    Choose at least one market date to review the financial
+                    terms.
+                  </Alert>
+                ) : quoteError ? (
+                  <Alert severity="error">{quoteError}</Alert>
+                ) : currentQuote ? (
+                  <div className="financial-terms-agreements">
+                    <FinancialAgreementDropdown
+                      title="Fees & Taxes"
+                      label={
+                        owner
+                          ? (currentQuote.terms.acceptance.feesText ??
+                            'I agree to the Fees & Taxes.')
+                          : 'I have reviewed the Fees & Taxes.'
+                      }
+                      checked={feesAgreed}
+                      onChange={(checked) =>
+                        setFeesAgreedHash(
+                          checked ? currentQuote.contentHash : '',
+                        )
+                      }
+                    >
+                      <FinancialTermsSummary
+                        terms={currentQuote.terms}
+                        timeZone={a.definition.schedule?.timeZone}
+                        pricing="per-market"
+                        sections="fees"
+                      />
+                    </FinancialAgreementDropdown>
+                    <FinancialAgreementDropdown
+                      title="Terms & Conditions"
+                      label={
+                        owner
+                          ? currentQuote.terms.acceptance.text
+                          : 'I have reviewed the Terms & Conditions.'
+                      }
+                      checked={termsAgreed}
+                      onChange={(checked) =>
+                        setTermsAgreedHash(
+                          checked ? currentQuote.contentHash : '',
+                        )
+                      }
+                    >
+                      <FinancialTermsSummary
+                        terms={currentQuote.terms}
+                        pricing="per-market"
+                        sections="terms"
+                      />
+                      <p className="financial-terms-note">
+                        {currentQuote.terms.acceptance.paymentAuthorization}
+                      </p>
+                    </FinancialAgreementDropdown>
+                    {automatic && accountChoice === 'NO' && (
+                      <Alert severity="warning">
+                        {
+                          financialErrorMessages.AUTOMATIC_PAYMENTS_VENDOR_ACCOUNT_REQUIRED
+                        }
+                      </Alert>
+                    )}
+                    {cardInput && (
+                      <ApplicationCardAuthorization
+                        input={cardInput}
+                        offerHash={currentQuote.contentHash}
+                        binding={cardBinding}
+                        value={card}
+                        onChange={setCard}
+                      />
+                    )}
+                    {!owner && automatic && accountChoice === 'YES' && (
+                      <Alert severity="info">
+                        Only the business owner can accept booth fees and
+                        authorize automatic payment. Submit this application;
+                        the owner finishes both from the application in Vendor
+                        Applications.
+                      </Alert>
+                    )}
+                    {!owner && !automatic && (
+                      <Alert severity="info">
+                        {currentQuote.acceptance === 'TEAM_MEMBER'
+                          ? 'Only the business owner can accept booth fees. You can submit this application now; the owner reviews and accepts the fees from this application in Vendor Applications. The fees do not apply until the owner accepts them.'
+                          : 'Booth fees can only be accepted by a business with a Vendor account. You can submit this application now; the Market will confirm fees with you before anything is invoiced.'}
+                      </Alert>
+                    )}
+                    {!agreed && (
+                      <p className="application-flow-note" role="status">
+                        {requiresCardAuthorization
+                          ? 'Check both boxes to authorize a payment method.'
+                          : 'Check both boxes to continue.'}
+                      </p>
+                    )}
+                  </div>
+                ) : (
+                  <LoadingSkeleton
+                    variant="detail"
+                    rows={3}
+                    label="Loading financial terms"
+                  />
+                ))}
+            </>
+          ),
+        },
       ]
     : [];
   const steps = applicationFlowSteps({
@@ -535,8 +903,18 @@ export function MarketApplication({
     rentals,
     onRentals: setRentals,
     leading: accountSkipped ? [] : [accountStep],
-    trailing: documents,
+    trailing: [...boothStep, ...documents],
   });
+  const accountIncomplete =
+    accountChoice === 'YES' && (!applicant || !vendorChoice);
+  // Everything required, in the order the applicant meets it.
+  const missing = [
+    ...steps.filter((s) => !s.complete).map((s) => s.title),
+    ...(documentsReady ? [] : ['documents required before submitting']),
+    ...(acknowledged ? [] : ['the confirmation above']),
+  ];
+  const submitBlocked =
+    !!availabilityMessage || accountIncomplete || missing.length > 0;
   const linkedVendor = accountChoice === 'YES' && selected;
 
   if (identityLoading)
@@ -576,18 +954,29 @@ export function MarketApplication({
         steps={steps}
         disabled={!hydrated}
         pending={pending}
-        submitDisabled={
-          !!availabilityMessage ||
-          (accountChoice === 'YES' && (!applicant || !vendorChoice))
-        }
+        submitDisabled={submitBlocked}
         onSubmit={() => void submit()}
         beforeSubmit={
-          <ApplicationAcknowledgement
-            platform={platformName}
-            policiesHref={policiesHref}
-            checked={acknowledged}
-            onChange={setAcknowledged}
-          />
+          <>
+            <ApplicationAcknowledgement
+              platform={platformName}
+              policiesHref={policiesHref}
+              checked={acknowledged}
+              onChange={setAcknowledged}
+            />
+            {offer && agreed && (
+              <p className="application-flow-note">
+                {owner
+                  ? 'You agreed to the Fees & Taxes and Terms & Conditions on the Booth & fees step.'
+                  : 'You reviewed the Fees & Taxes and Terms & Conditions on the Booth & fees step.'}
+              </p>
+            )}
+            {!pending && !availabilityMessage && missing.length > 0 && (
+              <p className="application-flow-note" role="status">
+                To submit, complete: {missing.join(', ')}.
+              </p>
+            )}
+          </>
         }
         actions={
           accountChoice === 'YES' &&
@@ -635,8 +1024,10 @@ export function MarketApplication({
                 Application submitted
               </h2>
               <p>
-                The Market will review your application and requested dates. No
-                payment has been taken.
+                The Market will review your application and requested dates.
+                {requiresCardAuthorization && cardReady
+                  ? ' Your payment method was authorized. No payment was taken.'
+                  : ' No payment was taken.'}
               </p>
               {accountChoice === 'YES' && submissionId && (
                 <a

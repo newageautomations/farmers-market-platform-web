@@ -93,6 +93,7 @@ export function Check({
   onChange,
   info,
   animated = false,
+  disabled = false,
 }: {
   label: string;
   checked: boolean;
@@ -101,6 +102,7 @@ export function Check({
   /** Opt-in: the shared animated option row (`notification-option`) with
    *  the press pop replayed on each user change. */
   animated?: boolean;
+  disabled?: boolean;
 }) {
   const id = useId();
   return (
@@ -113,6 +115,7 @@ export function Check({
           id={id}
           type="checkbox"
           checked={checked}
+          disabled={disabled}
           onChange={(e) => {
             if (animated) replayCheck(e);
             onChange(e.target.checked);
@@ -124,6 +127,11 @@ export function Check({
     </div>
   );
 }
+export function boothRateLabel(space: { feeMinor: number; feeConfigured?: boolean; currency: string }) {
+  if (!(space.feeConfigured ?? space.feeMinor > 0)) return 'Booth type required';
+  return space.feeMinor === 0 ? 'Free' : moneyLabel(space.feeMinor, space.currency);
+}
+
 export function moneyLabel(minor: number, currency: string) {
   return new Intl.NumberFormat(undefined, {
     style: 'currency',

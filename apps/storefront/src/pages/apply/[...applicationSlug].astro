@@ -5,7 +5,7 @@ import { requestPublicMarketOperations } from '../../lib/shop';
 import { safeError, type PublicApplication } from '@market/api';
 import { applicantApplicationsApi } from '../../lib/applicant-applications';
 import type { ApplicantDraftDetail } from '@market/api';
-import { ErrorState } from '@market/ui';
+import { Alert, ErrorState } from '@market/ui';
 Astro.response.headers.set('Cache-Control', 'private, no-store');
 const vendorId = Number(Astro.url.searchParams.get('vendor'));
 let initialDraft: ApplicantDraftDetail | undefined;
@@ -66,7 +66,12 @@ try {
 >
   <div class="ops-public application-page">
     <h1>{application?.name ?? 'Vendor application'}</h1>
-    {application ? (
+    {application?.financialSetupRequired ? (
+      <Alert severity="info">
+        This application is temporarily unavailable while the market sets up
+        booth fees. Check back with the market before applying.
+      </Alert>
+    ) : application ? (
       <MarketApplication
         application={application}
         initialDraft={initialDraft}

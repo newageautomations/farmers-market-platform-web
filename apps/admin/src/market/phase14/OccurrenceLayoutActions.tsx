@@ -1,3 +1,5 @@
+import { layoutSpaceInputs } from '@market/api';
+import type { CreateBoothType } from './BoothPricing';
 import { IconButton, UtilityIcon } from '@market/ui';
 import { useState } from 'react';
 import type {
@@ -213,12 +215,14 @@ export function OccurrenceLayoutScreen({
   run,
   canEdit,
   media,
+  createBoothType,
 }: {
   data: MarketOperationsData;
   occurrenceId: number;
   run: Run;
   canEdit: boolean;
   media?: LayoutMedia;
+  createBoothType?: CreateBoothType;
 }) {
   const [error, setError] = useState('');
   const plan = data.plans?.find((p) => p.occurrenceId === occurrenceId);
@@ -240,6 +244,7 @@ export function OccurrenceLayoutScreen({
           run={run}
           canManage={canEdit}
           media={media}
+          createBoothType={createBoothType}
           occurrenceId={occurrenceId}
           exit={{
             to: `/market/occurrences/${occurrenceId}`,
@@ -255,6 +260,7 @@ export function OccurrenceLayoutScreen({
                 expectedRevision: version.revision,
                 data: {
                   ...drawing,
+                  spaces: layoutSpaceInputs(drawing.spaces),
                   occurrenceId,
                   expectedPlanRevision: plan.revision,
                 },

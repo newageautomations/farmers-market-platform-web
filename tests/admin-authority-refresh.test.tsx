@@ -27,6 +27,7 @@ vi.mock('../apps/admin/src/account-login', () => ({
     session: SessionState,
   ) => session,
   platformAccountLogin: mocks.signIn,
+  forgetWorkspaces: () => {},
 }));
 vi.mock('../apps/admin/src/vendor/service', () => ({
   createLiveVendorService: mocks.service,

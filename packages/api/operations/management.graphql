@@ -138,6 +138,7 @@ fragment StripePaymentStatus on AdminPaymentAccount {
   provider
   accountReference
   connectionMethod
+  shared
   connectionStatus
   detailsSubmitted
   chargesEnabled
@@ -188,33 +189,6 @@ query PlatformStripeConnections($options: PlatformStripeConnectionOptions!) {
   }
 }
 
-mutation PlatformBeginStripeConnect($target: PlatformStripeBusinessInput!) {
-  platformBeginStripeConnect(target: $target) {
-    authorizationUrl
-    expiresAt
-  }
-}
-
-mutation PlatformCompleteStripeConnect(
-  $state: String!
-  $code: String
-  $cancelled: Boolean!
-) {
-  platformCompleteStripeConnect(
-    state: $state
-    code: $code
-    cancelled: $cancelled
-  ) {
-    cancelled
-    targetKind
-    targetId
-    businessName
-    account {
-      ...StripePaymentStatus
-    }
-  }
-}
-
 mutation PlatformRefreshStripeConnection(
   $target: PlatformStripeBusinessInput!
 ) {
@@ -223,12 +197,6 @@ mutation PlatformRefreshStripeConnection(
   }
 }
 
-mutation ManagementConnectStripe($mode: StripeAccountMode!) {
-  beginOwnStripeConnect(mode: $mode) {
-    authorizationUrl
-    expiresAt
-  }
-}
 mutation ManagementRefreshStripe($mode: StripeAccountMode!) {
   refreshOwnPaymentAccount(mode: $mode) {
     id
@@ -559,8 +527,15 @@ mutation ManagementStripeDashboard {
   ownStripeDashboard
 }
 
-mutation ManagementCompleteStripeConnect($state: String!, $code: String!) {
-  completeOwnStripeConnect(state: $state, code: $code) {
+query ManagementStripeShareOptions {
+  ownStripeShareOptions {
+    id
+    name
+  }
+}
+
+mutation ManagementShareStripe($source: ID!) {
+  shareOwnStripeAccount(source: $source) {
     id
     connectionStatus
   }

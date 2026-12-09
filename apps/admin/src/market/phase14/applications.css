@@ -899,3 +899,9 @@ body.application-dragging * {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
 }
+
+/* FarmstandPanel carries no padding of its own; inset the booth collection
+   fee selector so its content does not sit against the card border. */
+.farmstand-panel.card.ui-card.application-builder-payment {
+  padding: 20px 24px;
+}

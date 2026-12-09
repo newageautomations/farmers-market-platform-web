@@ -154,7 +154,22 @@ export const KonvaElement = memo(function KonvaElement({
       lineCap: 'round' as const,
       ...shadow,
     },
-    label = space?.label ?? e.text;
+    label = e.displayText ?? space?.label ?? e.text,
+    boothOverlayY = Math.max(45, e.height - 26),
+    boothLabelRoom = Math.max(
+      1,
+      (overlay ? Math.min(e.height, boothOverlayY) : e.height) -
+        8 -
+        (space?.vendor ? 18 : 0),
+    ),
+    boothFontSize = Math.min(
+      e.fontSize ?? 12,
+      Math.max(1, Math.floor(boothLabelRoom / 1.2)),
+    ),
+    boothLabelHeight = Math.min(
+      boothLabelRoom,
+      Math.max(18, Math.ceil(boothFontSize * 1.2)),
+    );
   const path = e.points?.flatMap(
     (p, i) => p * (i % 2 ? e.height : e.width),
   ) ?? [0, 0, e.width, e.height];
@@ -347,17 +362,23 @@ export const KonvaElement = memo(function KonvaElement({
             x={6}
             y={8}
             width={Math.max(1, e.width - 12)}
-            height={18}
+            height={boothLabelHeight}
             text={label}
-            fontSize={12}
-            fontStyle="bold"
-            fill="#173925"
+            fontSize={boothFontSize}
+            fontStyle={e.fontWeight}
+            fontFamily={
+              e.fontFamily ? mapFonts[e.fontFamily]?.family : undefined
+            }
+            align={e.textAlign}
+            fill={e.textColor ?? '#173925'}
+            wrap="none"
+            ellipsis
             listening={false}
           />
           {space?.vendor && (
             <Text
               x={6}
-              y={28}
+              y={10 + boothLabelHeight}
               width={Math.max(1, e.width - 12)}
               height={16}
               text={space.vendor.businessName}
@@ -370,7 +391,7 @@ export const KonvaElement = memo(function KonvaElement({
           {overlay && (
             <Text
               x={6}
-              y={Math.max(45, e.height - 26)}
+              y={boothOverlayY}
               width={Math.max(1, e.width - 12)}
               height={22}
               text={overlay}

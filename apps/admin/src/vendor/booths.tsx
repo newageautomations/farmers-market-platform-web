@@ -630,6 +630,17 @@ function BoothDetails({
               <PaymentBadge assignment={a} />
             </dd>
           </div>
+          {!cancelled && a.boothPricing?.actualBoothMinor != null && (
+            <div>
+              <dt>Assigned booth fee</dt>
+              <dd>
+                {formatMoney(
+                  a.boothPricing.actualBoothMinor,
+                  a.boothPricing.currency,
+                )}
+              </dd>
+            </div>
+          )}
           {due && (
             <div>
               <dt>Amount due</dt>
@@ -637,6 +648,12 @@ function BoothDetails({
             </div>
           )}
         </dl>
+        {!cancelled && a.boothPricing?.blocked && (
+          <Alert severity="info">
+            The market needs to resolve the financial terms for this assignment
+            before issuing a new invoice.
+          </Alert>
+        )}
         {cancelled && (
           <Alert severity="info">
             The market cancelled this date. Your booth assignment and invoices

@@ -1,6 +1,14 @@
+import { layoutSpaceInputs } from '@market/api';
 import { MarketDialog as Dialog } from '../presentation';
-import { useRef, useState } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useRef,
+  useState,
+} from 'react';
 import type {
+  MarketOperationsApi,
   MarketOperationsData,
   OccurrenceApproval,
   OperationsCommand,
@@ -17,16 +25,18 @@ import {
   ErrorState,
   UtilityIcon,
 } from '@market/ui';
-import { Check, Control, Entry, moneyLabel } from './common';
+import { boothRateLabel, Check, Control, Entry, moneyLabel } from './common';
 import { Invoice } from './Billing';
 import { OccurrenceLayoutActions } from './OccurrenceLayoutActions';
 import { boothStatus } from './booth-status';
 import './assignment-rentals.css';
+import { ManagerAdditionalCharges } from './AdditionalCharges';
 import './booth-dialog.css';
 import { BoothDetailsFields } from './BoothDetailsFields';
 import { useWizardDialogHeight } from '../../WizardProgress';
 import { MinorPriceInput } from '../../PriceInput';
 import { FarmstandIcon } from '@market/ui/farmstand';
+import { useRead } from '../../vendor/common';
 import {
   amenityText,
   missingAmenities,
@@ -35,6 +45,9 @@ import {
 export { boothStatus } from './booth-status';
 
 type Run = (c: OperationsCommand) => Promise<unknown>;
+export const AssignmentPricingApi = createContext<MarketOperationsApi | null>(
+  null,
+);
 
 /**
  * Why a directory business cannot be approved for the selected date, or null.
@@ -169,9 +182,7 @@ export function BoothMap({
             </div>
             <div>
               <dt>Booth fee</dt>
-              <dd>
-                {moneyLabel(booth.details.feeMinor, booth.details.currency)}
-              </dd>
+              <dd>{boothRateLabel(booth.details)}</dd>
             </div>
             {booth.details.description && (
               <div>
@@ -483,11 +494,13 @@ export function BoothAssignmentDialog({
       expectedRevision: version.revision,
       data: {
         definition: version.definition,
-        spaces: Object.fromEntries(
-          spaces.map((s) => [
-            s.elementId,
-            s.elementId === elementId ? editing : s.details,
-          ]),
+        spaces: layoutSpaceInputs(
+          Object.fromEntries(
+            spaces.map((s) => [
+              s.elementId,
+              s.elementId === elementId ? editing : s.details,
+            ]),
+          ),
         ),
         occurrenceId,
         expectedPlanRevision: plan.revision,
@@ -558,12 +571,7 @@ export function BoothAssignmentDialog({
     <div ref={root} key="view" className="booth-dialog-view">
       <p className="booth-modal-info">
         {selectedBooth.details.widthFeet} × {selectedBooth.details.depthFeet} ft
-        ·{' '}
-        {moneyLabel(
-          selectedBooth.details.feeMinor,
-          selectedBooth.details.currency,
-        )}{' '}
-        booth fee
+        · {boothRateLabel(selectedBooth.details)}
       </p>
       {selectedBooth.details.amenities.length > 0 && (
         <p>
@@ -751,6 +759,24 @@ export function AssignmentCard({
   const [rentals, setRentals] = useState<RentalSnapshot[]>(
     prior.length ? prior : (submission?.rentalRequests ?? []),
   );
+  const api = useContext(AssignmentPricingApi);
+  const readPricing = useCallback(
+    () =>
+      api!.read('ASSIGNMENTS', a.occurrenceId, {
+        mode: 'BOOTH_PRICING',
+        directoryId: a.directoryId,
+        spaceId: Number(space),
+        assignmentId: assignment?.id,
+      }),
+    [a.occurrenceId, a.directoryId, api, assignment?.id, space],
+  );
+  const selectedSpace = booths.find((booth) => booth.id === Number(space));
+  const { data: pricingData } = useRead(
+    `assignment-pricing:${a.id}:${a.revision}:${assignment?.id}:${space}:${selectedSpace?.revision}`,
+    readPricing,
+    !!api && canAssign && !!selectedSpace,
+  );
+  const pricing = pricingData?.assignmentPricing;
   const invoice = data.invoices?.find(
       (i) => i.assignmentId === assignment?.id && i.status !== 'VOID',
     ),
@@ -1008,6 +1034,33 @@ export function AssignmentCard({
               </Select>
             )}
           </Control>
+          {pricing?.baseBoothMinor !== undefined && (
+            <p>
+              Accepted base{' '}
+              {moneyLabel(pricing.baseBoothMinor, pricing.currency)} · Maximum{' '}
+              {moneyLabel(pricing.maximumBoothMinor!, pricing.currency)} ·{' '}
+              {pricing.configuredBoothMinor == null
+                ? 'Booth price unset'
+                : `Configured booth price ${moneyLabel(pricing.configuredBoothMinor, pricing.spaceCurrency)}`}
+              {pricing.actualBoothMinor != null &&
+                ` · Applicable fee ${moneyLabel(pricing.actualBoothMinor, pricing.currency)}`}
+            </p>
+          )}
+          {pricing?.blocked && (
+            <Alert severity="warning">
+              {pricing.blocked === 'FINANCIAL_BOOTH_TYPE_REQUIRED'
+                ? 'Select a booth type before this expense can be approved for automatic payment.'
+                : pricing.blocked === 'FINANCIAL_BOOTH_TYPE_NOT_COVERED'
+                  ? 'The vendor’s current terms do not cover this booth type. Ask the vendor to approve it.'
+                  : pricing.blocked === 'FINANCIAL_APPROVAL_REQUIRED'
+                    ? "This booth exceeds the vendor’s accepted maximum. Additional approval is required to charge this vendor's saved payment method."
+                    : pricing.blocked === 'FINANCIAL_CURRENCY_MISMATCH'
+                      ? 'The booth and the accepted agreement use different currencies. Resolve the price before invoicing.'
+                      : pricing.blocked === 'FINANCIAL_SINGLE_BOOTH_REQUIRED'
+                        ? "The agreement covers the first booth assigned for this date. Additional approval is required to charge this vendor's saved payment method."
+                        : 'This date needs a confirmed participation commitment and applicable accepted terms before invoicing.'}
+            </Alert>
+          )}
           {requestedRentals.length > 0 ? (
             <section
               className="assignment-rentals"
@@ -1169,6 +1222,14 @@ export function AssignmentCard({
             />
           </div>
         </details>
+      )}
+      {api && canBill && assignment?.verifiedVendorId && (
+        <ManagerAdditionalCharges
+          key={`${assignment.id}:${assignment.revision}`}
+          api={api}
+          assignmentId={assignment.id}
+          occurrenceId={a.occurrenceId}
+        />
       )}
     </Card>
   );

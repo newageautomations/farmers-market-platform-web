@@ -6,6 +6,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
+import { safeAdminDestination } from '@market/config';
 import { AdminApp } from '../apps/admin/src/AdminApp';
 import * as accountLogin from '../apps/admin/src/account-login';
 import { authorizeUnifiedAccount } from '../apps/storefront/src/lib/account';
@@ -21,6 +22,7 @@ import { vendorOrderStatus } from '../apps/admin/src/vendor/order-presentation';
 afterEach(() => {
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
+  window.history.replaceState(null, '', '/');
 });
 const wire = (data: unknown, cookie?: string) =>
   new Response(JSON.stringify({ data }), {
@@ -37,62 +39,9 @@ const accountEnvironment = () => {
 };
 const correlation = 'a'.repeat(43);
 describe('central platform sign-in routing', () => {
-  it('automatically uses the existing handoff for an explicit customer workspace selection', async () => {
-    window.history.replaceState(null, '', '/vendor?channel=9&account=1');
-    vi.spyOn(globalThis, 'fetch').mockResolvedValue(wire({ me: null }));
-    const redirect = vi
-      .spyOn(accountLogin, 'platformAccountLogin')
-      .mockImplementation(() => {});
-    render(
-      <AdminApp
-        endpoint="http://localhost/admin-api"
-        accountOrigin="http://auth.platform.localhost:4321"
-      />,
-    );
-    await waitFor(() =>
-      expect(redirect).toHaveBeenCalledWith(
-        'http://auth.platform.localhost:4321',
-      ),
-    );
-    expect(window.location.pathname + window.location.search).toBe(
-      '/vendor?channel=9',
-    );
-    expect(screen.queryByLabelText('Password')).not.toBeInTheDocument();
-    window.history.replaceState(null, '', '/');
-  });
-  it('uses the central login from the primary platform action and existing inline routes', async () => {
-    vi.spyOn(globalThis, 'fetch').mockResolvedValue(wire({ me: null }));
-    const redirect = vi
-      .spyOn(accountLogin, 'platformAccountLogin')
-      .mockImplementation(() => {});
-    render(
-      <AdminApp
-        endpoint="http://localhost/admin-api"
-        accountOrigin="http://auth.platform.localhost:4321"
-      />,
-    );
-    await screen.findByRole('button', { name: 'Sign in' });
-    expect(screen.queryByText('Use my platform account')).toBeNull();
-    expect(
-      screen.queryByRole('link', { name: /Administrator sign.in/i }),
-    ).toBeNull();
-    expect(screen.getByRole('link', { name: 'Sign up here' })).toHaveAttribute(
-      'href',
-      'http://auth.platform.localhost:4321/account/signup',
-    );
-    expect(
-      screen.getByRole('link', { name: 'Forgot your password?' }),
-    ).toHaveAttribute(
-      'href',
-      'http://auth.platform.localhost:4321/account/recover',
-    );
-    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
-    expect(redirect).toHaveBeenCalledWith(
-      'http://auth.platform.localhost:4321',
-    );
-  });
-  it('keeps native administrator credentials on the same root page without identity probing', async () => {
-    window.history.replaceState(null, '', '/?native=1');
+  const central = 'http://auth.platform.localhost:4321';
+  const admin = 'http://localhost:4322';
+  function renderAnonymousAdmin() {
     const fetcher = vi
       .spyOn(globalThis, 'fetch')
       .mockResolvedValue(wire({ me: null }));
@@ -102,109 +51,146 @@ describe('central platform sign-in routing', () => {
     render(
       <AdminApp
         endpoint="http://localhost/admin-api"
-        accountOrigin="http://auth.platform.localhost:4321"
+        accountOrigin={central}
       />,
     );
-    const method = await screen.findByLabelText('Sign in with');
-    expect(window.location.search).toBe('');
-    expect(screen.queryByLabelText('Password')).toBeNull();
-    fireEvent.change(method, { target: { value: 'username' } });
-    fireEvent.change(screen.getByLabelText('Administrator username'), {
-      target: { value: 'existing-admin' },
-    });
-    fireEvent.change(screen.getByLabelText('Password'), {
-      target: { value: 'test-password' },
-    });
-    fetcher.mockResolvedValue(
-      wire({ login: { __typename: 'InvalidCredentialsError' } }),
+    return { fetcher, redirect };
+  }
+  const expectNoCredentialForm = () => {
+    expect(screen.queryByLabelText('Sign in with')).toBeNull();
+    expect(screen.queryByLabelText(/password|username/i)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Sign in' })).toBeNull();
+  };
+  const actions = (fetcher: { mock: { calls: unknown[][] } }) =>
+    fetcher.mock.calls.map(
+      (call) => JSON.parse(String((call[1] as RequestInit).body)).action,
     );
-    fireEvent.submit(screen.getByLabelText('Password').closest('form')!);
-    await screen.findByRole('alert');
-    expect(redirect).not.toHaveBeenCalled();
-    expect(fetcher.mock.calls).toHaveLength(2);
+  const unavailable = () =>
+    new Response(
+      JSON.stringify({ code: 'ACCOUNT_LINK_INVALID_OR_UNAVAILABLE' }),
+      { status: 400 },
+    );
+  const profile = (phoneVerified: boolean) =>
+    new Response(
+      JSON.stringify({
+        profile: { phoneVerified },
+        contexts: { affiliations: [] },
+      }),
+    );
+  it('starts the existing handoff for an explicit workspace selection before reading any Admin session', async () => {
+    window.history.replaceState(null, '', '/vendor?channel=9&account=1');
+    const { fetcher, redirect } = renderAnonymousAdmin();
+    await waitFor(() => expect(redirect).toHaveBeenCalledWith(central));
+    expect(fetcher).not.toHaveBeenCalled();
+    // The marker stays on this history entry so a reload cannot restore another
+    // session; the destination returned to after sign-in drops it.
     expect(
-      JSON.parse(String(fetcher.mock.calls[1]![1]?.body)).variables.username,
-    ).toBe('existing-admin');
+      safeAdminDestination(window.location.pathname + window.location.search),
+    ).toBe('/vendor?channel=9');
+    expectNoCredentialForm();
   });
-  it('keeps a validated customer in their personal account when Admin handoff is denied', async () => {
+  it('sends an anonymous visitor to central sign-in without an Admin credential form', async () => {
+    const { redirect } = renderAnonymousAdmin();
+    await waitFor(() => expect(redirect).toHaveBeenCalledWith(central));
+    expectNoCredentialForm();
+    expect(screen.queryByText('Use my platform account')).toBeNull();
+    expect(
+      screen.queryByRole('link', { name: /Administrator sign.in/i }),
+    ).toBeNull();
+  });
+  it('does not restore the retired native administrator form from an old address', async () => {
+    window.history.replaceState(null, '', '/?native=1');
+    const { fetcher, redirect } = renderAnonymousAdmin();
+    await waitFor(() => expect(redirect).toHaveBeenCalledWith(central));
+    expect(window.location.search).toBe('');
+    expectNoCredentialForm();
+    // Only the session read: no login attempt or identity probe.
+    expect(fetcher).toHaveBeenCalledTimes(1);
+  });
+  it('offers the workspace chooser, not Admin access, when a requested handoff is denied', async () => {
     accountEnvironment();
     const fetcher = vi
       .spyOn(globalThis, 'fetch')
-      .mockResolvedValueOnce(
-        new Response(
-          JSON.stringify({ code: 'ACCOUNT_LINK_INVALID_OR_UNAVAILABLE' }),
-          { status: 400 },
-        ),
-      )
-      .mockResolvedValueOnce(
-        new Response(
-          JSON.stringify({
-            profile: { phoneVerified: true },
-            contexts: { affiliations: [] },
-          }),
-        ),
-      );
+      .mockResolvedValueOnce(unavailable())
+      .mockResolvedValueOnce(profile(true));
     expect(
       await authorizeUnifiedAccount(
         'valid-central-capability',
-        'http://localhost:4322',
+        admin,
         correlation,
+        '/vendor?channel=9',
       ),
-    ).toEqual({ central: 'valid-central-capability', callback: '/account' });
-    expect(
-      fetcher.mock.calls.map(
-        ([, init]) => JSON.parse(String(init?.body)).action,
-      ),
-    ).toEqual(['unifiedAuthorize', 'centralProfile']);
+    ).toEqual({
+      central: 'valid-central-capability',
+      callback: '/account/workspaces?unavailable=1',
+    });
+    expect(actions(fetcher)).toEqual(['unifiedAuthorize', 'centralProfile']);
   });
   it('retains the existing workspace handoff for authorized multi-role accounts', async () => {
     accountEnvironment();
-    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
-      new Response(
-        JSON.stringify({
-          central: 'rotated',
-          callback: 'http://localhost:4322/auth/account?code=existing',
-        }),
-      ),
-    );
+    const handoff = {
+      central: 'rotated',
+      callback: 'http://localhost:4322/auth/account?code=existing',
+    };
+    const fetcher = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(new Response(JSON.stringify(handoff)));
     expect(
       await authorizeUnifiedAccount(
         'original',
-        'http://localhost:4322',
+        admin,
         correlation,
+        '/vendor?channel=9',
       ),
-    ).toEqual({
-      central: 'rotated',
-      callback: 'http://localhost:4322/auth/account?code=existing',
+    ).toEqual(handoff);
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(String(fetcher.mock.calls[0]![1]?.body))).toMatchObject({
+      action: 'unifiedAuthorize',
+      central: 'original',
+      origin: admin,
+      correlation,
+      destination: '/vendor?channel=9',
     });
   });
-  it.each([false, 'expired'])(
-    'does not bypass phone proof or an invalid central session: %s',
-    async (phone) => {
+  it('sends an unverified phone to verification when no workspace was requested', async () => {
+    accountEnvironment();
+    const fetcher = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(profile(false));
+    expect(
+      await authorizeUnifiedAccount('restricted', admin, correlation),
+    ).toEqual({ central: 'restricted', callback: '/account/phone' });
+    expect(actions(fetcher)).toEqual(['centralProfile']);
+  });
+  it('issues no handoff for a denied workspace request from an unverified phone', async () => {
+    accountEnvironment();
+    const fetcher = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(unavailable())
+      .mockResolvedValueOnce(profile(false));
+    // The chooser page itself redirects an unverified phone to verification.
+    expect(
+      await authorizeUnifiedAccount(
+        'restricted',
+        admin,
+        correlation,
+        '/vendor?channel=9',
+      ),
+    ).toEqual({
+      central: 'restricted',
+      callback: '/account/workspaces?unavailable=1',
+    });
+    expect(actions(fetcher)).toEqual(['unifiedAuthorize', 'centralProfile']);
+  });
+  it.each(['/', '/vendor?channel=9'])(
+    'rejects an invalid central session for destination %s',
+    async (destination) => {
       accountEnvironment();
-      vi.spyOn(globalThis, 'fetch')
-        .mockResolvedValueOnce(
-          new Response(
-            JSON.stringify({ code: 'ACCOUNT_LINK_INVALID_OR_UNAVAILABLE' }),
-            { status: 400 },
-          ),
-        )
-        .mockResolvedValueOnce(
-          phone === 'expired'
-            ? new Response(
-                JSON.stringify({ code: 'ACCOUNT_LINK_INVALID_OR_UNAVAILABLE' }),
-                { status: 400 },
-              )
-            : new Response(
-                JSON.stringify({ profile: { phoneVerified: phone } }),
-              ),
-        );
+      vi.spyOn(globalThis, 'fetch').mockImplementation(async () =>
+        unavailable(),
+      );
       await expect(
-        authorizeUnifiedAccount(
-          'invalid-or-restricted',
-          'http://localhost:4322',
-          correlation,
-        ),
+        authorizeUnifiedAccount('expired', admin, correlation, destination),
       ).rejects.toThrow();
     },
   );
@@ -212,12 +198,7 @@ describe('central platform sign-in routing', () => {
     accountEnvironment();
     const fetcher = vi
       .spyOn(globalThis, 'fetch')
-      .mockResolvedValue(
-        new Response(
-          JSON.stringify({ code: 'ACCOUNT_LINK_INVALID_OR_UNAVAILABLE' }),
-          { status: 400 },
-        ),
-      );
+      .mockResolvedValue(unavailable());
     await expect(
       authorizeUnifiedAccount(
         'central',
@@ -232,9 +213,14 @@ describe('central platform sign-in routing', () => {
       }),
     );
     await expect(
-      authorizeUnifiedAccount('central', 'http://localhost:4322', correlation),
+      authorizeUnifiedAccount(
+        'central',
+        admin,
+        correlation,
+        '/vendor?channel=9',
+      ),
     ).rejects.toThrow();
-    expect(fetcher).toHaveBeenCalledTimes(2);
+    expect(actions(fetcher)).toEqual(['unifiedAuthorize', 'unifiedAuthorize']);
   });
 });
 
@@ -281,29 +267,39 @@ describe('guest carts through the existing Shop BFF', () => {
       const { query, variables } = JSON.parse(String(init?.body));
       seen.push({ channel, query, cookie: h.get('cookie') ?? '' });
       const sessionCookie = `shop-session=${channel}-guest; Path=/; HttpOnly; SameSite=Lax`;
+      if (query.includes('vendorPreorderAvailability'))
+        return wire({
+          vendorPreorderAvailability: [
+            { variantId: '11', available: true, reason: null, quantity: null },
+          ],
+        });
+      if (query.includes('addVendorPreorderItem')) {
+        expect(channel).toBe('vendor-channel');
+        expect(variables.occurrenceId).toBe('31');
+        carts.set(channel, {
+          id: channel,
+          totalQuantity: variables.quantity,
+          occurrence: { id: variables.occurrenceId },
+        });
+        return wire(
+          { addVendorPreorderItem: { __typename: 'Order' } },
+          sessionCookie,
+        );
+      }
       if (query.includes('selectCommerceContext')) {
+        expect(channel).toBe('market-channel');
         carts.set(channel, {
           id: channel,
           totalQuantity: carts.get(channel)?.totalQuantity ?? 0,
-          ...(variables.occurrenceId
-            ? { occurrence: { id: variables.occurrenceId } }
-            : {}),
+          occurrence: { id: variables.occurrenceId },
         });
         return wire(
           {
-            selectCommerceContext:
-              channel === 'vendor-channel'
-                ? {
-                    kind: 'DIRECT_VENDOR',
-                    vendorId: '10',
-                    marketId: null,
-                    occurrenceId: null,
-                  }
-                : {
-                    kind: 'MARKET_OCCURRENCE',
-                    marketId: '20',
-                    occurrenceId: variables.occurrenceId,
-                  },
+            selectCommerceContext: {
+              kind: 'MARKET_OCCURRENCE',
+              marketId: '20',
+              occurrenceId: variables.occurrenceId,
+            },
           },
           sessionCookie,
         );
@@ -346,8 +342,14 @@ describe('guest carts through the existing Shop BFF', () => {
           ? 'http://vendor.localhost:4321'
           : 'http://market.localhost:4321';
       const storefrontId = kind === 'VENDOR' ? '1' : '2';
+      const jar = new Map<string, string>();
       const context = {
         url: new URL('/api/shop', origin),
+        cookies: {
+          get: (name: string) =>
+            jar.has(name) ? { value: jar.get(name)! } : undefined,
+          set: (name: string, value: string) => void jar.set(name, value),
+        },
         request: new Request(new URL('/api/shop', origin), {
           method: 'POST',
           headers: { origin, 'Content-Type': 'application/json', cookie },
@@ -365,12 +367,13 @@ describe('guest carts through the existing Shop BFF', () => {
               kind === 'VENDOR' ? 'vendor-channel' : 'market-channel',
           },
         },
-      } as Parameters<typeof shopPost>[0];
+      } as unknown as Parameters<typeof shopPost>[0];
       const response = await shopPost(context);
       expect(response.status).toBe(200);
       return { response, ...(await response.json()) };
     }
     const direct = await call('VENDOR', 'add', {
+      occurrenceId: '31',
       variantId: '11',
       quantity: 2,
     });

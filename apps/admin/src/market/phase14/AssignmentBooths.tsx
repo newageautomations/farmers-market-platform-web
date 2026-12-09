@@ -18,7 +18,7 @@ import {
 } from './Assignments';
 import { MarketDialog, StatusBadge } from '../presentation';
 import { boothStatus } from './booth-status';
-import { moneyLabel } from './common';
+import { boothRateLabel } from './common';
 import { amenityText, requiredAmenities } from './booth-amenities';
 import '@market/ui/workspace-records.css';
 const PAGE_SIZE = 8;
@@ -178,10 +178,7 @@ export function AssignmentBooths({
                           <small>
                             {row.space.details.widthFeet} ×{' '}
                             {row.space.details.depthFeet} ft ·{' '}
-                            {moneyLabel(
-                              row.space.details.feeMinor,
-                              row.space.details.currency,
-                            )}
+                            {boothRateLabel(row.space.details)}
                           </small>
                         </span>
                       </div>

@@ -20,6 +20,9 @@
 .markets-filters.vendors-filters {
   grid-template-columns: minmax(180px, 1fr) repeat(2, minmax(150px, 200px));
 }
+.markets-filters.vendors-filters-with-flags {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
+}
 .market-applications-main .vendors-list .farmstand-data-table {
   min-width: 680px;
 }

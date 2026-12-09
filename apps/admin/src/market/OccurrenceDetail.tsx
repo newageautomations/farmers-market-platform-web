@@ -27,6 +27,8 @@ import './market-occurrences.css';
 import { MarketDayStorefrontSetting } from './MarketDayStorefrontSetting';
 import { LISTING_APPROVALS_PATH } from './operations-data';
 import { CompactLabel } from './mobile';
+import { OccurrencePaymentCollection } from './phase14/OccurrencePaymentCollection';
+import { OccurrenceScheduledCollection } from './phase14/ScheduledCollection';
 
 function inApp(event: MouseEvent<HTMLAnchorElement>, href: string) {
   if (
@@ -260,21 +262,27 @@ export function MarketOccurrenceDetail({
                       service.context,
                       'ManageOwnMarketBilling',
                     ) && (
-                      <FarmstandLink
-                        href={`/market/finances/invoices?occurrence=${id}&status=DRAFT`}
-                        variant="secondary"
-                        className="application-detail-arrow"
-                        onClick={(event) =>
-                          inApp(
-                            event,
-                            `/market/finances/invoices?occurrence=${id}&status=DRAFT`,
-                          )
-                        }
-                      >
-                        <FarmstandIcon name="receipt-text" />
-                        Issue invoices
-                        <FarmstandIcon name="arrow-right" />
-                      </FarmstandLink>
+                      <>
+                        <OccurrencePaymentCollection
+                          api={service.phase14}
+                          occurrence={occurrence}
+                        />
+                        <FarmstandLink
+                          href={`/market/finances/invoices?occurrence=${id}&status=DRAFT`}
+                          variant="secondary"
+                          className="application-detail-arrow"
+                          onClick={(event) =>
+                            inApp(
+                              event,
+                              `/market/finances/invoices?occurrence=${id}&status=DRAFT`,
+                            )
+                          }
+                        >
+                          <FarmstandIcon name="receipt-text" />
+                          Issue invoices
+                          <FarmstandIcon name="arrow-right" />
+                        </FarmstandLink>
+                      </>
                     )}
                   {listingsAllowed && (
                     <FarmstandLink
@@ -317,6 +325,21 @@ export function MarketOccurrenceDetail({
               occurrenceId={Number(occurrence.id)}
             />
           )}
+          {service.phase14 &&
+            service.context.permissions.includes('ReadOwnMarketBilling') && (
+              <OccurrenceScheduledCollection
+                key={`scheduled:${occurrence.id}:${occurrence.version}`}
+                api={service.phase14}
+                occurrenceId={Number(occurrence.id)}
+                canManage={
+                  mayMarketCommand(service.context, 'ManageOwnMarketBilling') &&
+                  mayMarketCommand(
+                    service.context,
+                    'ManageOwnMarketApplications',
+                  )
+                }
+              />
+            )}
           <Dialog
             open={dialog === 'edit' && !!editable}
             size="wide"
