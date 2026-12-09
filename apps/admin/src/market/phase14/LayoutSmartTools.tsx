@@ -20,8 +20,8 @@ import {
   type MapArrangement,
 } from '@market/ui';
 import { Check, Control, Entry } from './common';
-import { MinorPriceInput } from '../../PriceInput';
-import { amenityOptions } from './BoothDetailsFields';
+import type { BoothPricingCategory } from '@market/api';
+import { amenityOptions, BoothTypePicker } from './BoothDetailsFields';
 
 // Feature composition of the editor's approved controls. No shared component
 // owns row validation, batch insertion, or these map-specific operations.
@@ -40,7 +40,8 @@ export function LayoutSmartTools({
   setStatusMode,
   activeTool,
   onToolChange,
-  defaultBoothPrice,
+  defaultBoothTypeId,
+  categories,
 }: {
   drawing: Drawing;
   area: string;
@@ -56,8 +57,8 @@ export function LayoutSmartTools({
   setStatusMode: (value: boolean) => void;
   activeTool?: string;
   onToolChange?: (tool: string) => void;
-  /** The editor's remembered booth price seeds the row price. */
-  defaultBoothPrice?: number;
+  defaultBoothTypeId?: number;
+  categories?: BoothPricingCategory[];
 }) {
   const [localTool, setTool] = useState('row'),
     [error, setError] = useState(''),
@@ -71,7 +72,6 @@ export function LayoutSmartTools({
       start: 1,
       prefix: 'A',
       rotation: 0,
-      feeMinor: defaultBoothPrice ?? 0,
       amenities: [],
     }),
     [preset, setPreset] = useState<MapStylePreset>('natural'),
@@ -209,17 +209,8 @@ export function LayoutSmartTools({
               value={row.rotation}
               onChange={(v) => setRow({ ...row, rotation: Number(v) })}
             />
-            <Control label="Booth price">
-              {(id) => (
-                <MinorPriceInput
-                  id={id}
-                  valueMinor={row.feeMinor ?? 0}
-                  onMinorChange={(feeMinor) =>
-                    setRow({ ...row, feeMinor: Math.min(feeMinor, 100000000) })
-                  }
-                />
-              )}
-            </Control>
+            <BoothTypePicker categories={categories} value={row.pricingCategoryId ?? defaultBoothTypeId}
+              onChange={pricingCategoryId => setRow({ ...row, pricingCategoryId })} />
             <SearchableMultiSelect
               label="Booth amenities"
               placeholder="No amenities"
@@ -232,7 +223,7 @@ export function LayoutSmartTools({
             />
             <p>
               The row is centered in the current canvas view. Every booth gets
-              this price and these amenities and stays independent afterward.
+              this booth type and these amenities.
               Duplicate labels stop the entire insertion.
             </p>
             <Button
@@ -240,7 +231,7 @@ export function LayoutSmartTools({
               onClick={() =>
                 perform(
                   () =>
-                    boothRow(drawing, area, center(), row, () =>
+                    boothRow(drawing, area, center(), { ...row, pricingCategoryId: row.pricingCategoryId ?? defaultBoothTypeId }, () =>
                       crypto.randomUUID(),
                     ),
                   'Booth row added. Save to create its physical booth identities.',

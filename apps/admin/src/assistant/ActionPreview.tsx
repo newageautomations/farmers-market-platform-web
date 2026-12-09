@@ -1,0 +1,270 @@
+import type { AssistantAction } from '@market/api';
+import { useId, useState } from 'react';
+import { Alert, Badge, Input } from '@market/ui';
+import { FarmstandButton } from '@market/ui/farmstand';
+import { RouteLink } from '../vendor/common';
+import { routeId } from './links';
+import { when } from './when';
+import {
+  LayoutProposalControls,
+  layoutPlan,
+  layoutProposalTool,
+} from './layout-proposal';
+
+/**
+ * Server-generated preview of one prepared action. New composition: no existing
+ * approval-preview component exists in @market/ui or the admin app. Only the two
+ * authenticated buttons decide an action; chat text never does.
+ */
+const states: Record<
+  string,
+  { label: string; tone: 'success' | 'warning' | 'danger' | 'info' | 'neutral' }
+> = {
+  pending: { label: 'Waiting for approval', tone: 'info' },
+  executing: { label: 'Processing', tone: 'info' },
+  uncertain: { label: 'Needs reconciliation', tone: 'warning' },
+  expired: { label: 'Expired', tone: 'neutral' },
+  succeeded: { label: 'Approved', tone: 'success' },
+  failed: { label: 'Failed', tone: 'danger' },
+  rejected: { label: 'Declined', tone: 'neutral' },
+};
+
+/** `unchecked`: an approval was sent and no result is known yet. */
+export type Confirmation = 'unchecked' | 'checked';
+
+function outcome(action: AssistantAction) {
+  if (action.status === 'expired')
+    return 'This preview can no longer be approved. Ask again to get a fresh one.';
+  const draft = action.tool === 'vendor.product.createDraft';
+  if (action.status === 'rejected')
+    return draft
+      ? 'Declined. Nothing was created.'
+      : 'Declined. Nothing was changed.';
+  if (action.status === 'failed')
+    return action.outcomeCode === 'VALIDATION_FAILED'
+      ? 'Validation rejected these details. Nothing was changed. Ask again with corrected details.'
+      : action.outcomeCode === 'STALE'
+        ? 'The record changed after this preview, so nothing was changed. Ask again for a fresh preview.'
+        : 'Nothing was changed. Ask again to get a new preview.';
+  if (action.status === 'pending' && !action.previewHash)
+    return 'This preview cannot be approved from this session. Ask again to get a new one.';
+  return null;
+}
+
+/** The saved record, only when the server confirms an unpublished product. */
+function draftProduct(action: AssistantAction) {
+  if (
+    action.tool !== 'vendor.product.createDraft' ||
+    action.status !== 'succeeded' ||
+    action.result?.enabled !== false
+  )
+    return null;
+  const id = routeId(action.result.id);
+  if (!id) return null;
+  const { name, slug } = action.result;
+  return {
+    id,
+    name: typeof name === 'string' ? name : '',
+    slug: typeof slug === 'string' ? slug : '',
+  };
+}
+
+export function ActionPreview({
+  action,
+  deciding,
+  confirmation,
+  onDecide,
+  onCheck,
+}: {
+  action: AssistantAction;
+  deciding: string | null;
+  confirmation: Confirmation | undefined;
+  onDecide: (
+    action: AssistantAction,
+    approve: boolean,
+    confirmation?: string,
+  ) => void;
+  onCheck: (action: AssistantAction) => void;
+}) {
+  const preview = action.preview!;
+  const state = states[action.status] ?? {
+    label: action.status,
+    tone: 'neutral' as const,
+  };
+  const open = action.status === 'pending';
+  const invoice = action.tool.startsWith('market.invoice.');
+  const checking =
+    action.status === 'executing' || action.status === 'uncertain';
+  const unchecked = open && confirmation === 'unchecked';
+  const plan = layoutPlan(action);
+  // Layout proposals are approved only by the editor that applies them, never by a generic Approve.
+  const layoutProposal = action.tool === layoutProposalTool;
+  const approvable =
+    open && !!action.previewHash && !unchecked && !layoutProposal;
+  const closed = unchecked ? null : outcome(action);
+  const product = draftProduct(action);
+  // R4: the server compares the typed text; this check only keeps Approve disabled until it matches.
+  const [typed, setTyped] = useState('');
+  const confirmId = useId();
+  const confirmText = preview.confirmText ?? null;
+  const typedMatches =
+    !confirmText ||
+    typed.normalize('NFKC').trim().toLowerCase() ===
+      confirmText.normalize('NFKC').trim().toLowerCase();
+  const headline =
+    !plan &&
+    action.status === 'succeeded' &&
+    typeof action.result?.headline === 'string'
+      ? action.result.headline
+      : null;
+  return (
+    <div className="assistant-action" role="group" aria-label={preview.title}>
+      <div className="assistant-action-head">
+        <h3>{preview.title}</h3>
+        <Badge tone={unchecked ? 'warning' : state.tone}>
+          {unchecked ? 'Result not confirmed' : state.label}
+        </Badge>
+      </div>
+      <p className="assistant-muted">{preview.effect}</p>
+      {preview.notes && preview.notes.length > 0 && (
+        <Alert severity={preview.risk === 'R4' ? 'warning' : 'info'}>
+          {preview.notes.join(' ')}
+        </Alert>
+      )}
+      <dl className="assistant-facts">
+        {preview.fields.map((field) => (
+          <div key={field.label}>
+            <dt>{field.label}</dt>
+            <dd>{field.value || '—'}</dd>
+          </div>
+        ))}
+      </dl>
+      {(unchecked || checking) && (
+        <>
+          <Alert severity="warning">
+            {action.tool === 'market.invoice.refund'
+              ? 'The refund result is not confirmed. Check the invoice history for reconciliation before taking another action.'
+              : 'The approval was sent, but the result is not confirmed. Check the status before taking another action.'}
+          </Alert>
+          <div className="assistant-action-buttons">
+            {invoice ? (
+              <RouteLink to="/market/finances/invoices">
+                Open Booth invoices
+              </RouteLink>
+            ) : action.tool === 'vendor.product.createDraft' ? (
+              <RouteLink to="/vendor/products">Open Products</RouteLink>
+            ) : null}
+            <FarmstandButton
+              variant="primary"
+              loading={deciding === action.id}
+              disabled={!!deciding}
+              onClick={() => onCheck(action)}
+            >
+              Check status
+            </FarmstandButton>
+          </div>
+        </>
+      )}
+      {approvable && (
+        <>
+          {confirmation === 'checked' && (
+            <Alert severity="warning">
+              This request is still waiting for approval. Approving again reuses
+              the same request and cannot apply it twice.
+            </Alert>
+          )}
+          {confirmText && (
+            <label className="assistant-confirm" htmlFor={confirmId}>
+              <span>
+                Type <strong>{confirmText}</strong> to approve
+              </span>
+              <Input
+                id={confirmId}
+                value={typed}
+                autoComplete="off"
+                spellCheck={false}
+                onChange={(event) => setTyped(event.currentTarget.value)}
+              />
+            </label>
+          )}
+          <div className="assistant-action-buttons">
+            {action.expiresAt && (
+              <span className="assistant-muted">
+                Approve before {when(action.expiresAt)}
+              </span>
+            )}
+            <FarmstandButton
+              variant="secondary"
+              disabled={!!deciding}
+              onClick={() => onDecide(action, false)}
+            >
+              Decline
+            </FarmstandButton>
+            <FarmstandButton
+              variant="primary"
+              loading={deciding === action.id}
+              disabled={(!!deciding && deciding !== action.id) || !typedMatches}
+              onClick={() =>
+                onDecide(action, true, confirmText ? typed : undefined)
+              }
+            >
+              Approve
+            </FarmstandButton>
+          </div>
+        </>
+      )}
+      {plan && !unchecked && !checking && (
+        <LayoutProposalControls
+          action={action}
+          plan={plan}
+          deciding={deciding}
+          onDecline={() => onDecide(action, false)}
+        />
+      )}
+      {layoutProposal &&
+        !plan &&
+        open &&
+        !!action.previewHash &&
+        !unchecked && (
+          <>
+            <Alert severity="warning">
+              This layout proposal cannot be shown. Decline it and ask the
+              assistant for a new proposal.
+            </Alert>
+            <div className="assistant-action-buttons">
+              <FarmstandButton
+                variant="secondary"
+                disabled={!!deciding}
+                onClick={() => onDecide(action, false)}
+              >
+                Decline
+              </FarmstandButton>
+            </div>
+          </>
+        )}
+      {closed && <p className="assistant-muted">{closed}</p>}
+      {headline && !product && <p className="assistant-muted">{headline}</p>}
+      {action.status === 'succeeded' && invoice && (
+        <div className="assistant-link-row">
+          <RouteLink to="/market/finances/invoices">
+            Open Booth invoices
+          </RouteLink>
+        </div>
+      )}
+      {product && (
+        <>
+          <p className="assistant-muted">
+            Created as an unpublished draft
+            {product.name ? `: “${product.name}”` : ''}
+            {product.slug ? ` (URL slug “${product.slug}”)` : ''}.
+          </p>
+          <div className="assistant-link-row">
+            <RouteLink to={`/vendor/products/${product.id}/setup`}>
+              Open draft product
+            </RouteLink>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}

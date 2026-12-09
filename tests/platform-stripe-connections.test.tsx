@@ -1,4 +1,3 @@
-import { StrictMode } from 'react';
 import {
   fireEvent,
   render,
@@ -22,10 +21,11 @@ import { stripeDestination } from '../apps/admin/src/management/stripe-presentat
 const path = '/platform/stripe-connections';
 const account: StripePaymentStatus = {
   id: '10',
+  shared: false,
   mode: 'TEST',
   provider: 'STRIPE',
   accountReference: '…1234',
-  connectionMethod: 'OAUTH',
+  connectionMethod: 'HOSTED',
   connectionStatus: 'CONNECTED',
   detailsSubmitted: false,
   chargesEnabled: false,
@@ -101,16 +101,6 @@ const page: StripeConnectionPage = {
 function service(data = page) {
   return {
     stripeConnections: vi.fn().mockResolvedValue(data),
-    beginPlatformStripeConnect: vi
-      .fn()
-      .mockResolvedValue({ authorizationUrl: 'https://wrong.example.test' }),
-    completePlatformStripeConnect: vi.fn().mockResolvedValue({
-      cancelled: false,
-      targetId: '1',
-      targetKind: 'VENDOR',
-      businessName: 'Maple Stand',
-      account,
-    }),
     refreshPlatformStripeConnection: vi.fn().mockResolvedValue(account),
   };
 }
@@ -185,7 +175,7 @@ describe('Platform Stripe Connections', () => {
     ).toBeVisible();
   });
 
-  it('applies server filters and offsets and confirms the exact unconnected Sandbox target', async () => {
+  it('applies server filters and offsets without offering Standard Connect', async () => {
     const api = service();
     render(<StripeConnections service={api} />);
     await screen.findByText('Maple Market');
@@ -223,72 +213,16 @@ describe('Platform Stripe Connections', () => {
         expect.objectContaining({ take: 20, skip: 20 }),
       ),
     );
-    fireEvent.click(
-      await screen.findByRole('button', {
-        name: 'Connect Stripe for Maple Market',
-      }),
-    );
-    const confirm = screen.getByRole('dialog', {
-      name: 'Connect Stripe Sandbox',
-    });
-    expect(within(confirm).getByText('Maple Market')).toBeVisible();
-    expect(api.beginPlatformStripeConnect).not.toHaveBeenCalled();
-    fireEvent.click(
-      within(confirm).getByRole('button', { name: 'Continue to Stripe' }),
-    );
-    await waitFor(() =>
-      expect(api.beginPlatformStripeConnect).toHaveBeenCalledWith({
-        id: '2',
-        kind: 'MARKET',
-      }),
-    );
+    expect(
+      screen.queryByRole('button', { name: /Connect Stripe/ }),
+    ).not.toBeInTheDocument();
     expect(() =>
       stripeDestination('https://connect.stripe.com@outside.test/'),
     ).toThrow();
     expect(
-      stripeDestination('https://connect.stripe.com/oauth/authorize'),
-    ).toBe('https://connect.stripe.com/oauth/authorize');
+      stripeDestination('https://connect.stripe.com/express/fixture'),
+    ).toBe('https://connect.stripe.com/express/fixture');
   });
-
-  it.each([false, true])(
-    'finishes an OAuth return once and clears its parameters (cancelled = %s)',
-    async (cancelled) => {
-      const api = service();
-      if (cancelled)
-        api.completePlatformStripeConnect.mockResolvedValue({
-          cancelled: true,
-        });
-      const params = cancelled
-        ? 'stripe_oauth_error=1'
-        : 'stripe_oauth_code=provider-code';
-      window.history.replaceState(
-        null,
-        '',
-        path + '?keep=1#stripe_oauth_state=return-state&' + params,
-      );
-      render(
-        <StrictMode>
-          <StripeConnections service={api} />
-        </StrictMode>,
-      );
-      await screen.findByText(
-        cancelled
-          ? 'Stripe authorization was cancelled.'
-          : 'Maple Stand connected to Stripe Sandbox.',
-      );
-      expect(api.completePlatformStripeConnect).toHaveBeenCalledExactlyOnceWith(
-        'return-state',
-        cancelled ? null : 'provider-code',
-        cancelled,
-      );
-      expect(window.location.search).toBe('?keep=1');
-      expect(window.location.hash).toBe('');
-      if (!cancelled)
-        expect(
-          screen.getByRole('dialog', { name: 'Maple Stand' }),
-        ).toBeVisible();
-    },
-  );
 
   it('shows Live clearly and offers no delegated connection', async () => {
     const api = service({

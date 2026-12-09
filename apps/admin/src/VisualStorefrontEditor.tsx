@@ -97,6 +97,7 @@ import {
   VendorTypography,
 } from './StorefrontAppearance';
 import { AboutStoryEditor } from './AboutStoryEditor';
+import { usePublishEditorContext } from './assistant/editor-context';
 
 export function VisualStorefrontEditor({
   record,
@@ -268,6 +269,12 @@ export function VisualStorefrontEditor({
     aboutBlurb: '',
     ...(draft.homepage.story ? { aboutUseLegacyStory: true } : {}),
   };
+  usePublishEditorContext({
+    type: market ? 'market-storefront' : 'vendor-storefront',
+    template: template?.id ?? draft.theme,
+    elementId: section,
+    unsaved: dirty,
+  });
   useEffect(() => {
     mounted.current = true;
     return () => {

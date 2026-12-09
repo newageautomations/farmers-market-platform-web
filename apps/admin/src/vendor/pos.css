@@ -63,13 +63,6 @@
   display: grid;
   gap: 1rem;
 }
-.pos-refund-units label,
-.pos-cash-return {
-  display: flex;
-  gap: 0.8rem;
-  align-items: center;
-  min-height: 44px;
-}
 .pos-payment-dialog .ui-modal-actions {
   margin-top: 1.5rem;
 }

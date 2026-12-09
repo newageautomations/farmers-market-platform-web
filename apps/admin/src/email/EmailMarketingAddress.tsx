@@ -4,7 +4,7 @@ import {
   type EmailCampaignApi,
   type MarketingAddress,
 } from '@market/api';
-import { Alert, Checkbox, Dialog, Field, Input } from '@market/ui';
+import { Alert, Dialog, Field, Input, CheckboxOption } from '@market/ui';
 import { FarmstandButton, FarmstandSelect } from '@market/ui/farmstand';
 import { SettingsPanel } from '../settings/SettingsPanel';
 import { ReadState, useRead } from '../vendor/common';
@@ -141,16 +141,16 @@ export function EmailMarketingAddress({
                 />
               </Field>
             ))}
-            <label>
-              <Checkbox
-                checked={confirmed}
-                required
-                disabled={pending}
-                onChange={(event) => setConfirmed(event.target.checked)}
-              />{' '}
+            <CheckboxOption
+              long
+              checked={confirmed}
+              required
+              disabled={pending}
+              onChange={(event) => setConfirmed(event.target.checked)}
+            >
               I confirm that this address can appear publicly in this business’s
               marketing emails.
-            </label>
+            </CheckboxOption>
             <div className="email-settings-actions">
               <FarmstandButton type="submit" disabled={pending || !confirmed}>
                 Save mailing address

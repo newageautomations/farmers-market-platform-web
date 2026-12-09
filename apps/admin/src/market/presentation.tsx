@@ -50,7 +50,13 @@ export function AnimatedDisclosure({
     </div>
   );
 }
+/** Labels whose generic title-casing reads wrongly; every other value is unchanged. */
+const labelOverrides: Record<string, string> = {
+  PARTIALLY_REFUNDED: 'Partially refunded',
+};
 export function friendlyLabel(value: string) {
+  const override = labelOverrides[value.toUpperCase()];
+  if (override) return override;
   return value
     .replaceAll('_', ' ')
     .replace(
@@ -102,6 +108,8 @@ export function statusTone(value: string) {
   )
     return 'danger';
   if (['scheduled', 'open', 'submitted'].includes(status)) return 'info';
+  // Phase G.4: refunded booth invoices are settled, never shown as Complimentary.
+  if (['refunded', 'partially_refunded'].includes(status)) return 'info';
   return 'neutral';
 }
 export function StatusBadge({ children }: { children: string }) {

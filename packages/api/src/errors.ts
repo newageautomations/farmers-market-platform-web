@@ -1,4 +1,5 @@
 import { applicationErrorMessages } from './application-rules';
+import { financialErrorMessages } from './financial-agreements';
 
 const marketGenerationMessages: Record<string, string> = {
   MARKET_GENERATION_INVALID_DATE: 'Enter valid start and end dates.',
@@ -146,6 +147,52 @@ const catalogMessages: Record<string, string> = {
     'Review and accept the seller terms before placing your order.',
   VENDOR_TERMS_CHANGED:
     'The sellers or purchase terms changed. Review the updated terms and check the box again.',
+  FINANCIAL_RECENT_SIGN_IN_REQUIRED:
+    'Sign in again before accepting financial terms.',
+  FINANCIAL_SECTIONS_REQUIRED:
+    'Agree to Fees & Taxes and Terms & Conditions before continuing.',
+  FINANCIAL_BOOTH_TYPE_NOT_COVERED:
+    'The vendor’s current terms do not cover this booth type. Ask the vendor to approve it.',
+  FINANCIAL_BOOTH_TYPE_REQUIRED:
+    'This booth has no booth type. Edit the booth and select its type before assigning a vendor whose fees are charged per booth.',
+  FINANCIAL_APPROVAL_REQUIRED:
+    'The booth price exceeds the accepted maximum. Additional approval is required.',
+  ADDITIONAL_CHARGE_PREVIEW_CHANGED:
+    'The expense or proposed terms changed. Review the latest amounts before continuing.',
+  ADDITIONAL_CHARGE_NOT_PENDING: 'This request no longer awaits approval.',
+  ADDITIONAL_CHARGE_DUPLICATE:
+    'There is already an approval request or invoice for this expense. Review its history before continuing.',
+  ADDITIONAL_CHARGE_ALREADY_AUTHORIZED:
+    'The saved booth and rental fees are within the vendor’s accepted terms.',
+  ADDITIONAL_CHARGE_OBLIGATION_REQUIRED:
+    'This expense needs a verified vendor with a confirmed date and saved booth.',
+  ADDITIONAL_CHARGE_ADJUSTMENT_REQUIRED:
+    'Resolve the balance on the issued invoice before revising this expense.',
+  ADDITIONAL_CHARGE_DESCRIPTION_REQUIRED:
+    'Enter a description that identifies the market expense.',
+  ADDITIONAL_CHARGE_REASON_REQUIRED:
+    'Explain why the vendor is being asked to approve the expense.',
+  ADDITIONAL_CHARGE_EXPENSE_INVALID: 'Choose a supported market expense.',
+  ADDITIONAL_CHARGE_PAID_INVOICE_REQUIRED:
+    'Additional rentals use this option once the original booth invoice is paid.',
+  ADDITIONAL_CHARGE_RENTAL_UNAVAILABLE:
+    'No unbilled units are available for this rental allocation.',
+  ADDITIONAL_CHARGE_AMOUNT_UNAVAILABLE:
+    'The current balance or fee policy cannot support a card payment for this expense.',
+  ADDITIONAL_CHARGE_BUNDLED_REVIEW_REQUIRED:
+    'Review the current charge and future agreement together in Additional charges.',
+  CURRENT_SETUP_UNAVAILABLE:
+    'The market’s connected payment account is currently unavailable.',
+  FINANCIAL_COMMITMENT_REQUIRED:
+    'Confirmed participation and applicable accepted terms are required before invoicing.',
+  FINANCIAL_CURRENCY_MISMATCH:
+    'The booth price and accepted agreement use different currencies.',
+  FINANCIAL_SINGLE_BOOTH_REQUIRED:
+    'The current financial agreement covers one booth per market date.',
+  FINANCIAL_OCCURRENCE_ALREADY_INVOICED:
+    'This vendor already has an invoice for this market date.',
+  FINANCIAL_INVOICE_DUE_TOO_EARLY:
+    'Choose a due date that allows the payment period in the accepted agreement.',
   INVOICE_FINANCIAL_OPERATION_PENDING:
     'A payment or refund is unresolved. Wait for reconciliation before changing this invoice.',
   REFUND_REQUIRED_BEFORE_REDUCTION:
@@ -227,18 +274,26 @@ const catalogMessages: Record<string, string> = {
     'This Stripe authorization has already been checked. Refresh the account status or start a fresh connection.',
   OAUTH_STATE_EXPIRED:
     'This Stripe authorization expired. Start a fresh connection with Connect existing Stripe account.',
+  CHECKOUT_CONTACT_UNAVAILABLE:
+    'This email can’t be used for guest checkout. Enter a different email address for your order.',
   VENDOR_PICKUP_COVERAGE_REQUIRED:
     'Select pickup for every vendor to calculate your total.',
   STRIPE_ONBOARDING_NOT_CONFIGURED:
     'Stripe test onboarding is not configured. Ask an administrator to configure the platform identity, test keys and return origin.',
   STRIPE_ACCOUNT_CONFIGURATION_BLOCKED:
-    'Stripe did not accept the required account configuration. Ask support to confirm Accounts v2 eligibility. No alternative liability configuration was used.',
+    'Stripe did not accept the Express account configuration. Ask support to check sandbox Connect provisioning.',
   STRIPE_ONBOARDING_UNAVAILABLE:
-    'Stripe setup could not be completed. Try resuming setup. The original creation identity is preserved.',
+    'Stripe setup could not be completed. Try resuming setup.',
   ONBOARDING_CREATION_REVIEW_REQUIRED:
     'The original account creation needs reconciliation before another account can be created. Ask support to review the attempt.',
   ONBOARDING_STATE_EXPIRED_OR_USED:
-    'This setup return has expired or was already checked. Use Continue Stripe setup to obtain a fresh link.',
+    'This setup return has expired or was already checked. Open Stripe setup again to get a fresh link.',
+  STRIPE_DASHBOARD_UNAVAILABLE:
+    'The Stripe Express Dashboard is unavailable for this connection. Finish setup or refresh the account status.',
+  STRIPE_SHARED_ACCOUNT_MANAGED_BY_SOURCE:
+    'Open payment settings in the business that owns this shared Stripe account.',
+  STRIPE_SHARED_ACCOUNT_REATTACH_UNAVAILABLE:
+    'This business previously disconnected that shared account. Ask support to review the connection history.',
   ONBOARDING_ACCOUNT_CHANGED:
     'The connected account changed. Return to the original workspace and refresh its status.',
   DISCONNECT_PENDING_OPERATIONS:
@@ -310,8 +365,12 @@ const taxMessages: Record<string, string> = {
     'This market date has started or attendance is frozen. Use the existing attendance correction workflow.',
   CONFIRMED_DATE_REQUIRED:
     'Confirm the vendor’s participation for this market date before assigning a booth.',
+  INVOICE_NOT_OVERCHARGED:
+    'This invoice no longer has a paid amount for removed items. Refresh the invoice and use Refund payment instead.',
+  OVERCHARGE_REFUND_TOO_LARGE:
+    'The refund is larger than the amount paid for removed items. Lower the amount and review again.',
   BOOTH_ALREADY_ASSIGNED:
-    'This booth is occupied. Refresh the schedule and review its current assignment.',
+    'This booth is now assigned to another vendor. Review its current occupant, then replace them or choose another booth.',
   BOOTH_SIZE_CONFLICT:
     'This booth does not meet the vendor’s space requirements.',
   BOOTH_AMENITY_CONFLICT:
@@ -338,6 +397,12 @@ const taxMessages: Record<string, string> = {
     'Resolve active booth assignments before retiring this physical booth.',
   PHYSICAL_BOOTH_RETIRED:
     'This physical booth is retired. Use an active booth or create a new booth.',
+  BOOTH_CATEGORY_REQUIRED:
+    'Select an active booth type for each booth. For a free booth, select a type with a zero rate.',
+  BOOTH_CATEGORY_UNAVAILABLE:
+    'This booth type is unavailable. Select an active type from this market.',
+  INVALID_BOOTH_PRICING_INPUT:
+    'Booth pricing comes from its booth type. Refresh the editor and select a booth type.',
 
   INVALID_PACKING_QUANTITY:
     'Enter a whole number from zero to one million. Reusing packed units cannot exceed the available quantity.',
@@ -384,14 +449,53 @@ export class AppError extends Error {
     super(
       (code &&
         ((code.startsWith('APPLICATION_') && applicationErrorMessages[code]) ||
+          financialErrorMessages[code] ||
           taxMessages[code] ||
           catalogMessages[code])) ||
         safeMessages[kind],
     );
     this.name = 'AppError';
   }
+  /** Phase G.4: plain server explanation for INVOICE_RECONCILIATION_REQUIRED, when supplied. */
+  reasonMessage?: string;
 }
 const codes: Record<string, ErrorKind> = {
+  AUTOMATIC_COLLECTION_PREVIEW_CHANGED: 'conflict',
+  AUTOMATIC_COLLECTION_CONFIRM_REQUIRED: 'validation',
+  // Phase G.4 per-unit collection.
+  AUTOMATIC_COLLECTION_CHOICE_REQUIRED: 'validation',
+  AUTOMATIC_COLLECTION_CHOICE_INVALID: 'validation',
+  INVOICE_RECONCILIATION_REQUIRED: 'conflict',
+  AUTOMATIC_INVOICE_UNITS_CHANGED: 'conflict',
+  AUTOMATIC_ISSUED_INVOICE_OUTSIDE_TERMS: 'validation',
+  AUTOMATIC_INVOICE_REFUNDED: 'conflict',
+  // Phase G.4 assignment corrections.
+  FINANCIAL_BOOTH_TYPE_REQUIRED: 'validation',
+  // Phase G.4 refund of removed items.
+  INVOICE_NOT_OVERCHARGED: 'conflict',
+  OVERCHARGE_REFUND_TOO_LARGE: 'validation',
+  ADDITIONAL_CHARGE_PREVIEW_CHANGED: 'conflict',
+  ADDITIONAL_CHARGE_NOT_PENDING: 'conflict',
+  ADDITIONAL_CHARGE_DUPLICATE: 'conflict',
+  ADDITIONAL_CHARGE_ALREADY_AUTHORIZED: 'validation',
+  ADDITIONAL_CHARGE_OBLIGATION_REQUIRED: 'validation',
+  ADDITIONAL_CHARGE_ADJUSTMENT_REQUIRED: 'validation',
+  ADDITIONAL_CHARGE_DESCRIPTION_REQUIRED: 'validation',
+  ADDITIONAL_CHARGE_REASON_REQUIRED: 'validation',
+  ADDITIONAL_CHARGE_EXPENSE_INVALID: 'validation',
+  ADDITIONAL_CHARGE_PAID_INVOICE_REQUIRED: 'validation',
+  ADDITIONAL_CHARGE_RENTAL_UNAVAILABLE: 'validation',
+  ADDITIONAL_CHARGE_AMOUNT_UNAVAILABLE: 'validation',
+  ADDITIONAL_CHARGE_BUNDLED_REVIEW_REQUIRED: 'validation',
+  CURRENT_SETUP_UNAVAILABLE: 'unavailable',
+  AUTOMATIC_COLLECTION_DISABLED: 'unavailable',
+  AUTOMATIC_BATCH_SELECTION_INVALID: 'validation',
+  AUTOMATIC_BATCH_CURRENCY_MISMATCH: 'validation',
+  FINANCIAL_RECENT_SIGN_IN_REQUIRED: 'validation',
+  FINANCIAL_SECTIONS_REQUIRED: 'validation',
+  ...Object.fromEntries(
+    Object.keys(financialErrorMessages).map((code) => [code, 'validation']),
+  ),
   ...Object.fromEntries(
     emailCreditPurchaseValidationCodes.map((code) => [code, 'validation']),
   ),
@@ -426,12 +530,16 @@ const codes: Record<string, ErrorKind> = {
   ACCOUNT_REFRESH_UNAVAILABLE: 'unavailable',
   OAUTH_STATE_ALREADY_USED: 'conflict',
   OAUTH_STATE_EXPIRED: 'conflict',
+  CHECKOUT_CONTACT_UNAVAILABLE: 'validation',
   VENDOR_PICKUP_COVERAGE_REQUIRED: 'validation',
   STRIPE_ONBOARDING_NOT_CONFIGURED: 'unavailable',
   STRIPE_ACCOUNT_CONFIGURATION_BLOCKED: 'unavailable',
   STRIPE_ONBOARDING_UNAVAILABLE: 'unavailable',
   ONBOARDING_CREATION_REVIEW_REQUIRED: 'conflict',
   ONBOARDING_STATE_EXPIRED_OR_USED: 'conflict',
+  STRIPE_DASHBOARD_UNAVAILABLE: 'unavailable',
+  STRIPE_SHARED_ACCOUNT_MANAGED_BY_SOURCE: 'conflict',
+  STRIPE_SHARED_ACCOUNT_REATTACH_UNAVAILABLE: 'conflict',
   ONBOARDING_ACCOUNT_CHANGED: 'conflict',
   DISCONNECT_PENDING_OPERATIONS: 'conflict',
   STRIPE_PLATFORM_MISMATCH: 'conflict',
@@ -516,6 +624,11 @@ const codes: Record<string, ErrorKind> = {
   DOCUMENT_REQUIREMENT_LIMIT: 'validation',
   DOCUMENT_ASSIGNMENT_LIMIT: 'validation',
   APPLICATION_DOCUMENTS_REQUIRED: 'validation',
+  ASSISTANT_IMAGE_FORMAT: 'validation',
+  ASSISTANT_IMAGE_UNREADABLE: 'validation',
+  ASSISTANT_IMAGE_TOO_SMALL: 'validation',
+  ASSISTANT_IMAGE_TOO_LARGE: 'validation',
+  ASSISTANT_IMAGE_RATE_LIMIT: 'unavailable',
   UNAUTHENTICATED: 'authentication',
   UNAUTHORIZED: 'authentication',
   FORBIDDEN: 'forbidden',
@@ -552,6 +665,9 @@ const codes: Record<string, ErrorKind> = {
   ASSIGNED_BOOTH_IDENTITY_IMMUTABLE: 'conflict',
   ASSIGNED_BOOTH_CANNOT_BE_RETIRED: 'conflict',
   PHYSICAL_BOOTH_RETIRED: 'validation',
+  BOOTH_CATEGORY_REQUIRED: 'validation',
+  BOOTH_CATEGORY_UNAVAILABLE: 'validation',
+  INVALID_BOOTH_PRICING_INPUT: 'validation',
   BOOTH_ALREADY_ASSIGNED: 'conflict',
   BOOTH_AMENITY_CONFLICT: 'validation',
   BOOTH_SIZE_CONFLICT: 'validation',
@@ -560,6 +676,12 @@ const codes: Record<string, ErrorKind> = {
   MULTIPLE_SPACES_REQUIRE_CONFIRMATION: 'validation',
   APPROVED_OCCURRENCE_AND_PLAN_REQUIRED: 'validation',
   APPLICATION_VERSION_CHANGED: 'conflict',
+  PAYMENT_ARRANGEMENT_CHANGED: 'conflict',
+  PAYMENT_ARRANGEMENT_CONFIRM_REQUIRED: 'validation',
+  AUTOMATIC_PAYMENT_ARRANGEMENT_REQUIRED: 'conflict',
+  AUTOMATIC_PAYMENT_ARRANGEMENT_UNAVAILABLE: 'unavailable',
+  MARKET_PAYMENT_ARRANGEMENT_PERMISSION_REQUIRED: 'forbidden',
+  APPLICATION_FINANCIAL_SETUP_REQUIRED: 'validation',
   APPLICATION_REQUIRED_ANSWER: 'validation',
   APPLICATION_DATE_INVALID: 'validation',
   APPLICATION_RATE_LIMIT: 'unavailable',

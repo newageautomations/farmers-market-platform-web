@@ -1,6 +1,20 @@
 import { createAttendanceApi, type AttendanceApi } from './attendance';
+import type {
+  AdditionalChargeContext,
+  AdditionalChargeRequest,
+} from './additional-charges';
+import { createVendorFlagsApi, type VendorFlagsApi } from './vendor-flags';
 import { transport, type TransportOptions } from './transport';
 import { AppError } from './errors';
+import type {
+  AutomaticBatchPreview,
+  AutomaticBatchProjection,
+  AutomaticBatchRead,
+  AutomaticBatchResult,
+  AutomaticBatchVendor,
+  AutomaticCollectionPreview,
+  AutomaticCollectionTarget,
+} from './booth-invoice';
 import { parse } from 'graphql';
 import type { TypedDocumentNode } from '@graphql-typed-document-node/core';
 import {
@@ -19,9 +33,22 @@ import {
   PublicMarketOccurrenceMapDocument,
   SubmitMarketApplicationDocument,
   MarketApplicationApplicantDocument,
+  MarketApplicationFinancialQuoteDocument,
 } from './generated/shop';
+import type {
+  ApplicationFinancial,
+  BoothFinancialPolicy,
+  BoothPricingCategory,
+  MarketPaymentArrangement,
+  MarketPaymentAutomation,
+  OccurrencePaymentAutomation,
+  FinancialOffer,
+  FinancialQuote,
+  SubmissionFinancialInput,
+} from './financial-agreements';
 
 export type OperationsSection =
+  | 'PAYMENT_ARRANGEMENT'
   | 'APPLICATIONS'
   | 'DIRECTORY'
   | 'LAYOUTS'
@@ -52,6 +79,15 @@ export type OperationsAction =
   | 'CONVERT_OCCURRENCE_IDENTITY'
   | 'REVIEW_OCCURRENCE'
   | 'SAVE_RENTAL'
+  | 'SAVE_PAYMENT_ARRANGEMENT'
+  | 'SAVE_PAYMENT_AUTOMATION'
+  | 'SAVE_OCCURRENCE_PAYMENT_AUTOMATION'
+  | 'SAVE_BOOTH_CATEGORY'
+  | 'REORDER_BOOTH_CATEGORIES'
+  | 'SAVE_BOOTH_FINANCIAL_POLICY'
+  | 'PROPOSE_FINANCIAL_TERMS'
+  | 'PROPOSE_MEMBERSHIP_FINANCIAL_TERMS'
+  | 'WITHDRAW_FINANCIAL_PROPOSAL'
   | 'CREATE_LAYOUT'
   | 'RETIRE_PHYSICAL_BOOTH'
   | 'SAVE_LAYOUT'
@@ -63,6 +99,8 @@ export type OperationsAction =
   | 'SET_PLAN'
   | 'APPROVE_OCCURRENCE'
   | 'ASSIGN'
+  /** Phase G.4: release one booth placement; the vendor stays approved for the date. */
+  | 'UNASSIGN_BOOTH'
   | 'COPY_ASSIGNMENTS'
   | 'PUBLISH_MAP'
   | 'ISSUE_INVOICE'
@@ -70,8 +108,15 @@ export type OperationsAction =
   | 'ADJUST_INVOICE'
   | 'CANCEL_INVOICE'
   | 'PREVIEW_INVOICE_REFUND'
+  | 'PREVIEW_INVOICE_REMINDERS'
+  | 'QUEUE_INVOICE_REMINDERS'
   | 'REFUND_PAYMENT'
   | 'RECORD_PAYMENT'
+  | 'COLLECT_BOOTH_PAYMENT'
+  | 'PREVIEW_ADDITIONAL_CHARGE'
+  | 'SEND_ADDITIONAL_CHARGE'
+  | 'WITHDRAW_ADDITIONAL_CHARGE'
+  | 'CONFIRM_AUTOMATIC_COLLECTION_BATCH'
   | 'DAY_UPDATE'
   | 'CLOSE_DAY';
 export const applicationQuestionTypes = [
@@ -115,6 +160,8 @@ export interface ApplicationDefinition {
   questions: ApplicationQuestion[];
   occurrenceIds: number[];
   rentalIds: number[];
+  /** Booth pricing categories offered on the form. Absent or empty keeps the unpriced flow. */
+  boothCategoryIds?: number[];
 }
 export interface MapElement {
   id: string;
@@ -136,6 +183,9 @@ export interface MapElement {
   fontSize?: number;
   fontWeight?: 'normal' | 'bold';
   textAlign?: 'left' | 'center' | 'right';
+  /** Optional canvas wording for a SPACE. The operational label is SpaceDetails.label. */
+  displayText?: string;
+  textColor?: string;
   locked?: boolean;
   /** Authoring visibility only. Read-only maps always render this element. */
   editorHidden?: boolean;
@@ -184,6 +234,30 @@ export interface SpaceDetails {
   currency: string;
   preferredDirectoryId: number | null;
   managerNotes: string;
+  feeConfigured?: boolean;
+  pricingCategoryId?: number | null;
+  pricingSource?: 'CATALOG' | 'UNRESOLVED';
+  boothRate?: {
+    categoryId: number;
+    revision: number;
+    unitMinor: number;
+    currency: string;
+  };
+}
+
+/** Typed booth writes contain a category ID and omit server-owned pricing. */
+export function layoutSpaceInputs(spaces: Record<string, SpaceDetails>) {
+  return Object.fromEntries(
+    Object.entries(spaces).map(([id, details]) => {
+      const { pricingSource, feeMinor, feeConfigured, currency, ...space } =
+        details;
+      delete space.boothRate;
+      return [
+        id,
+        pricingSource ? space : { ...space, feeMinor, feeConfigured, currency },
+      ];
+    }),
+  );
 }
 export interface RentalDetails {
   name: string;
@@ -301,6 +375,7 @@ export interface ApplicationOnboardingSummary {
   }>;
 }
 export interface ApplicationReviewInput {
+  flag?: import('./vendor-flags').VendorFlagFilter;
   quickView?: 'ALL' | 'REVIEW' | 'VENDOR';
   mode: 'CONTEXT' | 'PAGE' | 'DETAIL';
   submissionId?: number;
@@ -321,6 +396,7 @@ export interface ApplicationSubmissionPage {
     /** When the application was submitted (absent from older backends). */
     createdAt?: string;
     category?: string | null;
+    vendorFlag?: import('./vendor-flags').VendorFlagSummary;
   }>;
   totalItems: number;
   skip: number;
@@ -448,7 +524,11 @@ export interface BoothInvoice extends OperationsRecord {
   remainingMinor?: number;
   adjustments?: InvoiceAdjustment[];
   refunds?: InvoiceRefund[];
-  assignmentId: number;
+  /** Phase G.4: null for vendor-owned per-unit invoices; find the booth through `lines[].assignmentId`. */
+  assignmentId: number | null;
+  /** Phase G.4: per-unit invoices belong to the vendor for one occurrence. Legacy invoices are `ASSIGNMENT`. */
+  scope?: 'ASSIGNMENT' | 'OCCURRENCE_UNITS';
+  vendorId?: number | null;
   occurrenceId: number;
   directoryId: number;
   status: 'DRAFT' | 'OPEN' | 'PAID' | 'VOID' | 'CANCEL_PENDING' | 'CANCELED';
@@ -460,19 +540,172 @@ export interface BoothInvoice extends OperationsRecord {
     | 'PAST_DUE'
     | 'COMPLIMENTARY'
     | 'CANCEL_PENDING'
-    | 'CANCELED';
+    | 'CANCELED'
+    /** Phase G.4: paid for items since removed; the stored `status` is unchanged (e.g. PAID). */
+    | 'OVERCHARGED'
+    /** Phase G.4: paid, then refunded so nothing remains paid. Settled like PAID. */
+    | 'REFUNDED'
+    /** Phase G.4: paid with a completed partial refund; money is still retained. Settled like PAID. */
+    | 'PARTIALLY_REFUNDED';
+  /**
+   * Phase G.4: how the recorded payments were collected, from payment evidence only.
+   * Null when nothing real was paid or the method is unknown (never inferred from agreements).
+   */
+  collectionMethod?: InvoiceCollectionMethod | null;
+  /** Phase G.4: market date of the invoice, returned by the membership BILLING read. */
+  occurrenceStartsAt?: string | null;
+  /** Phase G.4: display label for the invoice's market date, when the read supplies one. */
+  occurrenceLabel?: string | null;
+  /** Phase G.4: amount paid for units released after billing that is still refundable. */
+  overchargedMinor?: number;
   lines: Array<{
     description: string;
     quantity: number;
     unitMinor: number;
     lineMinor: number;
     currency: string;
+    sourceType?: 'BOOTH' | 'RENTAL' | 'CUSTOM';
+    sourceId?: number;
+    /** Phase G.4: chargeable units billed on this line (per-unit invoices). */
+    unitIds?: number[];
+    assignmentId?: number;
+    coverage?: InvoiceLineCoverage;
   }>;
+  /** Phase C: the accepted booth fee agreement these charges were billed from, if any. */
+  agreementId?: number | null;
+  agreementContentHash?: string | null;
   currency: string;
   totalMinor: number;
   paidMinor: number;
   dueAt: string | null;
   recipientSnapshot: ApplicantContact;
+}
+/** Phase G.4: how an invoice's (or payment's) money was collected. */
+export type InvoiceCollectionMethod =
+  'CHARGED' | 'INVOICE' | 'SCHEDULED' | 'OFFLINE' | 'MIXED';
+/** Phase G.4: whether a per-unit line is within the vendor's accepted terms. */
+export type InvoiceLineCoverage =
+  | 'WITHIN_TERMS'
+  | 'TYPE_UNKNOWN'
+  | 'TYPE_NOT_COVERED'
+  | 'PRICE_UNKNOWN'
+  | 'CURRENCY_MISMATCH'
+  | 'ABOVE_MAXIMUM';
+/** Phase G.4: whether an invoice bills this booth assignment, including vendor-owned per-unit invoices. */
+export function invoiceBillsAssignment(
+  invoice: Pick<BoothInvoice, 'assignmentId' | 'lines'>,
+  assignmentId: number | null | undefined,
+) {
+  if (assignmentId == null) return false;
+  return invoice.assignmentId == null
+    ? invoice.lines.some((line) => line.assignmentId === assignmentId)
+    : invoice.assignmentId === assignmentId;
+}
+/** Phase G.4: the manager's choice for a mixed per-unit invoice. */
+export type AutomaticCollectionChoice = 'COLLECT_COVERED_NOW' | 'WAIT';
+/** Phase G.4: covered and awaiting-approval amounts for a per-unit vendor, in minor units. */
+export interface PerUnitCollectionAmounts {
+  currency?: string;
+  coveredMinor?: number;
+  awaitingApprovalMinor?: number;
+}
+type CollectionLine = NonNullable<AutomaticCollectionPreview['lines']>[number] &
+  Pick<BoothInvoice['lines'][number], 'unitIds' | 'assignmentId' | 'coverage'>;
+/** Phase G.4: individual review row. Per-unit rows add covered and uncovered sections. */
+export type PerUnitCollectionPreview = AutomaticCollectionPreview &
+  PerUnitCollectionAmounts & {
+    perUnit?: boolean;
+    coveredLines?: CollectionLine[];
+    uncoveredLines?: CollectionLine[];
+    /** A mixed draft: the manager collects the covered part now or waits. */
+    requiresChoice?: boolean;
+    /** Sent as `previewKey` with `choice: 'WAIT'`. */
+    waitPreviewKey?: string;
+    /** Plain reason for INVOICE_RECONCILIATION_REQUIRED. */
+    reasonMessage?: string;
+    /** Phase G.4: issued, non-void invoices for this vendor and occurrence (including legacy ones). */
+    invoices?: Array<{
+      id: number;
+      status: BoothInvoice['status'];
+      billingStatus?: BoothInvoice['billingStatus'];
+      totalMinor: number;
+      paidMinor: number;
+      currency: string;
+    }>;
+  };
+export type PerUnitBatchVendor = AutomaticBatchVendor &
+  PerUnitCollectionAmounts & {
+    collectableInvoiceCount?: number;
+    reasonMessage?: string;
+  };
+export type PerUnitBatchPreview = Omit<AutomaticBatchPreview, 'rows'> & {
+  /** Phase G.4: send these keys to confirm; one row per charge, grouped by `vendorObligationKey`. */
+  obligationKeys?: string[];
+  rows: Array<
+    AutomaticBatchPreview['rows'][number] & { vendorObligationKey?: string }
+  >;
+  vendors?: Array<
+    PerUnitCollectionAmounts & {
+      obligationKey: string;
+      vendor: string;
+      collectableInvoiceCount?: number;
+    }
+  >;
+};
+export type PerUnitBatchResult = Omit<AutomaticBatchResult, 'skipped'> & {
+  skipped?: Array<
+    NonNullable<AutomaticBatchResult['skipped']>[number] &
+      PerUnitCollectionAmounts & {
+        membershipId?: number;
+        reasonMessage?: string;
+      }
+  >;
+};
+export type PerUnitBatchProjection = Omit<
+  AutomaticBatchProjection,
+  'rows' | 'preview' | 'result'
+> & {
+  rows?: PerUnitBatchVendor[];
+  preview?: PerUnitBatchPreview;
+  result?: PerUnitBatchResult;
+};
+/** Phase G.4: an amount billed for a unit that was released after billing (refund or adjust it). */
+export interface RemovedAfterBilling {
+  unitId: number;
+  occurrenceId: number;
+  directoryId: number;
+  vendorId: number | null;
+  assignmentId: number | null;
+  kind: string;
+  description: string;
+  amountMinor: number;
+  currency: string;
+  releasedAt: string;
+  reason: string | null;
+}
+/** Phase G.4: a vendor's balance for one occurrence (BILLING read). Payable = issued unpaid + covered unissued. */
+export interface VendorOccurrenceBalance {
+  vendorId: number | null;
+  directoryId: number;
+  occurrenceId: number;
+  payableMinor: number;
+  awaitingApprovalMinor: number;
+  currency: string;
+}
+/** Phase G.4: the current occupant of a booth, from the BOOTH_PRICING read. */
+export interface BoothOccupant {
+  assignmentId: number;
+  revision: number;
+  vendorName: string;
+  directoryId: number;
+}
+/** Phase G.4: an occurrence whose earlier invoices need review before collection. */
+export interface InvoiceReconciliationReview {
+  id?: number;
+  occurrenceId: number;
+  directoryId: number;
+  reason: string;
+  reasonMessage: string;
 }
 export interface BoothRecurringRule extends OperationsRecord {
   directoryId: number;
@@ -505,7 +738,58 @@ export type PlatformEligibilityState =
   | 'PARTICIPATION_REQUIRED'
   | 'PARTICIPATION_CANCELLED';
 export interface MarketOperationsData {
+  paymentArrangement?: MarketPaymentArrangement;
+  /**
+   * Scheduled collection (Phase F): the market default with PAYMENT_ARRANGEMENT, or one occurrence with the
+   * BILLING `PAYMENT_AUTOMATION` mode. Null where the server has no scheduled collection installed.
+   */
+  paymentAutomation?:
+    MarketPaymentAutomation | OccurrencePaymentAutomation | null;
+  /** Membership-backed booth fee series (Phase D.1): terms proposed from the membership page. */
+  membershipFinancial?: {
+    membershipId: number;
+    vendorId: number;
+    verified: boolean;
+    financial: ApplicationFinancial;
+    boothCategories: BoothPricingCategory[];
+    rentals: Array<Omit<RentalSnapshot, 'requiredAmenity'>>;
+    /** Phase G.3: saved allocations checked against the vendor's per-unit terms. */
+    unitReview?: import('./financial-agreements').PerUnitReview | null;
+  };
+  /** Phase G.3: the manager's review of market-wide per-unit terms before sending them. */
+  financialTermsPreview?: import('./financial-agreements').FinancialTermsPreview;
+  /** Phase G.3: whether saving a catalog price sends updated financial terms to vendors. */
+  pricingChange?: import('./financial-agreements').PricingChange;
+  membershipPaymentStatus?:
+    | 'AWAITING_ACCEPTANCE'
+    | 'AWAITING_AUTHORIZATION'
+    | 'AGREEMENT_REQUIRED'
+    | 'AUTHORIZED'
+    | 'NEEDS_ATTENTION'
+    | 'WITHDRAWN'
+    | 'CARD_REQUIRED'
+    | null;
+  assignmentPricing?: {
+    blocked: string | null;
+    currency: string;
+    spaceCurrency: string;
+    baseBoothMinor?: number;
+    configuredBoothMinor?: number | null;
+    maximumBoothMinor?: number;
+    actualBoothMinor?: number | null;
+  } | null;
   invoiceCollections?: import('./booth-invoice').BoothInvoiceCollection[];
+  automaticCollection?: PerUnitCollectionPreview[];
+  additionalChargeContext?: AdditionalChargeContext;
+  additionalCharges?: AdditionalChargeRequest[];
+  automaticCollectionBatch?: PerUnitBatchProjection;
+  /** Phase G.4: amounts billed for units released after billing. */
+  removedAfterBilling?: RemovedAfterBilling[];
+  invoiceReconciliationReviews?: InvoiceReconciliationReview[];
+  /** Phase G.4: BILLING read only. */
+  vendorOccurrenceBalances?: VendorOccurrenceBalance[];
+  /** Phase G.4: BOOTH_PRICING read; another assignment currently holding the booth. */
+  occupant?: BoothOccupant | null;
   payments?: Array<{
     id: number;
     invoiceId: number;
@@ -513,6 +797,8 @@ export interface MarketOperationsData {
     currency: string;
     method: string;
     paidAt: string;
+    /** Phase G.4: how this payment was collected, when known. */
+    collectionMethod?: InvoiceCollectionMethod | null;
   }>;
   /** Selected-date approval eligibility for verified platform Vendors. */
   platformEligibility?: Array<{
@@ -532,13 +818,22 @@ export interface MarketOperationsData {
   }>;
   ruleResults?: Array<{ ruleId: number; occurrenceId: number; status: string }>;
   billingRestrictions?: Array<{
-    assignmentId: number;
+    assignmentId: number | null;
     issued: boolean;
     draft: boolean;
+    /** Phase G.4 */
+    scope?: 'ASSIGNMENT' | 'OCCURRENCE_UNITS';
+    occurrenceId?: number;
+    directoryId?: number;
   }>;
 
   applicationPage?: ApplicationSubmissionPage;
-  submissionDetail?: ApplicationSubmission;
+  submissionDetail?: ApplicationSubmission & {
+    vendorFlags?: import('./vendor-flags').ApplicationVendorFlags;
+    /** Phase C agreement history with current category prices (manager view). */
+    financial?: ApplicationFinancial | null;
+    boothCategories?: BoothPricingCategory[];
+  };
   timeZone?: string;
   linkRequests?: Array<
     OperationsRecord & {
@@ -572,6 +867,15 @@ export interface MarketOperationsData {
   /** Private manager notes about platform Vendors (their details are Vendor-owned). */
   vendorNotes?: VendorNote[];
   rentals?: RentalOption[];
+  /** Phase C booth pricing categories, including retired ones (never deleted once used). */
+  boothCategories?: BoothPricingCategory[];
+  /** Latest payment, cancellation and refund terms version; null until first saved. */
+  boothFinancialPolicy?: BoothFinancialPolicy | null;
+  boothFinancialDefaults?: {
+    paymentTerms: string;
+    cancellationTerms: string;
+    refundTerms: string;
+  };
   eligibleVendors?: Array<{ id: number; name: string; slug: string }>;
   layouts?: Layout[];
   archivedLayouts?: Layout[];
@@ -681,8 +985,17 @@ export interface PublicApplication {
     maxQuantity: number;
     defaultQuantity: number;
   }>;
+  /** Present when the form offers booth pricing categories. */
+  financialOffer?: FinancialOffer | null;
+  paymentArrangementVersion?: number;
+  financialSetupRequired?: boolean;
 }
 export interface VendorBoothAssignment {
+  boothPricing?: {
+    blocked: string | null;
+    currency: string;
+    actualBoothMinor: number | null;
+  } | null;
   /** Market owning the date; absent from backends older than the booth list filters. */
   marketId?: number;
   marketName?: string;
@@ -722,6 +1035,7 @@ export function createMarketOperationsApi(options: TransportOptions) {
   const execute = transport('admin', options);
   return {
     attendance: createAttendanceApi(options),
+    vendorFlags: createVendorFlagsApi(options),
     requestRelationship: async (marketId: string, expectedVersion?: number) =>
       (
         await execute(
@@ -758,6 +1072,38 @@ export function createMarketOperationsApi(options: TransportOptions) {
       occurrenceId?: number,
       input?:
         | ApplicationReviewInput
+        | { mode: 'MEMBERSHIP_PAYMENT_STATUS'; membershipId: number }
+        | { mode: 'MEMBERSHIP_FINANCIAL'; membershipId: number }
+        | {
+            mode: 'FINANCIAL_TERMS_PREVIEW';
+            membershipId?: number;
+            submissionId?: number;
+            discounts?: Array<{ key: string; discountMinor: number }>;
+          }
+        | {
+            mode: 'PRICING_CHANGE';
+            kind: 'BOOTH' | 'RENTAL';
+            id?: number;
+            priceMinor: number;
+            active?: boolean;
+          }
+        /** Phase G.4: BILLING read of one vendor membership's invoices across all market dates (no occurrenceId). */
+        | { membershipId: number }
+        | ({ mode: 'AUTOMATIC_COLLECTION' } & AutomaticCollectionTarget)
+        | {
+            mode: 'ADDITIONAL_CHARGES';
+            membershipId?: number;
+            assignmentId?: number;
+            invoiceApprovalOnly?: boolean;
+          }
+        | AutomaticBatchRead
+        | { mode: 'PAYMENT_AUTOMATION' }
+        | {
+            mode: 'BOOTH_PRICING';
+            directoryId: number;
+            spaceId: number;
+            assignmentId?: number;
+          }
         | { mode: 'SCHEDULE'; from: string; through: string },
     ) =>
       object<MarketOperationsData>(
@@ -796,7 +1142,7 @@ export function createMarketOperationsApi(options: TransportOptions) {
 export type MarketOperationsApi = Pick<
   ReturnType<typeof createMarketOperationsApi>,
   'read' | 'command' | 'vendorAssignments'
-> & { attendance?: AttendanceApi };
+> & { attendance?: AttendanceApi; vendorFlags?: VendorFlagsApi };
 export function createPublicMarketOperationsApi(options: TransportOptions) {
   const execute = transport('shop', options);
   return {
@@ -828,6 +1174,24 @@ export function createPublicMarketOperationsApi(options: TransportOptions) {
           )
         ).publicMarketApplication,
       ),
+    /** Server-priced terms for a selection; its hash must accompany the submission. */
+    financialQuote: async (input: {
+      slug: string;
+      versionId: number;
+      accountAnswer: 'YES' | 'NO';
+      vendorId?: number | null;
+      categoryId: number;
+      occurrenceIds: number[];
+      rentals: Array<{ optionId: number; quantity: number }>;
+    }) =>
+      object<FinancialQuote>(
+        (
+          await execute(
+            { api: 'shop', document: MarketApplicationFinancialQuoteDocument },
+            { input },
+          )
+        ).marketApplicationFinancialQuote,
+      ),
     map: async (occurrenceId: number) =>
       object<PublicOccurrenceMap>(
         (
@@ -849,6 +1213,9 @@ export function createPublicMarketOperationsApi(options: TransportOptions) {
       idempotencyKey: string;
       /** Version of the acknowledgement the applicant accepted. */
       acknowledgement?: string;
+      paymentArrangementVersion?: number;
+      /** Booth choice, reviewed offer hash and the owner's separate acceptance. */
+      financial?: SubmissionFinancialInput;
     }) =>
       object<{ submitted: boolean; submissionId: number }>(
         (

@@ -20,6 +20,7 @@ export interface ApplicantApplicationRow {
   vendorChannelId?: string;
   marketId: number;
   marketName: string;
+  hasFinancialAgreement?: boolean;
   /** Optional discovery metadata. Older servers omit these fields. */
   city?: string | null;
   state?: string | null;
@@ -32,12 +33,27 @@ export interface ApplicantApplicationRow {
   updatedAt?: string;
 }
 export interface ApplicantApplicationList {
+  automaticPaymentMarketIds?: number[];
+  /** Owner-only: accepted automatic-payment terms without a matching saved-card authorization. */
+  paymentSetupRequests?: Array<{
+    /** Exactly one holder: a verified membership, or an application until its membership is verified. */
+    membershipId: number | null;
+    submissionId?: number | null;
+    marketName: string;
+    renew: boolean;
+  }>;
   vendorId: number;
   vendorChannelId: string;
   drafts: ApplicantApplicationRow[];
   items: ApplicantApplicationRow[];
   totalItems: number;
   skip: number;
+  financialRequests?: Array<{
+    id: number;
+    submissionId: number | null;
+    membershipId?: number | null;
+    marketName: string;
+  }>;
 }
 export interface ApplicantApplicationDetail extends ApplicantApplicationRow {
   onboarding?:
@@ -49,6 +65,17 @@ export interface ApplicantApplicationDetail extends ApplicantApplicationRow {
   canWithdraw: boolean;
   vendorId: number;
   documentation?: DocumentationReadiness | null;
+  /** Phase C booth fee agreements for this application (vendor view). */
+  financial?: import('./financial-agreements').ApplicationFinancial | null;
+  /** Present for the applying business: only its owner may accept fees. */
+  financialAcceptance?: {
+    role: 'OWNER' | 'TEAM_MEMBER';
+    version: string;
+    /** Phase G.3: the acceptance wording version for market-wide per-unit terms. */
+    perUnitVersion?: string;
+    text: string;
+    paymentAuthorization: string;
+  } | null;
   dates: Array<{
     id: number;
     startsAt?: string;
@@ -100,6 +127,7 @@ export interface ApplicantDraftDetail {
       answers: Record<string, unknown>;
       occurrenceIds: number[];
       rentals: Array<{ optionId: number; quantity: number }>;
+      boothCategoryId?: number | null;
     };
   };
 }

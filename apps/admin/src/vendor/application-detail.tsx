@@ -22,6 +22,7 @@ import {
   UtilityIcon,
 } from '@market/ui';
 import { DocumentStatus } from '@market/ui/documents';
+import { disclosureClassName } from '@market/ui/presentation';
 import {
   FarmstandButton,
   FarmstandIcon,
@@ -37,6 +38,7 @@ import { ApplicationStatusBadge, navigate } from './MarketApplications';
 import { applicationLocation } from './market-applications-data';
 import './application-detail.css';
 import { usePhoneRecords } from '../market/mobile';
+import { ApplicationBoothFees } from './application-booth-fees';
 
 /**
  * Vendor application detail. Composes Farmstand panels, tables, badges and the
@@ -236,13 +238,43 @@ export function Panel({
   className = '',
   children,
   aside,
+  collapsible = false,
+  openKey,
+  closedSummary,
 }: {
   icon: Icon;
   title: string;
   className?: string;
   children: ReactNode;
   aside?: ReactNode;
+  /**
+   * Opt-in: the header band becomes the summary of a DDN-03 native disclosure,
+   * closed by default. Keep dialogs outside `children` so they still open
+   * while the panel is closed.
+   */
+  collapsible?: boolean;
+  /**
+   * Collapsible only: opens the panel on mount and whenever this changes to a
+   * new non-empty value (e.g. a new proposal). It never closes the panel, so
+   * results shown after an action stay visible.
+   */
+  openKey?: string;
+  /** Collapsible only: shown beside the title while the panel is closed. */
+  closedSummary?: ReactNode;
 }) {
+  if (collapsible)
+    return (
+      <CollapsiblePanel
+        icon={icon}
+        title={title}
+        className={className}
+        aside={aside}
+        openKey={openKey}
+        closedSummary={closedSummary}
+      >
+        {children}
+      </CollapsiblePanel>
+    );
   return (
     <FarmstandPanel
       as="section"
@@ -257,6 +289,57 @@ export function Panel({
         {aside}
       </header>
       {children}
+    </FarmstandPanel>
+  );
+}
+function CollapsiblePanel({
+  icon,
+  title,
+  className,
+  children,
+  aside,
+  openKey,
+  closedSummary,
+}: {
+  icon: Icon;
+  title: string;
+  className: string;
+  children: ReactNode;
+  aside?: ReactNode;
+  openKey?: string;
+  closedSummary?: ReactNode;
+}) {
+  const [open, setOpen] = useState(!!openKey);
+  const [seenKey, setSeenKey] = useState(openKey);
+  if (openKey !== seenKey) {
+    setSeenKey(openKey);
+    if (openKey) setOpen(true);
+  }
+  return (
+    <FarmstandPanel
+      as="section"
+      aria-label={title}
+      className={`application-detail-panel application-detail-collapsible ${className}`}
+    >
+      <details
+        className={disclosureClassName('application-detail-disclosure')}
+        open={open}
+        onToggle={(event) => setOpen(event.currentTarget.open)}
+      >
+        <summary className="application-detail-panel-header">
+          <h2>
+            <Glyph icon={icon} />
+            {title}
+          </h2>
+          {!open && closedSummary && (
+            <span className="application-detail-closed-summary">
+              {closedSummary}
+            </span>
+          )}
+          {aside}
+        </summary>
+        {children}
+      </details>
     </FarmstandPanel>
   );
 }
@@ -783,6 +866,11 @@ export function VendorApplicationDetail({
               <SubmittedInformation detail={detail} />
               <RequestedDates detail={detail} />
               <RequestedRentals detail={detail} />
+              <ApplicationBoothFees
+                detail={detail}
+                api={api}
+                onChanged={query.refresh}
+              />
               <ApplicationHistory detail={detail} />
             </div>
             <aside

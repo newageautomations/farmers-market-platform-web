@@ -29,6 +29,12 @@ export const POST: APIRoute = async (context) => {
           'SAVE_INFORMATION_RESPONSE',
           'SUBMIT_INFORMATION_RESPONSE',
           'CLAIM',
+          // Phase D.1: owner card authorization for a pending application (automatic-payment markets).
+          'APPLICATION_PAYMENT_OFFER',
+          'APPLICATION_PAYMENT_START',
+          'APPLICATION_PAYMENT_RENEW',
+          'APPLICATION_PAYMENT_FINISH',
+          'APPLICATION_PAYMENT_CANCEL',
         ].includes(body.action)
       )
         throw new Error();
@@ -49,10 +55,17 @@ export const POST: APIRoute = async (context) => {
     }
     return new Response(JSON.stringify(result), { headers });
   } catch (error) {
+    const safe = safeError(error);
     return new Response(
       JSON.stringify({
+        // Phase C codes let the form re-quote changed fees and keep acceptance unchecked.
+        ...(/^(FINANCIAL_|BOOTH_CATEGORY_|BOOTH_CARD_|AUTOMATIC_PAYMENTS_|APPLICATION_ALREADY_SUBMITTED$)/.test(
+          safe.code ?? '',
+        )
+          ? { code: safe.code }
+          : {}),
         error:
-          applicationErrorMessage(safeError(error)) ??
+          applicationErrorMessage(safe) ??
           'This application is unavailable or the action could not be completed. Reload to check its status. A changed form may require a new application.',
       }),
       { status: 400, headers },

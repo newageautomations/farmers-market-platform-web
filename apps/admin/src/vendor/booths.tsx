@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { VendorBoothAssignment } from '@market/api';
 import { formatMoney } from '@market/config';
 import { Alert, Badge, EmptyState, Field, MarketMap } from '@market/ui';
@@ -48,6 +48,16 @@ const cancelledDate = (a: VendorBoothAssignment) =>
   a.occurrenceStatus === 'cancelled';
 const invoiceDue = (i: Invoice) =>
   DUE_STATUSES.includes(i.status) ? Math.max(0, i.totalMinor - i.paidMinor) : 0;
+/** Refunded invoices are settled: nothing is due and nothing is collected. The
+ * server's `billingStatus` decides when the list carries it; otherwise a paid
+ * invoice whose recorded payments dropped below its total was refunded. */
+function refundLabel(i: Invoice) {
+  const billing = (i as Invoice & { billingStatus?: string }).billingStatus;
+  if (billing === 'REFUNDED') return 'Refunded';
+  if (billing === 'PARTIALLY_REFUNDED') return 'Partially refunded';
+  if (billing || i.status !== 'PAID' || i.paidMinor >= i.totalMinor) return;
+  return i.paidMinor > 0 ? 'Partially refunded' : 'Refunded';
+}
 
 /** One payment state per booth, so the filter, table and panel agree. */
 function boothPayment(a: VendorBoothAssignment): BoothPayment {
@@ -58,7 +68,7 @@ function boothPayment(a: VendorBoothAssignment): BoothPayment {
       (i) =>
         i.status !== 'DRAFT' &&
         !CLOSED_STATUSES.includes(i.status) &&
-        i.paidMinor >= i.totalMinor,
+        (i.paidMinor >= i.totalMinor || !!refundLabel(i)),
     )
   )
     return 'paid';
@@ -94,6 +104,8 @@ function PaymentBadge({ assignment }: { assignment: VendorBoothAssignment }) {
 function invoiceSummary(i: Invoice, cancelled: boolean) {
   if (cancelled || CLOSED_STATUSES.includes(i.status)) return 'No payment due';
   if (i.status === 'DRAFT') return 'Not issued yet';
+  const refunded = refundLabel(i);
+  if (refunded) return `${refunded} · No payment due`;
   if (i.paidMinor >= i.totalMinor)
     return `Paid in full · ${formatMoney(i.totalMinor, i.currency)}`;
   return `${formatMoney(i.totalMinor - i.paidMinor, i.currency)} due`;
@@ -162,8 +174,11 @@ function PaymentDueNotice({
 /** Vendor booth assignments as the Markets workspace list: a payment notice,
  * market, payment and date-order filters, a table, the selected booth's
  * details with its invoices, and the published map for that date. The list
- * opens on booths awaiting payment; a linked booth (`?occurrence=`) opens
- * with every status shown so the link's booth is never filtered out. */
+ * opens on booths awaiting payment; a linked booth (`?occurrence=`) or
+ * invoice (`?invoice=`, with or without `occurrence=`) opens with every status
+ * shown so the link's booth is never filtered out. An invoice link opens that
+ * invoice once; one not among the listed booths is read from the server, which
+ * decides whether this vendor may see it. */
 export function VendorBooths({ service }: { service: VendorService }) {
   const id = useId();
   const read = useRead(
@@ -180,13 +195,18 @@ export function VendorBooths({ service }: { service: VendorService }) {
   );
   const records = usePhoneRecords();
   const [market, setMarket] = useState('all'),
-    [payment, setPayment] = useState(requested ? 'all' : 'awaiting'),
+    [payment, setPayment] = useState(
+      requested || requestedInvoice ? 'all' : 'awaiting',
+    ),
     [sort, setSort] = useState('newest'),
     [page, setPage] = useState(0),
     [selected, setSelected] = useState<string>(),
     // The linked booth stays selected (and its invoice link open) until the
     // vendor picks another booth or changes a filter.
-    [linked, setLinked] = useState(!!requested),
+    [linked, setLinked] = useState(!!(requested || requestedInvoice)),
+    // A linked invoice that is not on a listed booth: the server read decides
+    // whether it opens (`found`) or shows the not-available message.
+    [unlisted, setUnlisted] = useState<'found' | 'missing'>(),
     // Phones open a tapped booth's details in a bottom sheet.
     [sheet, setSheet] = useState(false),
     // The notice's Pay button opens this invoice; `n` remounts it on a repeat
@@ -231,12 +251,41 @@ export function VendorBooths({ service }: { service: VendorService }) {
   const shown = visible.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
   // Resolved from every booth, not just this page: paying an invoice can move
   // the booth out of the current filter, and its open invoice must stay put.
+  // The invoice decides the booth: a date's per-unit invoices are listed on one
+  // of its booths only, so the linked date alone could pick a sibling booth.
+  const invoiceHolder = requestedInvoice
+    ? all?.find((a) =>
+        a.invoices.some((i) => String(i.id) === requestedInvoice),
+      )
+    : undefined;
+  const linkedBooth =
+    invoiceHolder ??
+    (requested
+      ? all?.find((a) => String(a.occurrenceId) === requested)
+      : undefined);
   const current =
     all?.find((a) => boothKey(a) === selected) ??
-    (linked
-      ? all?.find((a) => String(a.occurrenceId) === requested)
-      : undefined) ??
+    (linked ? linkedBooth : undefined) ??
     shown[0];
+  const linkResolved = useRef(false);
+  const invoiceApi = service.boothInvoices;
+  useEffect(() => {
+    if (linkResolved.current || !all || !requestedInvoice) return;
+    linkResolved.current = true;
+    if (invoiceHolder) {
+      // On phones the booth details (and so its invoice) sit in the sheet.
+      if (records()) setSheet(true);
+      return;
+    }
+    if (!invoiceApi || !/^[1-9]\d*$/.test(requestedInvoice)) {
+      setUnlisted('missing');
+      return;
+    }
+    void invoiceApi.detail(Number(requestedInvoice)).then(
+      () => setUnlisted('found'),
+      () => setUnlisted('missing'),
+    );
+  }, [all, requestedInvoice, invoiceHolder, invoiceApi, records]);
   const profileImages = useProfileImages(service.profileImage, {
     markets: [...shown.map((a) => a.marketId), current?.marketId],
   });
@@ -286,6 +335,25 @@ export function VendorBooths({ service }: { service: VendorService }) {
       {all && (
         <div className="markets-columns market-applications-columns">
           <div className="market-applications-main">
+            {unlisted === 'missing' && (
+              <Alert severity="info">
+                This invoice could not be opened. Check your access and try
+                again.
+              </Alert>
+            )}
+            {unlisted === 'found' && invoiceApi && requestedInvoice && (
+              <Alert severity="info">
+                <span>
+                  Invoice {requestedInvoice} is not on a booth listed here.
+                </span>
+                <BoothInvoicePayment
+                  api={invoiceApi}
+                  invoiceId={Number(requestedInvoice)}
+                  initialOpen
+                  onUpdated={read.refresh}
+                />
+              </Alert>
+            )}
             {awaiting.length > 0 && (
               <PaymentDueNotice awaiting={awaiting} onPay={pay} />
             )}
@@ -522,6 +590,12 @@ export function VendorBooths({ service }: { service: VendorService }) {
                   image={profileImages.market(current.marketId)}
                   requestedInvoice={linked ? requestedInvoice : null}
                   payRequest={payRequest}
+                  onInvoiceClosed={() => {
+                    // A closed linked invoice stays closed: keep its booth
+                    // selected but stop opening the link on a remount.
+                    setSelected(boothKey(current));
+                    setLinked(false);
+                  }}
                   onViewMap={() => {
                     // On phones the details are a sheet over the page: close
                     // it first so the map underneath is what scrolls into view.
@@ -568,6 +642,7 @@ function BoothDetails({
   payRequest,
   onViewMap,
   onUpdated,
+  onInvoiceClosed,
 }: {
   assignment: VendorBoothAssignment;
   service: VendorService;
@@ -578,6 +653,7 @@ function BoothDetails({
   /** Scrolls to the Market map panel; offered only when the map is published. */
   onViewMap: () => void;
   onUpdated: () => void;
+  onInvoiceClosed: () => void;
 }) {
   const cancelled = cancelledDate(a);
   const due = boothDue([a]);
@@ -630,6 +706,17 @@ function BoothDetails({
               <PaymentBadge assignment={a} />
             </dd>
           </div>
+          {!cancelled && a.boothPricing?.actualBoothMinor != null && (
+            <div>
+              <dt>Assigned booth fee</dt>
+              <dd>
+                {formatMoney(
+                  a.boothPricing.actualBoothMinor,
+                  a.boothPricing.currency,
+                )}
+              </dd>
+            </div>
+          )}
           {due && (
             <div>
               <dt>Amount due</dt>
@@ -637,6 +724,12 @@ function BoothDetails({
             </div>
           )}
         </dl>
+        {!cancelled && a.boothPricing?.blocked && (
+          <Alert severity="info">
+            The market needs to resolve the financial terms for this assignment
+            before issuing a new invoice.
+          </Alert>
+        )}
         {cancelled && (
           <Alert severity="info">
             The market cancelled this date. Your booth assignment and invoices
@@ -673,6 +766,11 @@ function BoothDetails({
                         : 'View invoice'
                     }
                     onUpdated={onUpdated}
+                    onClose={
+                      String(i.id) === requestedInvoice
+                        ? onInvoiceClosed
+                        : undefined
+                    }
                     marketDate={boothDate(a, true)}
                   />
                 )}

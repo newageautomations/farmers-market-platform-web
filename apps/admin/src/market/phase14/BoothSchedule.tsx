@@ -13,7 +13,6 @@ import {
   Badge,
   Button,
   Card,
-  Checkbox,
   EmptyState,
   ErrorState,
   Input,
@@ -22,6 +21,7 @@ import {
   Textarea,
   LoadingSkeleton,
   useLoadGate,
+  CheckboxOption,
 } from '@market/ui';
 import { MarketDialog, date } from '../presentation';
 import { Control } from './common';
@@ -392,8 +392,13 @@ function ScheduleDetails({
       (a) => a.occurrenceId === cell.occurrenceId && a.decision === 'CONFIRMED',
     ) ?? [];
   const billing =
-    data.billingRestrictions?.filter(
-      (b) => b.assignmentId === assignment?.id,
+    data.billingRestrictions?.filter((b) =>
+      // Phase G.4: vendor-owned per-unit invoices are scoped to the vendor's occurrence.
+      b.assignmentId == null
+        ? !!assignment &&
+          b.occurrenceId === assignment.occurrenceId &&
+          b.directoryId === assignment.directoryId
+        : b.assignmentId === assignment?.id,
     ) ?? [];
   const available = !cell.reason && canManage;
   const recurringData = {
@@ -541,16 +546,15 @@ function ScheduleDetails({
             </p>
           )}
           {canBill && (
-            <label>
-              <Checkbox
-                checked={voidDraft}
-                onChange={(e) => {
-                  setVoidDraft(e.target.checked);
-                  setPreview(undefined);
-                }}
-              />{' '}
+            <CheckboxOption
+              checked={voidDraft}
+              onChange={(e) => {
+                setVoidDraft(e.target.checked);
+                setPreview(undefined);
+              }}
+            >
               Allow voiding affected draft invoices when releasing booths
-            </label>
+            </CheckboxOption>
           )}
           {!assignment && mode === 'date' && vendorAssignments.length > 1 && (
             <SelectField

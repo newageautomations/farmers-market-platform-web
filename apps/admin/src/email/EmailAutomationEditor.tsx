@@ -1,11 +1,11 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import {
   Alert,
-  Checkbox,
   Field,
   Input,
   Textarea,
   UtilityIcon,
+  CheckboxOption,
 } from '@market/ui';
 import {
   FarmstandButton,
@@ -108,13 +108,13 @@ function ConfigFields({
       onChange({ ...values, [field.key]: value });
     if (field.type === 'CHECKBOX')
       return (
-        <label key={field.key} className="email-wizard-check">
-          <Checkbox
-            checked={Boolean(values[field.key])}
-            onChange={(event) => change(event.target.checked)}
-          />
+        <CheckboxOption
+          key={field.key}
+          checked={Boolean(values[field.key])}
+          onChange={(event) => change(event.target.checked)}
+        >
           {field.label}
-        </label>
+        </CheckboxOption>
       );
     return (
       <Field key={field.key} label={field.label} id={id}>
@@ -441,28 +441,27 @@ export function EmailAutomationEditor({
                     );
                     return (
                       <div key={condition.key} className="email-wizard-fields">
-                        <label className="email-wizard-check">
-                          <Checkbox
-                            checked={!!selected}
-                            onChange={(event) =>
-                              change({
-                                ...config,
-                                conditions: event.target.checked
-                                  ? [
-                                      ...config.conditions,
-                                      {
-                                        key: condition.key,
-                                        fields: defaults(condition.fields),
-                                      },
-                                    ]
-                                  : config.conditions.filter(
-                                      (value) => value.key !== condition.key,
-                                    ),
-                              })
-                            }
-                          />
+                        <CheckboxOption
+                          checked={!!selected}
+                          onChange={(event) =>
+                            change({
+                              ...config,
+                              conditions: event.target.checked
+                                ? [
+                                    ...config.conditions,
+                                    {
+                                      key: condition.key,
+                                      fields: defaults(condition.fields),
+                                    },
+                                  ]
+                                : config.conditions.filter(
+                                    (value) => value.key !== condition.key,
+                                  ),
+                            })
+                          }
+                        >
                           {condition.label}
-                        </label>
+                        </CheckboxOption>
                         {selected && (
                           <div className="email-wizard-pair">
                             <ConfigFields

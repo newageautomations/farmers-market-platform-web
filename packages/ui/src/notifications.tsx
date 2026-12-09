@@ -5,7 +5,6 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
-  type ChangeEvent,
   type KeyboardEvent,
   type MouseEvent,
   type ReactNode,
@@ -37,6 +36,7 @@ import {
   Spinner,
   Tooltip,
   LoadingSkeleton,
+  replayCheck,
 } from './index';
 import {
   FarmstandButton,
@@ -50,13 +50,8 @@ import {
 import { buttonClassName, navigationIconPaths } from './presentation';
 import { HeaderMenu } from './dashboard';
 
-/** Replays the check animation on each user change, never on first render. */
-export function replayCheck(event: ChangeEvent<HTMLInputElement>) {
-  const input = event.currentTarget;
-  input.classList.remove('is-toggled');
-  void input.offsetWidth;
-  input.classList.add('is-toggled');
-}
+/** Kept here for existing imports; defined beside CheckboxOption. */
+export { replayCheck };
 /** Same-tab navigation for in-app links; modified clicks keep native behavior. */
 function follow(
   event: MouseEvent<HTMLAnchorElement>,

@@ -1,0 +1,236 @@
+/* Assistant page. Existing brand/Farmstand tokens only; no new primitives. */
+.assistant-layout {
+  display: grid;
+  grid-template-columns: minmax(14rem, 18rem) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+@media (max-width: 860px) {
+  .assistant-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.assistant-history,
+.assistant-chat {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+}
+.assistant-history-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.assistant-history-head h2 {
+  margin: 0;
+  font-size: 15px;
+}
+.assistant-history-list {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: 60vh;
+  overflow-y: auto;
+}
+.assistant-history-item {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.assistant-history-item:hover,
+.assistant-history-item[aria-current='true'] {
+  border-color: var(--farmstand-border);
+  background: var(--brand-surface);
+}
+.assistant-history-item:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+.assistant-history-title {
+  overflow: hidden;
+  font-size: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.assistant-muted {
+  margin: 0;
+  color: var(--brand-muted);
+  font-size: 13px;
+}
+.assistant-transcript {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: 60vh;
+  overflow-y: auto;
+}
+.assistant-message {
+  min-width: 0;
+  max-width: min(100%, 44rem);
+  padding: 10px 14px;
+  border: 1px solid var(--farmstand-border);
+  border-radius: 12px;
+}
+.assistant-message-user {
+  justify-self: end;
+  background: var(--brand-surface);
+}
+.assistant-message-assistant {
+  justify-self: start;
+}
+.assistant-message-tool,
+.assistant-message-notice {
+  justify-self: stretch;
+  max-width: none;
+  border-style: dashed;
+  color: var(--brand-muted);
+  font-size: 13px;
+}
+.assistant-text {
+  margin: 0;
+  /* Plain text: line breaks kept, nothing interpreted as markup. */
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.assistant-tool-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.assistant-results {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  margin-top: 10px;
+  color: var(--brand-foreground);
+}
+.assistant-link-row {
+  display: flex;
+  justify-content: flex-end;
+}
+.assistant-records {
+  margin-top: 8px;
+}
+.assistant-records summary {
+  cursor: pointer;
+}
+.assistant-records .assistant-facts {
+  margin-top: 8px;
+}
+.assistant-action {
+  display: grid;
+  gap: 8px;
+  margin-top: 10px;
+  padding: 12px;
+  border: 1px solid var(--farmstand-border);
+  border-radius: 12px;
+  color: var(--brand-foreground);
+  font-size: 14px;
+}
+.assistant-action-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.assistant-action-head h3 {
+  margin: 0;
+  font-size: 15px;
+}
+.assistant-action-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.assistant-action-buttons .assistant-muted {
+  margin-right: auto;
+}
+/* Label/value rows: the component's own dd resets margin and centers (AGENTS.md). */
+.assistant-facts {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  border: 1px solid var(--farmstand-border);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.assistant-facts > div {
+  display: grid;
+  grid-template-columns: minmax(7rem, 9rem) minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  padding: 8px 14px;
+}
+.assistant-facts > div + div {
+  border-top: 1px solid var(--farmstand-border);
+}
+.assistant-facts dt {
+  margin: 0;
+  color: var(--brand-muted);
+  font-size: 13px;
+}
+.assistant-facts dd {
+  margin: 0;
+  align-self: center;
+  color: var(--brand-foreground);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.assistant-sources {
+  display: grid;
+  gap: 4px;
+  margin-top: 8px;
+}
+.assistant-source-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.assistant-composer {
+  display: grid;
+  gap: 8px;
+}
+.assistant-model-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 0.5rem;
+}
+.assistant-effort-help {
+  margin: 0;
+}
+.assistant-composer textarea {
+  resize: vertical;
+}
+.assistant-composer-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.assistant-composer-actions .assistant-muted {
+  margin-right: auto;
+}
+
+/* P07: typed confirmation for R4 (destructive) approvals. */
+.assistant-confirm {
+  display: grid;
+  gap: 0.35rem;
+  margin-block: 0.5rem;
+}

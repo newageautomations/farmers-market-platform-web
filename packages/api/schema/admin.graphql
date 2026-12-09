@@ -3378,6 +3378,7 @@ type Query {
   vendorMarketDiscovery(input: JSON): JSON!
   applicantApplications(input: JSON): JSON!
   ownMarketOperations(section: MarketOperationsSection!, occurrenceId: Int, input: JSON): JSON!
+  ownMarketVendorFlags(input: JSON): JSON!
   ownVendorBoothAssignments: JSON!
   ownVendorLinkRequests: JSON!
   ownVendorTaxSettings: VendorTaxSettings!
@@ -3398,6 +3399,7 @@ type Query {
   ownCustomerPurchaseHistory(customerId: ID!, options: RelationshipPageOptions): VendorCustomerPurchasePage!
   ownBoothInvoice(invoiceId: Int!): JSON!
   stripePaymentReconciliation(limit: Int): JSON!
+  ownStripeShareOptions: [StripeShareOption!]!
   ownPaymentAccount(mode: StripeAccountMode!): OwnPaymentAccount
   ownVendorEarningsPolicy(mode: StripeAccountMode!): OwnVendorEarningsPolicy!
   ownPreorderFeeSettings: OwnPreorderFeeSettings!
@@ -4100,6 +4102,7 @@ type Mutation {
   vendorSelfCheckIn(occurrenceId: Int!, expectedRevision: Int!): JSON!
   applicantApplicationCommand(action: String!, input: JSON!): JSON!
   marketOperationsCommand(input: MarketOperationsCommand!): JSON!
+  ownMarketVendorFlagCommand(input: JSON!): JSON!
   respondToVendorLink(id: Int!, expectedRevision: Int!, confirm: Boolean!): JSON!
   correctMarketVendorLink(marketId: Int!, directoryId: Int!, expectedRevision: Int!, vendorId: Int, reason: String!): JSON!
   saveOwnMarketPickupOption(membershipId: ID!, optionId: ID, input: MarketPickupOptionInput): [MarketPickupOption!]!
@@ -4126,11 +4129,10 @@ type Mutation {
   endOwnProductSale(id: ID!, revision: Int!, archive: Boolean!): VendorProductSale!
   prepareBoothInvoicePayment(invoiceId: Int!): JSON!
   boothInvoicePayment(invoiceId: Int!, action: String!, consent: String): JSON
-  beginOwnStripeOnboarding: StripeOAuthStart!
-  completeOwnStripeOnboarding(nonce: String!, refresh: Boolean!): StripeOAuthStart
+  beginOwnStripeOnboarding: StripeOnboardingLink!
+  completeOwnStripeOnboarding(nonce: String!, refresh: Boolean!): StripeOnboardingLink
   ownStripeDashboard: String!
-  beginOwnStripeConnect(mode: StripeAccountMode!): StripeOAuthStart!
-  completeOwnStripeConnect(state: String!, code: String!): OwnPaymentAccount!
+  shareOwnStripeAccount(source: ID!): OwnPaymentAccount!
   refreshOwnPaymentAccount(mode: StripeAccountMode!): OwnPaymentAccount!
   disconnectOwnPaymentAccount(mode: StripeAccountMode!): OwnPaymentAccount!
   saveOwnPreorderFeeSettings(input: OwnPreorderFeeInput!): OwnPreorderFeeSettings!
@@ -4267,8 +4269,6 @@ type Mutation {
   uploadOwnEmailTemplateImage(input: JSON!, file: Upload!): JSON!
   rebuildAnalytics: AnalyticsRebuildResult!
   reconcileAnalytics: AnalyticsReconciliationResult!
-  platformBeginStripeConnect(target: PlatformStripeBusinessInput!): PlatformStripeOAuthStart!
-  platformCompleteStripeConnect(state: String!, code: String, cancelled: Boolean!): PlatformStripeOAuthCompletion!
   platformRefreshStripeConnection(target: PlatformStripeBusinessInput!): AdminPaymentAccount!
   platformCreateTestAccount(input: PlatformCreateTestAccountInput!, password: String!, confirmPassword: String!): PlatformCreateTestAccountResult!
   platformProvisionVendor(input: PlatformProvisionVendorInput!): PlatformTenantSummary!
@@ -7382,6 +7382,7 @@ type EntityCustomFields {
 }
 
 enum MarketOperationsSection {
+  PAYMENT_ARRANGEMENT
   APPLICATIONS
   DIRECTORY
   LAYOUTS
@@ -7392,6 +7393,11 @@ enum MarketOperationsSection {
 }
 
 enum MarketOperationsAction {
+  COLLECT_BOOTH_PAYMENT
+  PREVIEW_ADDITIONAL_CHARGE
+  SEND_ADDITIONAL_CHARGE
+  WITHDRAW_ADDITIONAL_CHARGE
+  CONFIRM_AUTOMATIC_COLLECTION_BATCH
   PREVIEW_SCHEDULE_RULE
   SAVE_SCHEDULE_RULE
   SCHEDULE_CHANGE
@@ -7414,6 +7420,15 @@ enum MarketOperationsAction {
   CONVERT_OCCURRENCE_IDENTITY
   REVIEW_OCCURRENCE
   SAVE_RENTAL
+  SAVE_PAYMENT_ARRANGEMENT
+  SAVE_PAYMENT_AUTOMATION
+  SAVE_OCCURRENCE_PAYMENT_AUTOMATION
+  SAVE_BOOTH_CATEGORY
+  REORDER_BOOTH_CATEGORIES
+  SAVE_BOOTH_FINANCIAL_POLICY
+  PROPOSE_FINANCIAL_TERMS
+  PROPOSE_MEMBERSHIP_FINANCIAL_TERMS
+  WITHDRAW_FINANCIAL_PROPOSAL
   CREATE_LAYOUT
   RETIRE_PHYSICAL_BOOTH
   SAVE_LAYOUT
@@ -7425,6 +7440,7 @@ enum MarketOperationsAction {
   SET_PLAN
   APPROVE_OCCURRENCE
   ASSIGN
+  UNASSIGN_BOOTH
   COPY_ASSIGNMENTS
   PUBLISH_MAP
   ISSUE_INVOICE
@@ -7432,6 +7448,8 @@ enum MarketOperationsAction {
   ADJUST_INVOICE
   CANCEL_INVOICE
   PREVIEW_INVOICE_REFUND
+  PREVIEW_INVOICE_REMINDERS
+  QUEUE_INVOICE_REMINDERS
   REFUND_PAYMENT
   RECORD_PAYMENT
   DAY_UPDATE
@@ -7930,7 +7948,13 @@ type PaymentAccountReadiness {
   reasons: [String!]!
 }
 
+type StripeShareOption {
+  id: ID!
+  name: String!
+}
+
 type OwnPaymentAccount {
+  shared: Boolean!
   id: ID!
   connectionMethod: String!
   mode: StripeAccountMode!
@@ -7950,7 +7974,7 @@ type OwnPaymentAccount {
   readiness: [PaymentAccountReadiness!]!
 }
 
-type StripeOAuthStart {
+type StripeOnboardingLink {
   authorizationUrl: String!
   expiresAt: DateTime!
 }
@@ -9137,6 +9161,7 @@ enum BusinessEmailPurpose {
   APPLICATION_ACCEPTED
   APPLICATION_DECLINED
   APPLICATION_INFO_REQUESTED
+  FINANCIAL_AGREEMENT
   BOOTH_ASSIGNED
   BOOTH_CHANGED
   DOCUMENT_REQUESTED
@@ -10192,6 +10217,7 @@ type AdminPaymentReadiness {
 }
 
 type AdminPaymentAccount {
+  shared: Boolean!
   connectionMethod: String!
   id: ID!
   mode: String!
@@ -10382,7 +10408,7 @@ type PlatformStripeConnectionPage {
   items: [PlatformStripeBusiness!]!
 }
 
-type PlatformStripeOAuthStart {
+type PlatformStripeOnboardingLink {
   authorizationUrl: String!
   expiresAt: DateTime!
 }

@@ -1,3 +1,4 @@
+import { financialErrorMessages } from './financial-agreements';
 import type {
   ApplicationDefinition,
   ApplicationQuestion,
@@ -101,12 +102,19 @@ export function applicationAvailabilityMessage(
  */
 export const applicationAcknowledgementVersion = '2026-11-18';
 export const applicationErrorMessages: Record<string, string> = {
+  FINANCIAL_RECENT_SIGN_IN_REQUIRED: 'Sign in again before accepting financial terms.',
+  FINANCIAL_SECTIONS_REQUIRED: 'Agree to Fees & Taxes and Terms & Conditions before continuing.',
+  FINANCIAL_ACCEPTANCE_OUTDATED: 'Review the latest financial terms before accepting.',
   APPLICATION_ACKNOWLEDGEMENT_OUTDATED:
     'The application terms changed. Refresh this page to review them, then submit again.',
   APPLICATION_CLOSED:
     'This application has closed. Your saved draft remains available in Vendor Applications.',
   APPLICATION_NOT_YET_OPEN:
     'This application has not opened yet. Check the opening time and try again then.',
+  PAYMENT_ARRANGEMENT_CHANGED:
+    'This market changed how it collects booth fees. Refresh the application to review the current requirements. Saved drafts remain available.',
+  APPLICATION_FINANCIAL_SETUP_REQUIRED:
+    'This application is temporarily unavailable while the market sets up booth fees. Check back with the market before applying.',
   APPLICATION_VERSION_CHANGED:
     'This application has changed. Your saved draft is preserved. Open the current form to start a new application.',
   APPLICATION_REQUIRED_ANSWER:
@@ -131,5 +139,8 @@ export function applicationErrorMessage(error: {
     )
   )
     return error.message;
-  return applicationErrorMessages[error.code ?? ''];
+  return (
+    applicationErrorMessages[error.code ?? ''] ??
+    financialErrorMessages[error.code ?? '']
+  );
 }

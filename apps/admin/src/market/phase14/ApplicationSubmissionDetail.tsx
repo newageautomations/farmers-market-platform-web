@@ -9,8 +9,11 @@ import {
 import { Fact } from '../../vendor/application-detail';
 import { navigateApplication } from './application-navigation';
 import { ReadState, useRead } from '../../vendor/common';
+import { useRefreshBoothFeesOnFocus } from '../../vendor/membership-agreements';
 import { date, StatusBadge } from '../presentation';
 import { ApplicationReview } from './ApplicationReview';
+import { financialTermsPreviewer } from './BoothFees';
+import { ApplicationFlags } from '../VendorFlags';
 import '../../vendor/application-detail.css';
 import './application-review.css';
 import './applications.css';
@@ -24,6 +27,7 @@ export function ApplicationSubmissionDetail({
   canManage,
   canConfirmDates,
   canBilling,
+  canReadInvoices,
   canRequestDocuments,
 }: {
   api: MarketOperationsApi;
@@ -32,6 +36,7 @@ export function ApplicationSubmissionDetail({
   canManage: boolean;
   canConfirmDates: boolean;
   canBilling: boolean;
+  canReadInvoices?: boolean;
   canRequestDocuments: boolean;
 }) {
   const [dirty, setDirty] = useState(false);
@@ -48,6 +53,7 @@ export function ApplicationSubmissionDetail({
   });
   const detail = query.data;
   const submission = detail?.submissionDetail;
+  useRefreshBoothFeesOnFocus(query.refresh, !dirty && !busy);
   useEffect(() => {
     if (!dirty && !busy) return;
     const unload = (event: BeforeUnloadEvent) => {
@@ -69,7 +75,10 @@ export function ApplicationSubmissionDetail({
     };
   }, [dirty, busy]);
   async function command(input: OperationsCommand) {
-    const result = await run(input);
+    const financial =
+      input.action === 'PROPOSE_FINANCIAL_TERMS' ||
+      input.action === 'WITHDRAW_FINANCIAL_PROPOSAL';
+    const result = await (financial ? api.command(input) : run(input));
     if (result != null) {
       setDirty(false);
       query.refresh();
@@ -155,6 +164,13 @@ export function ApplicationSubmissionDetail({
               </Fact>
             </dl>
           </FarmstandPanel>
+          <ApplicationFlags
+            data={submission.vendorFlags}
+            api={api.vendorFlags}
+            canManage={canManage}
+            businessName={submission.applicant.businessName}
+            onSaved={query.refresh}
+          />
           <ApplicationReview
             key={`${submission.id}:${submission.revision}`}
             page
@@ -164,12 +180,14 @@ export function ApplicationSubmissionDetail({
             canManage={canManage}
             canConfirmDates={canConfirmDates}
             canBilling={canBilling}
+            canReadInvoices={canReadInvoices}
             canRequestDocuments={canRequestDocuments}
             runBatch={batch}
             onBusy={setBusy}
             onDirty={setDirty}
             onSaved={query.refresh}
             onRefresh={query.refresh}
+            previewTerms={financialTermsPreviewer(api)}
           />
         </>
       ) : (

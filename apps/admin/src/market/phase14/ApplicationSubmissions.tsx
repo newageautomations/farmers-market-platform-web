@@ -5,6 +5,7 @@ import type {
   MarketOperationsApi,
   MarketOperationsData,
   OperationsCommand,
+  VendorFlagFilter,
 } from '@market/api';
 import {
   Button,
@@ -31,6 +32,11 @@ import { useRead } from '../../vendor/common';
 import { StatusBadge, friendlyLabel } from '../presentation';
 import { navigateApplication } from './application-navigation';
 import { CompactLabel, DetailSheet } from '../mobile';
+import {
+  ApplicationFlagControl,
+  ApplicationFlags,
+  flagLabels,
+} from '../VendorFlags';
 
 type Props = {
   api: MarketOperationsApi;
@@ -50,7 +56,7 @@ const defaults: ApplicationReviewInput = {
   skip: 0,
   take: 20,
 };
-export function ApplicationSubmissions({ api, data }: Props) {
+export function ApplicationSubmissions({ api, data, canManage }: Props) {
   const searchId = useId();
   const [filterOpen, setFilterOpen] = useState(false);
   const [filterClosing, setFilterClosing] = useState(false);
@@ -325,6 +331,26 @@ export function ApplicationSubmissions({ api, data }: Props) {
                   <option value="OLDEST">Oldest submitted</option>
                   <option value="BUSINESS">Business name</option>
                 </SelectField>
+                {api.vendorFlags && (
+                  <SelectField
+                    label="Vendor flag"
+                    value={filters.flag ?? ''}
+                    onChange={(event) =>
+                      update({ flag: event.target.value as VendorFlagFilter })
+                    }
+                  >
+                    <option value="">Any flag</option>
+                    <option value="GREEN">Any green flag</option>
+                    <option value="RED">Any orange flag</option>
+                    <option value="BLACK">Any red flag</option>
+                    <option value="UNFLAGGED">
+                      Unflagged (no direct flag or match)
+                    </option>
+                    <option value="POTENTIAL">
+                      Potential historical matches
+                    </option>
+                  </SelectField>
+                )}
               </div>
               <div className="ui-actions">
                 <Button
@@ -337,6 +363,7 @@ export function ApplicationSubmissions({ api, data }: Props) {
                       category: '',
                       occurrenceId: undefined,
                       sort: 'NEWEST',
+                      flag: '',
                     });
                   }}
                 >
@@ -358,6 +385,7 @@ export function ApplicationSubmissions({ api, data }: Props) {
             filters.templateId,
             filters.category,
             filters.occurrenceId,
+            filters.flag,
           ].some(Boolean) && (
             <div className="ops-toolbar" aria-label="Active filters">
               {[
@@ -365,6 +393,16 @@ export function ApplicationSubmissions({ api, data }: Props) {
                   key: 'status',
                   value: filters.status,
                   label: filters.status ? friendlyLabel(filters.status) : '',
+                },
+                {
+                  key: 'flag',
+                  value: filters.flag,
+                  label:
+                    filters.flag === 'POTENTIAL'
+                      ? 'Potential historical matches'
+                      : filters.flag
+                        ? flagLabels[filters.flag]
+                        : '',
                 },
                 {
                   key: 'templateId',
@@ -465,6 +503,15 @@ export function ApplicationSubmissions({ api, data }: Props) {
                       >
                         <th scope="row">
                           <div className="markets-identity">
+                            <ApplicationFlagControl
+                              api={api}
+                              id={row.id}
+                              name={row.businessName}
+                              summary={row.vendorFlag}
+                              revision={revision}
+                              canManage={canManage}
+                              onSaved={refresh}
+                            />
                             <span className="markets-identity-icon">
                               <FarmstandIcon name="store" />
                             </span>
@@ -595,6 +642,15 @@ export function ApplicationSubmissions({ api, data }: Props) {
                   <LoadingSkeleton
                     variant="detail"
                     label="Loading submission details"
+                  />
+                )}
+                {s?.id === current.id && (
+                  <ApplicationFlags
+                    data={s.vendorFlags}
+                    api={api.vendorFlags}
+                    canManage={canManage}
+                    businessName={s.applicant.businessName}
+                    onSaved={refresh}
                   />
                 )}
                 <div className="application-details-actions">

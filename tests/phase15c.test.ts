@@ -206,7 +206,8 @@ test('copy/paste issues unique booth/group identities and allowlists reusable bo
   const d = drawing([element('a', { type: 'SPACE', text: 'A01' })]);
   d.spaces.a = {
     ...baseSpace('A01'),
-    feeMinor: 4000,
+    pricingCategoryId: 41,
+    pricingSource: 'CATALOG',
     amenities: ['ELECTRICITY'],
     managerNotes: 'secret',
     preferredDirectoryId: 99,
@@ -217,7 +218,8 @@ test('copy/paste issues unique booth/group identities and allowlists reusable bo
   expect(pasted.ids).toEqual(['copy-1']);
   expect(pasted.drawing.spaces['copy-1']).toMatchObject({
     label: 'A02',
-    feeMinor: 4000,
+    pricingCategoryId: 41,
+    pricingSource: 'CATALOG',
     amenities: ['ELECTRICITY'],
     managerNotes: '',
     preferredDirectoryId: null,
@@ -260,7 +262,8 @@ test('bulk sync copies only confirmed categories and never identity, preferences
     a: {
       ...baseSpace('A01'),
       widthFeet: 12,
-      feeMinor: 4000,
+      pricingCategoryId: 41,
+      pricingSource: 'CATALOG',
       amenities: ['ELECTRICITY'],
       managerNotes: 'source secret',
       preferredDirectoryId: 4,
@@ -271,12 +274,13 @@ test('bulk sync copies only confirmed categories and never identity, preferences
     d,
     'a',
     ['b'],
-    ['physical dimensions', 'amenities', 'default fee'],
+    ['physical dimensions', 'amenities', 'booth type'],
   );
   expect(synced.spaces.b).toMatchObject({
     label: 'A02',
     widthFeet: 12,
-    feeMinor: 4000,
+    pricingCategoryId: 41,
+    pricingSource: 'CATALOG',
     amenities: ['ELECTRICITY'],
     managerNotes: 'keep',
     preferredDirectoryId: 3,

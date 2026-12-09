@@ -1,5 +1,6 @@
 import {
   AppError,
+  createAssistantCreditAdminApi,
   createManagementApi,
   createPlatformEmailCreditCatalogApi,
   safeError,
@@ -8,6 +9,7 @@ import {
 } from '@market/api';
 import type { AdminContext } from '@market/admin-core';
 export type ManagementService = ManagementApi &
+  ReturnType<typeof createAssistantCreditAdminApi> &
   ReturnType<typeof createPlatformEmailCreditCatalogApi> & {
     context: AdminContext;
   };
@@ -23,8 +25,8 @@ export function createManagementService(
     'startStripeOnboarding',
     'completeStripeOnboarding',
     'stripeDashboard',
-    'connectStripe',
-    'completeStripeConnect',
+    'stripeShareOptions',
+    'shareStripe',
     'refreshStripe',
     'disconnectStripe',
   ];
@@ -45,6 +47,7 @@ export function createManagementService(
   return new Proxy(
     {
       ...api,
+      ...createAssistantCreditAdminApi({ endpoint, channelToken }),
       ...createPlatformEmailCreditCatalogApi({ endpoint, channelToken }),
       context,
     },

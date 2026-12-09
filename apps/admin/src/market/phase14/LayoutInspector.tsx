@@ -28,6 +28,7 @@ import {
 import { PanelSection } from './LayoutEditorChrome';
 import { LayoutImagePicker, type LayoutMedia } from './LayoutImagePicker';
 import { objectIcons } from './LayoutTools';
+import type { CreateBoothType } from './BoothPricing';
 import { BoothDetailsFields } from './BoothDetailsFields';
 
 export type InspectorTab = 'properties' | 'style';
@@ -57,6 +58,7 @@ export function LayoutInspector({
   update,
   geometry,
   booth,
+  createBoothType,
   sync,
   design,
   tab,
@@ -74,6 +76,7 @@ export function LayoutInspector({
   area: string;
   update: (d: Drawing) => void;
   geometry: (e: MapElement) => void;
+  createBoothType?: CreateBoothType;
   booth: (id: string, patch: Partial<SpaceDetails>) => void;
   sync: (source: string, targets: string[], categories: SyncCategory[]) => void;
   design?: (tool: string) => void;
@@ -376,7 +379,13 @@ export function LayoutInspector({
           <>
             <PanelSection title="General">
               <Entry
-                label={isMapLegend(e) ? 'Legend title' : 'Label'}
+                label={
+                  s
+                    ? 'Operational booth label'
+                    : isMapLegend(e)
+                      ? 'Legend title'
+                      : 'Label'
+                }
                 maxLength={s || isMapLegend(e) ? 80 : 500}
                 value={
                   s?.label ??
@@ -578,6 +587,7 @@ export function LayoutInspector({
                 <BoothDetailsFields
                   details={s}
                   data={data}
+                  create={createBoothType}
                   onChange={(patch) => booth(e.id, patch)}
                 />
               </PanelSection>
@@ -638,62 +648,81 @@ export function LayoutInspector({
                 }
               />
             </PanelSection>
-            {!s && (
-              <PanelSection
-                title={
-                  e.type === 'TEXT'
-                    ? 'Typography'
-                    : e.type === 'IMAGE'
-                      ? 'Image settings'
-                      : 'Object settings'
-                }
-              >
-                {e.type === 'TEXT' && (
-                  <>
-                    <Entry
-                      label="Font size"
-                      type="number"
-                      min={8}
-                      max={200}
-                      value={e.fontSize!}
-                      onChange={(v) =>
-                        geometry({
-                          ...e,
-                          fontSize: Math.max(8, Math.min(200, Number(v))),
-                        })
-                      }
-                    />
-                    <Check
-                      label="Bold text"
-                      checked={e.fontWeight === 'bold'}
-                      onChange={(v) =>
-                        geometry({ ...e, fontWeight: v ? 'bold' : 'normal' })
-                      }
-                    />
-                    <Control label="Text alignment">
-                      {(id) => (
-                        <Select
-                          id={id}
-                          value={e.textAlign}
-                          onChange={(event) =>
-                            geometry({
-                              ...e,
-                              textAlign: event.target
-                                .value as MapElement['textAlign'],
-                            })
-                          }
-                        >
-                          <option value="left">Left</option>
-                          <option value="center">Center</option>
-                          <option value="right">Right</option>
-                        </Select>
-                      )}
-                    </Control>
-                  </>
-                )}
-                <LayoutVisualControls element={e} change={geometry} />
-              </PanelSection>
-            )}
+            <PanelSection
+              title={
+                e.type === 'TEXT' || e.type === 'SPACE'
+                  ? 'Typography'
+                  : e.type === 'IMAGE'
+                    ? 'Image settings'
+                    : 'Object settings'
+              }
+            >
+              {e.type === 'SPACE' && (
+                <>
+                  <Entry
+                    label="Booth display text"
+                    maxLength={200}
+                    value={e.displayText ?? ''}
+                    onChange={(value) =>
+                      geometry({ ...e, displayText: value || undefined })
+                    }
+                  />
+                  <p className="designer-muted">
+                    Leave blank to show the operational booth label.
+                  </p>
+                  <Entry
+                    label="Text color"
+                    type="color"
+                    value={e.textColor ?? '#173925'}
+                    onChange={(textColor) => geometry({ ...e, textColor })}
+                  />
+                </>
+              )}
+              {(e.type === 'TEXT' || e.type === 'SPACE') && (
+                <>
+                  <Entry
+                    label="Font size"
+                    type="number"
+                    min={8}
+                    max={200}
+                    value={e.fontSize!}
+                    onChange={(v) =>
+                      geometry({
+                        ...e,
+                        fontSize: Math.max(8, Math.min(200, Number(v))),
+                      })
+                    }
+                  />
+                  <Check
+                    label="Bold text"
+                    checked={e.fontWeight === 'bold'}
+                    onChange={(v) =>
+                      geometry({ ...e, fontWeight: v ? 'bold' : 'normal' })
+                    }
+                  />
+                  <Control label="Text alignment">
+                    {(id) => (
+                      <Select
+                        id={id}
+                        value={e.textAlign}
+                        onChange={(event) =>
+                          geometry({
+                            ...e,
+                            textAlign: event.target
+                              .value as MapElement['textAlign'],
+                          })
+                        }
+                      >
+                        <option value="left">Left</option>
+                        <option value="center">Center</option>
+                        <option value="right">Right</option>
+                      </Select>
+                    )}
+                  </Control>
+                </>
+              )}
+              <LayoutVisualControls element={e} change={geometry} />
+            </PanelSection>
           </>
         )}
       </fieldset>

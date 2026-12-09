@@ -23,6 +23,8 @@ import { go } from '../../vendor/common';
 import { StatusBadge } from '../presentation';
 import { moneyLabel } from './common';
 import { RentalWizard } from './RentalWizard';
+import type { CheckPricingChange } from './PricingUpdateConfirmation';
+import { BoothPricing } from './BoothPricing';
 import { CompactLabel } from '../mobile';
 import './rentals.css';
 
@@ -38,14 +40,20 @@ export function Rentals({
   canManage,
   media,
   view = 'list',
+  tab = 'rentals',
+  checkPricing,
 }: {
   api?: MarketOperationsApi;
+  /** Phase G.3: whether a price change sends updated financial terms. */
+  checkPricing?: CheckPricingChange;
   data: MarketOperationsData;
   run: (command: OperationsCommand) => Promise<unknown>;
   canManage: boolean;
   media?: RentalMedia;
   /** Old /new links open the same dialog over the list. */
   view?: 'list' | 'add';
+  /** Rental equipment, or the Phase C booth pricing tab. */
+  tab?: 'rentals' | 'booth-pricing';
 }) {
   const id = useId();
   const [editor, setEditor] = useState<RentalOption | 'new' | null>(
@@ -80,6 +88,8 @@ export function Rentals({
       : stock.data?.allocations
     : data.allocations;
   const rentals = data.rentals ?? [];
+  const automatic =
+    data.paymentArrangement?.arrangement === 'AUTOMATIC_PAYMENTS';
   const term = search.trim().toLocaleLowerCase();
   const filtered = rentals
     .filter(
@@ -118,14 +128,47 @@ export function Rentals({
       .reduce((sum, a) => sum + a.quantity, 0);
     return `Current stock: ${Math.max(0, capacity - used)} / ${capacity}`;
   }
+  const tabs = [
+    {
+      value: 'rentals' as const,
+      label: 'Rental equipment',
+      href: '/market/rentals',
+      icon: 'package' as const,
+    },
+    {
+      value: 'booth-pricing' as const,
+      label: 'Booth pricing',
+      href: '/market/rentals/booth-pricing',
+      icon: 'tag' as const,
+    },
+  ];
+  if (tab === 'booth-pricing')
+    return (
+      <WorkspaceFrame
+        icon="tag"
+        title="Booth pricing"
+        description="Set the rate per market date for each booth type."
+        tabs={tabs}
+        value="booth-pricing"
+        onChange={(next) => go(tabs.find((t) => t.value === next)!.href)}
+        className="market-rentals farmstand-controls"
+      >
+        <BoothPricing
+          data={data}
+          run={run}
+          canManage={canManage}
+          checkPricing={checkPricing}
+        />
+      </WorkspaceFrame>
+    );
   return (
     <WorkspaceFrame
       icon="package"
       title="Rental equipment"
       description="Offer equipment and add-ons with clear prices and availability for each market date."
-      tabs={[]}
+      tabs={tabs}
       value="rentals"
-      onChange={() => {}}
+      onChange={(next) => go(tabs.find((t) => t.value === next)!.href)}
       className="market-rentals farmstand-controls"
       actions={
         canManage && (
@@ -323,6 +366,7 @@ export function Rentals({
             run={run}
             onBusyChange={setBusy}
             onClose={closeEditor}
+            checkPricing={automatic ? checkPricing : undefined}
           />
         )}
       </Dialog>

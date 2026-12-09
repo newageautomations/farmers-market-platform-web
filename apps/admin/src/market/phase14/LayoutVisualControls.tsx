@@ -27,7 +27,7 @@ export function LayoutVisualControls({
           </p>
         </>
       )}
-      {e.type !== 'IMAGE' && (
+      {e.type !== 'IMAGE' && e.type !== 'SPACE' && (
         <>
           <Control label="Stroke pattern">
             {(id) => (
@@ -60,23 +60,25 @@ export function LayoutVisualControls({
           onChange={(v) => change({ ...e, cornerRadius: number(v, 500) })}
         />
       )}
-      <Control label="Shadow">
-        {(id) => (
-          <Select
-            id={id}
-            value={e.shadow ?? 'none'}
-            onChange={(event) =>
-              change({
-                ...e,
-                shadow: event.target.value as MapElement['shadow'],
-              })
-            }
-          >
-            <option value="none">None</option>
-            <option value="soft">Soft</option>
-          </Select>
-        )}
-      </Control>
+      {e.type !== 'SPACE' && (
+        <Control label="Shadow">
+          {(id) => (
+            <Select
+              id={id}
+              value={e.shadow ?? 'none'}
+              onChange={(event) =>
+                change({
+                  ...e,
+                  shadow: event.target.value as MapElement['shadow'],
+                })
+              }
+            >
+              <option value="none">None</option>
+              <option value="soft">Soft</option>
+            </Select>
+          )}
+        </Control>
+      )}
       {e.type === 'LINE' && (
         <>
           <Check
@@ -109,28 +111,32 @@ export function LayoutVisualControls({
           </p>
         </>
       )}
+      {(e.type === 'TEXT' || e.type === 'SPACE') && (
+        <Control label="Font">
+          {(id) => (
+            <Select
+              id={id}
+              value={e.fontFamily ?? (e.type === 'SPACE' ? '' : 'sans')}
+              onChange={(event) =>
+                change({
+                  ...e,
+                  fontFamily: (event.target.value ||
+                    undefined) as MapElement['fontFamily'],
+                })
+              }
+            >
+              {e.type === 'SPACE' && <option value="">Default</option>}
+              {Object.entries(mapFonts).map(([value, font]) => (
+                <option key={value} value={value}>
+                  {font.label}
+                </option>
+              ))}
+            </Select>
+          )}
+        </Control>
+      )}
       {e.type === 'TEXT' && (
         <>
-          <Control label="Font">
-            {(id) => (
-              <Select
-                id={id}
-                value={e.fontFamily ?? 'sans'}
-                onChange={(event) =>
-                  change({
-                    ...e,
-                    fontFamily: event.target.value as MapElement['fontFamily'],
-                  })
-                }
-              >
-                {Object.entries(mapFonts).map(([value, font]) => (
-                  <option key={value} value={value}>
-                    {font.label}
-                  </option>
-                ))}
-              </Select>
-            )}
-          </Control>
           <Check
             label="Label background"
             checked={!!e.labelBackground}

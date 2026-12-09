@@ -575,8 +575,7 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 6px 16px;
 }
-.ui-dialog:has(.generate-wizard) .market-toggle,
-.ui-dialog:has(.generate-wizard) label.market-toggle {
+.ui-dialog:has(.generate-wizard) .market-toggle {
   display: inline-flex;
   align-items: center;
   gap: 8px;

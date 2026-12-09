@@ -168,18 +168,6 @@
   align-items: start;
   gap: 6px;
 }
-.product-information-toggle {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  padding-block: 6px;
-  font-size: 16px;
-  line-height: 1.5;
-}
-.product-information-toggle > input {
-  flex-shrink: 0;
-  margin-top: 3px;
-}
 .product-information-reveal {
   display: grid;
   grid-template-rows: 0fr;

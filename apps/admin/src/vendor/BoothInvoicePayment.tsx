@@ -24,7 +24,10 @@ import {
   paymentMethodLabel,
 } from '../market/phase14/InvoiceHistory';
 import { InvoiceTable } from '../market/phase14/InvoiceTable';
-import { outstanding } from '../market/phase14/InvoiceActions';
+import {
+  CardChargeRows,
+  outstanding,
+} from '../market/phase14/InvoiceActions';
 import './booth-invoice-payment.css';
 
 const money = (n: number, currency: string) => formatMoney(n, currency);
@@ -51,6 +54,8 @@ type Outcome =
   | { kind: 'processing' }
   | { kind: 'success' }
   | { kind: 'failure'; message: string; retry: boolean };
+/** Refunded invoices are settled: nothing is due and Pay is never offered. */
+const REFUNDED = ['REFUNDED', 'PARTIALLY_REFUNDED'];
 const DECLINED =
   'Your payment was not completed. Check your payment details or choose another method.';
 /** The server's payment state decides the result; a Stripe callback never does. */
@@ -134,6 +139,7 @@ export function BoothInvoicePayment({
   actionLabel = 'View invoice',
   cancelled = false,
   initialOpen = false,
+  onClose,
 }: {
   api: BoothInvoiceApi;
   invoiceId: number;
@@ -145,6 +151,8 @@ export function BoothInvoicePayment({
   cancelled?: boolean;
   /** Open the existing invoice dialog when arriving from an invoice link. */
   initialOpen?: boolean;
+  /** Called after the vendor closes the invoice dialog. */
+  onClose?: () => void;
 }) {
   const [open, setOpen] = useState(initialOpen),
     [detail, setDetail] = useState<BoothInvoiceDetail | null>(null),
@@ -199,8 +207,11 @@ export function BoothInvoicePayment({
           ['VOID', 'CANCELED', 'CANCEL_PENDING'].includes(d.invoice.status)
         )
           return;
-        const returning = d.collections.some((c) => String(c.id) === returned);
-        if (!returning && !d.collections.some((c) => c.active)) return;
+        const returning = d.collections.some(
+          (c) => !c.automatic && String(c.id) === returned,
+        );
+        if (!returning && !d.collections.some((c) => !c.automatic && c.active))
+          return;
         const p = await api.act(invoiceId, 'STATUS');
         if (!active || !p) return;
         setPayment(p);
@@ -429,6 +440,7 @@ export function BoothInvoicePayment({
       setEntryReady(false);
       setOutcome(null);
       watching.current = false;
+      onClose?.();
     }
   };
   const i = detail?.invoice;
@@ -436,7 +448,8 @@ export function BoothInvoicePayment({
   const noPayment =
     dateCancelled ||
     (!!i && ['VOID', 'CANCELED', 'CANCEL_PENDING'].includes(i.status));
-  const due = i && !noPayment ? Math.max(0, outstanding(i)) : 0;
+  const refunded = REFUNDED.includes(String(i?.billingStatus));
+  const due = i && !noPayment && !refunded ? Math.max(0, outstanding(i)) : 0;
   // The server decides when an invoice is past due.
   const overdue = !!i?.dueAt && due > 0 && i.billingStatus === 'PAST_DUE';
   const quote = payment?.active ? payment.quote : detail?.paymentQuote;
@@ -625,6 +638,7 @@ export function BoothInvoicePayment({
                       </tfoot>
                     </InvoiceTable>
                   </div>
+                  <CardChargeRows collections={detail.collections} />
                   {!payment && !detail.eligible && i.status === 'OPEN' && (
                     <p className="markets-muted">{detail.unavailable}</p>
                   )}

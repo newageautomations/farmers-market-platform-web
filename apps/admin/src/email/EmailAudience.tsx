@@ -9,7 +9,6 @@ import {
   type EmailAudienceType,
 } from '@market/api';
 import {
-  Checkbox,
   Dialog,
   EmptyState,
   ErrorState,
@@ -17,6 +16,7 @@ import {
   InfoTip,
   Tabs,
   UtilityIcon,
+  CheckboxOption,
 } from '@market/ui';
 import {
   FarmstandButton,
@@ -293,24 +293,22 @@ function ContactDetails({
                     >
                       <legend className="sr-only">Email subscriptions</legend>
                       {available.map(({ purpose }) => (
-                        <label key={purpose}>
-                          <Checkbox
-                            checked={!!choices?.includes(purpose)}
-                            onChange={(event) => {
-                              const checked = event.currentTarget.checked;
-                              setChoices(
-                                (current) =>
-                                  current &&
-                                  (checked
-                                    ? [...current, purpose]
-                                    : current.filter(
-                                        (item) => item !== purpose,
-                                      )),
-                              );
-                            }}
-                          />
+                        <CheckboxOption
+                          key={purpose}
+                          checked={!!choices?.includes(purpose)}
+                          onChange={(event) => {
+                            const checked = event.currentTarget.checked;
+                            setChoices(
+                              (current) =>
+                                current &&
+                                (checked
+                                  ? [...current, purpose]
+                                  : current.filter((item) => item !== purpose)),
+                            );
+                          }}
+                        >
                           {emailPurposeLabels[purpose]}
-                        </label>
+                        </CheckboxOption>
                       ))}
                     </fieldset>
                     {error && <ErrorState error={error} />}

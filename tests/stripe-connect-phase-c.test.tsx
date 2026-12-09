@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest';
+import { afterEach, describe, it, expect, vi } from 'vitest';
 import { StrictMode } from 'react';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -36,21 +36,24 @@ function fixture(context = owner) {
     context,
     payments: vi.fn().mockResolvedValue(data),
     startStripeOnboarding: vi.fn(),
-    connectStripe: vi.fn(),
-    completeStripeConnect: vi.fn().mockResolvedValue({}),
+    stripeShareOptions: vi.fn().mockResolvedValue([]),
     completeStripeOnboarding: vi
       .fn()
       .mockResolvedValue({ completeOwnStripeOnboarding: null }),
   } as unknown as ManagementService;
 }
-describe('Stripe Phase C settings', () => {
+afterEach(() => {
+  window.history.replaceState(null, '', '/');
+  vi.restoreAllMocks();
+});
+describe('Stripe Express settings', () => {
   it.each(['MARKET', 'VENDOR'] as const)(
-    'automatically completes the %s OAuth return once, including StrictMode and refresh',
+    'automatically checks the %s Express return once, including StrictMode and refresh',
     async (scope) => {
       window.history.replaceState(
         null,
         '',
-        `/${scope.toLowerCase()}/settings/payments?stripe_oauth_state=state&stripe_oauth_code=code&keep=1#account`,
+        `/${scope.toLowerCase()}/settings/payments?stripe_onboarding=nonce&keep=1#account`,
       );
       const service = fixture({
         ...owner,
@@ -63,9 +66,9 @@ describe('Stripe Phase C settings', () => {
         </StrictMode>,
       );
       await waitFor(() =>
-        expect(service.completeStripeConnect).toHaveBeenCalledWith(
-          'state',
-          'code',
+        expect(service.completeStripeOnboarding).toHaveBeenCalledWith(
+          'nonce',
+          false,
         ),
       );
       await waitFor(() => expect(window.location.search).toBe('?keep=1'));
@@ -75,18 +78,18 @@ describe('Stripe Phase C settings', () => {
           <Payments service={service} />
         </StrictMode>,
       );
-      expect(service.completeStripeConnect).toHaveBeenCalledTimes(1);
+      expect(service.completeStripeOnboarding).toHaveBeenCalledTimes(1);
       expect(
         screen.queryByRole('button', { name: 'Check Stripe authorization' }),
       ).not.toBeInTheDocument();
       window.history.replaceState(null, '', '/');
     },
   );
-  it('does not submit OAuth for a read-only member', async () => {
+  it('does not submit an onboarding return for a read-only member', async () => {
     window.history.replaceState(
       null,
       '',
-      '/market/settings/payments?stripe_oauth_state=state&stripe_oauth_code=code',
+      '/market/settings/payments?stripe_onboarding=nonce',
     );
     const service = fixture({
       ...owner,
@@ -95,14 +98,14 @@ describe('Stripe Phase C settings', () => {
     });
     render(<Payments service={service} />);
     expect(await screen.findByText('Not connected')).toBeVisible();
-    expect(service.completeStripeConnect).not.toHaveBeenCalled();
+    expect(service.completeStripeOnboarding).not.toHaveBeenCalled();
     window.history.replaceState(null, '', '/');
   });
-  it('waits for authoritative configuration before automatically completing OAuth', async () => {
+  it('waits for authoritative configuration before checking an onboarding return', async () => {
     window.history.replaceState(
       null,
       '',
-      '/market/settings/payments?stripe_oauth_state=state&stripe_oauth_code=code',
+      '/market/settings/payments?stripe_onboarding=nonce',
     );
     let loaded!: (value: typeof data) => void;
     const service = fixture();
@@ -116,23 +119,23 @@ describe('Stripe Phase C settings', () => {
       )
       .mockResolvedValue(data);
     render(<Payments service={service} />);
-    expect(service.completeStripeConnect).not.toHaveBeenCalled();
+    expect(service.completeStripeOnboarding).not.toHaveBeenCalled();
     loaded(data);
     await waitFor(() =>
-      expect(service.completeStripeConnect).toHaveBeenCalledTimes(1),
+      expect(service.completeStripeOnboarding).toHaveBeenCalledTimes(1),
     );
     await waitFor(() => expect(window.location.search).toBe(''));
     window.history.replaceState(null, '', '/');
   });
-  it('ignores an OAuth completion after switching workspaces', async () => {
+  it('ignores an onboarding response after switching workspaces', async () => {
     window.history.replaceState(
       null,
       '',
-      '/market/settings/payments?stripe_oauth_state=state&stripe_oauth_code=code',
+      '/market/settings/payments?stripe_onboarding=nonce',
     );
     let complete!: () => void;
     const first = fixture();
-    first.completeStripeConnect = vi.fn().mockImplementation(
+    first.completeStripeOnboarding = vi.fn().mockImplementation(
       () =>
         new Promise<void>((resolve) => {
           complete = resolve;
@@ -140,7 +143,7 @@ describe('Stripe Phase C settings', () => {
     );
     const rendered = render(<Payments service={first} />);
     await waitFor(() =>
-      expect(first.completeStripeConnect).toHaveBeenCalledTimes(1),
+      expect(first.completeStripeOnboarding).toHaveBeenCalledTimes(1),
     );
     window.history.replaceState(
       null,
@@ -158,11 +161,7 @@ describe('Stripe Phase C settings', () => {
   it.each(['HOSTED', 'OAUTH'])(
     'clears a disconnected %s account and permits a new connection after refresh',
     async (connectionMethod) => {
-      window.history.replaceState(
-        null,
-        '',
-        '/market/settings/payments?stripe_onboarding=old-return&keep=1',
-      );
+      window.history.replaceState(null, '', '/market/settings/payments?keep=1');
       const oldAccount = {
         accountReference: '…old123',
         connectionStatus: 'CONNECTED',
@@ -211,8 +210,10 @@ describe('Stripe Phase C settings', () => {
         screen.getByRole('button', { name: 'Set up Stripe' }),
       ).toBeEnabled();
       expect(
-        screen.getByRole('button', { name: 'Connect existing Stripe account' }),
-      ).toBeEnabled();
+        screen.queryByRole('button', {
+          name: 'Connect existing Stripe account',
+        }),
+      ).not.toBeInTheDocument();
       expect(window.location.search).toBe('?keep=1');
       rendered.unmount();
       render(<Payments service={service} />);
@@ -231,7 +232,7 @@ describe('Stripe Phase C settings', () => {
             JSON.stringify({
               errors: [
                 {
-                  message: 'OAUTH_RECONCILIATION_REQUIRED',
+                  message: 'ONBOARDING_STATE_EXPIRED_OR_USED',
                   extensions: { code },
                 },
               ],
@@ -240,37 +241,35 @@ describe('Stripe Phase C settings', () => {
         ),
       });
       await expect(
-        api.completeStripeConnect('state', 'code'),
+        api.completeStripeOnboarding('nonce', false),
       ).rejects.toMatchObject({
-        code: 'OAUTH_RECONCILIATION_REQUIRED',
-        message: expect.stringContaining('Start a fresh connection'),
+        code: 'ONBOARDING_STATE_EXPIRED_OR_USED',
+        message: expect.stringContaining('setup return has expired'),
       });
     },
   );
-  it('retires an uncertain OAuth return and offers a fresh connection without replaying it', async () => {
+  it('offers a new setup link after an expired return', async () => {
     window.history.replaceState(
       null,
       '',
-      '/market/settings/payments?stripe_oauth_state=state&stripe_oauth_code=code&keep=1',
+      '/market/settings/payments?stripe_onboarding=nonce&keep=1',
     );
     const service = fixture();
-    service.completeStripeConnect = vi
+    service.completeStripeOnboarding = vi
       .fn()
       .mockRejectedValue(
-        new AppError('conflict', 'OAUTH_RECONCILIATION_REQUIRED'),
+        new AppError('conflict', 'ONBOARDING_STATE_EXPIRED_OR_USED'),
       );
     render(<Payments service={service} />);
-    expect(await screen.findByText(/Start a fresh connection/)).toBeVisible();
+    expect(await screen.findByText(/setup return has expired/)).toBeVisible();
     expect(
       screen.queryByRole('button', { name: 'Check Stripe authorization' }),
     ).not.toBeInTheDocument();
     expect(
-      await screen.findByRole('button', {
-        name: 'Connect existing Stripe account',
-      }),
+      await screen.findByRole('button', { name: 'Set up Stripe' }),
     ).toBeEnabled();
     expect(window.location.search).toBe('?keep=1');
-    expect(service.completeStripeConnect).toHaveBeenCalledTimes(1);
+    expect(service.completeStripeOnboarding).toHaveBeenCalledTimes(1);
     window.history.replaceState(null, '', '/');
   });
   it('exposes one shared test setup surface for a market owner', async () => {
@@ -280,8 +279,8 @@ describe('Stripe Phase C settings', () => {
       await screen.findByRole('button', { name: 'Set up Stripe' }),
     ).toBeEnabled();
     expect(
-      screen.getByRole('button', { name: 'Connect existing Stripe account' }),
-    ).toBeEnabled();
+      screen.queryByRole('button', { name: 'Connect existing Stripe account' }),
+    ).not.toBeInTheDocument();
     expect(
       screen.getByText(
         /Stripe test mode\. Live payment collection is disabled/,
@@ -307,28 +306,21 @@ describe('Stripe Phase C settings', () => {
       screen.queryByRole('button', { name: 'Connect existing Stripe account' }),
     ).not.toBeInTheDocument();
   });
-  it('checks a hosted return explicitly and refreshes authoritative account status', async () => {
+  it('requests a fresh Stripe link after an expired link return', async () => {
     window.history.replaceState(
       null,
       '',
-      '/market/settings/payments?stripe_onboarding=nonce',
+      '/market/settings/payments?stripe_onboarding=nonce&stripe_refresh=1',
     );
     const service = fixture();
     render(<Payments service={service} />);
-    const button = await screen.findByRole('button', {
-      name: 'Check returned setup',
-    });
-    await waitFor(() => expect(button).toBeEnabled());
-    expect(service.completeStripeOnboarding).not.toHaveBeenCalled();
-    await userEvent.click(button);
     await waitFor(() =>
       expect(service.completeStripeOnboarding).toHaveBeenCalledWith(
         'nonce',
-        false,
+        true,
       ),
     );
-    await waitFor(() => expect(service.payments).toHaveBeenCalledTimes(2));
-    expect(window.location.search).toBe('');
+    await waitFor(() => expect(window.location.search).toBe(''));
   });
   it('opens the Stripe Dashboard in a new tab and closes it when no link is returned', async () => {
     window.history.replaceState(null, '', '/market/settings/payments');
@@ -336,7 +328,7 @@ describe('Stripe Phase C settings', () => {
       ...data,
       ownPaymentAccount: {
         connectionStatus: 'CONNECTED',
-        connectionMethod: 'OAUTH',
+        connectionMethod: 'HOSTED',
         accountReference: '…1234',
         detailsSubmitted: true,
         chargesEnabled: true,
@@ -363,13 +355,15 @@ describe('Stripe Phase C settings', () => {
       .mockReturnValue(tab as unknown as Window);
     render(<Payments service={service} />);
     const button = await screen.findByRole('button', {
-      name: /Open Stripe Dashboard/,
+      name: /Open Stripe Express Dashboard/,
     });
     expect(button).toHaveTextContent('(opens in a new tab)');
     await userEvent.click(button);
     expect(open).toHaveBeenCalledWith('', '_blank');
     await waitFor(() =>
-      expect(tab.location.href).toBe('https://connect.stripe.com/express/login'),
+      expect(tab.location.href).toBe(
+        'https://connect.stripe.com/express/login',
+      ),
     );
     expect(tab.opener).toBeNull();
     expect(tab.close).not.toHaveBeenCalled();
@@ -377,6 +371,50 @@ describe('Stripe Phase C settings', () => {
     await userEvent.click(button);
     await waitFor(() => expect(tab.close).toHaveBeenCalledTimes(1));
     open.mockRestore();
+  });
+  it('offers replacement for a Standard account without exposing an Express login button', async () => {
+    const service = fixture();
+    service.payments = vi.fn().mockResolvedValue({
+      ...data,
+      ownPaymentAccount: {
+        connectionStatus: 'CONNECTED',
+        connectionMethod: 'OAUTH',
+        accountReference: '…legacy',
+        readiness: [
+          {
+            purpose: 'ACCEPT_DIRECT_CHARGE',
+            state: 'CONFIGURATION_INCOMPATIBLE',
+            ready: false,
+            reasons: ['CONFIGURATION_INCOMPATIBLE'],
+          },
+        ],
+      },
+    });
+    render(<Payments service={service} />);
+    expect(
+      await screen.findByRole('button', { name: 'Replace Stripe connection' }),
+    ).toBeEnabled();
+    expect(
+      screen.queryByRole('button', { name: /Open Stripe Express Dashboard/ }),
+    ).not.toBeInTheDocument();
+  });
+  it('shares only an account from the server-provided business list', async () => {
+    const service = fixture();
+    service.stripeShareOptions = vi
+      .fn()
+      .mockResolvedValue([{ id: '18', name: 'Other business I own' }]);
+    service.shareStripe = vi.fn().mockResolvedValue({});
+    render(<Payments service={service} />);
+    await userEvent.click(
+      await screen.findByRole('button', {
+        name: 'Use a shared Stripe account',
+      }),
+    );
+    await userEvent.selectOptions(screen.getByRole('combobox'), '18');
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Use this account' }),
+    );
+    expect(service.shareStripe).toHaveBeenCalledExactlyOnceWith('18');
   });
   it('allows market owners through the existing service permission adapter and rejects staff', async () => {
     const response = vi.spyOn(globalThis, 'fetch').mockResolvedValue(

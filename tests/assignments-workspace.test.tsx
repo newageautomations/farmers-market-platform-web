@@ -1,11 +1,14 @@
-import { render, screen, within } from '@testing-library/react';
+import { boothTypeFixture } from './fixtures/phase15b-data';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { expect, test, vi } from 'vitest';
-import type { OperationsCommand } from '@market/api';
+import { describe, expect, test, vi } from 'vitest';
+import type { MarketOperationsApi, OperationsCommand } from '@market/api';
 import { AssignmentsWorkspace } from '../apps/admin/src/market/phase14/AssignmentsWorkspace';
 import {
   AssignmentCard,
+  AssignmentPricingApi,
   BoothAssignmentDialog,
+  rentalExceededBy,
 } from '../apps/admin/src/market/phase14/Assignments';
 import { amountToMinor, minorToAmount } from '../apps/admin/src/PriceInput';
 import { boothData } from './fixtures/phase15b-data';
@@ -26,6 +29,35 @@ function renderWorkspace(canAssign = true) {
   );
   return { run, onOccurrenceChange };
 }
+
+test.each(['FINANCIAL_APPROVAL_REQUIRED', 'FINANCIAL_SINGLE_BOOTH_REQUIRED'])(
+  'explains the saved payment method approval requirement for %s',
+  async (blocked) => {
+    const api = {
+      read: async () => ({
+        assignmentPricing: { blocked, currency: 'USD', spaceCurrency: 'USD' },
+      }),
+    } as unknown as MarketOperationsApi;
+    render(
+      <AssignmentPricingApi.Provider value={api}>
+        <AssignmentCard
+          data={boothData}
+          approval={boothData.approvals![0]!}
+          assignments={boothData.assignments!}
+          run={vi.fn()}
+          canAssign
+          canDay={false}
+          canBill={false}
+        />
+      </AssignmentPricingApi.Provider>,
+    );
+    expect(
+      await screen.findByText(
+        /Additional approval is required to charge this vendor's saved payment method\./,
+      ),
+    ).toBeVisible();
+  },
+);
 
 test('summarizes booths and lists the date vendors without a documentation link', () => {
   renderWorkspace();
@@ -71,12 +103,10 @@ test('the side panel opens the shared vendor assignment editor', async () => {
   await user.click(screen.getByRole('button', { name: 'Change booth' }));
   const dialog = screen.getByRole('dialog', { name: 'Assign booth' });
   expect(within(dialog).getByLabelText('Booth assignment')).toHaveValue('2');
-  // The booth's invoice is already issued, so saving needs explicit consent.
-  await user.click(
-    within(dialog).getByLabelText(
-      'Keep the issued invoice unchanged after this move or rental change',
-    ),
-  );
+  // The booth's invoice is already issued; it stays unchanged (G.4 removed the keep-issued checkbox).
+  expect(
+    within(dialog).getByText(/Issued invoices stay unchanged/),
+  ).toBeVisible();
   await user.click(
     within(dialog).getByRole('button', {
       name: 'Save booth and rental changes',
@@ -227,9 +257,10 @@ test('price amounts convert between dollars and minor units', () => {
   expect(amountToMinor('')).toBe(0);
 });
 
-test('Edit booth switches the dialog to booth details and saves this date in dollars', async () => {
+test('Edit booth switches the dialog to booth details and saves a booth type for this date', async () => {
   const user = userEvent.setup();
   const data = structuredClone(boothData);
+  data.boothCategories = [boothTypeFixture()];
   const run = vi.fn(async (_c: OperationsCommand) => ({ id: 1 }));
   render(
     <BoothAssignmentDialog
@@ -245,13 +276,8 @@ test('Edit booth switches the dialog to booth details and saves this date in dol
   );
   await user.click(screen.getByRole('button', { name: 'Edit booth' }));
   const dialog = screen.getByRole('dialog', { name: /Edit booth/ });
-  const fee = within(dialog).getByLabelText('Booth fee');
-  expect(fee).toHaveValue('25.00');
-  expect(within(dialog).queryByLabelText(/minor units/)).toBeNull();
-  await user.clear(fee);
-  await user.type(fee, '40');
-  await user.tab();
-  expect(fee).toHaveValue('40.00');
+  expect(within(dialog).queryByLabelText('Booth fee')).toBeNull();
+  await user.selectOptions(within(dialog).getByLabelText('Booth type'), '41');
   await user.click(
     within(dialog).getByRole('combobox', { name: 'Physical amenities' }),
   );
@@ -265,10 +291,11 @@ test('Edit booth switches the dialog to booth details and saves this date in dol
   const saved = (
     command.data.spaces as Record<
       string,
-      { feeMinor: number; amenities: string[] }
+      { pricingCategoryId: number; amenities: string[] }
     >
   )[data.spaces![0]!.elementId]!;
-  expect(saved.feeMinor).toBe(4000);
+  expect(saved.pricingCategoryId).toBe(41);
+  expect(saved).not.toHaveProperty('feeMinor');
   expect(saved.amenities).toContain('WATER');
   expect(await screen.findByRole('dialog', { name: /^Booth / })).toBeVisible();
 });
@@ -303,7 +330,7 @@ test('booths are a table with a side panel instead of a modal', async () => {
   expect(screen.queryByRole('dialog')).toBeNull();
   await user.click(within(panel).getByRole('button', { name: 'Edit booth' }));
   const edit = screen.getByRole('region', { name: 'Edit booth A3' });
-  expect(within(edit).getByLabelText('Booth fee')).toHaveValue('25.00');
+  expect(within(edit).getByLabelText('Booth type')).toHaveValue('');
   await user.click(within(edit).getByRole('button', { name: 'Cancel' }));
   expect(screen.getByRole('region', { name: 'Booth A3' })).toBeVisible();
 });
@@ -624,4 +651,144 @@ test('a booth without a requested amenity can still be assigned after confirming
       }),
     }),
   );
+});
+
+describe('Phase G.4 manager rental over-allocation', () => {
+  const record = { revision: 1, createdAt: '', updatedAt: '' };
+  function rentalData(capacity: number | null, otherAllocated = 0) {
+    const data = structuredClone(boothData);
+    data.assignments = [];
+    data.invoices = [];
+    data.rentals = [
+      {
+        ...record,
+        id: 6,
+        marketId: data.marketId,
+        details: {
+          name: 'Six-foot folding table',
+          description: '',
+          enabled: true,
+          priceMinor: 1000,
+          currency: 'USD',
+          defaultQuantity: 1,
+          maxQuantity: 4,
+          capacity,
+          requiredAmenity: null,
+          sortOrder: 1,
+        },
+      },
+    ] as never;
+    data.approvals![0]!.submissionId = 9;
+    data.submissions = [
+      {
+        id: 9,
+        rentalRequests: [
+          {
+            optionId: 6,
+            quantity: 2,
+            unitMinor: 1000,
+            currency: 'USD',
+            name: 'Six-foot folding table',
+            requiredAmenity: null,
+          },
+        ],
+      } as never,
+    ];
+    // Another vendor's allocation on the same date counts against stock.
+    data.allocations = otherAllocated
+      ? [
+          {
+            ...record,
+            id: 50,
+            marketId: data.marketId,
+            assignmentId: 99,
+            occurrenceId: 1,
+            optionId: 6,
+            quantity: otherAllocated,
+            snapshot: {} as never,
+          },
+        ]
+      : [];
+    return data;
+  }
+  function renderCard(data: ReturnType<typeof rentalData>) {
+    const run = vi.fn(async (_c: OperationsCommand) => ({}));
+    render(
+      <AssignmentCard
+        data={data}
+        approval={data.approvals![0]!}
+        assignments={[]}
+        run={run}
+        canAssign
+        canDay={false}
+        canBill={false}
+      />,
+    );
+    return run;
+  }
+  const save = async (user: ReturnType<typeof userEvent.setup>) => {
+    await user.selectOptions(screen.getByLabelText('Booth assignment'), '3');
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Confirm booth and accepted rentals',
+      }),
+    );
+  };
+
+  test('warns past the per-vendor maximum without blocking and confirms the over-allocation', async () => {
+    const user = userEvent.setup();
+    const run = renderCard(rentalData(30));
+    const quantity = screen.getByLabelText('Six-foot folding table quantity');
+    // Only the platform's hard cap, never the option's per-vendor maximum (4).
+    expect(quantity).toHaveAttribute('max', '1000');
+    expect(quantity).toHaveAttribute('min', '0');
+    fireEvent.change(quantity, { target: { value: '6' } });
+    expect(
+      screen.getByText(
+        'You are exceeding the available quantity by 2. You can still save this assignment.',
+      ),
+    ).toBeVisible();
+    await save(user);
+    expect(run).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: 'ASSIGN',
+        data: expect.objectContaining({
+          rentals: [expect.objectContaining({ optionId: 6, quantity: 6 })],
+          allowOverallocation: true,
+        }),
+      }),
+    );
+  });
+
+  test('counts other vendors against the date stock', async () => {
+    renderCard(rentalData(10, 8));
+    fireEvent.change(screen.getByLabelText('Six-foot folding table quantity'), {
+      target: { value: '3' },
+    });
+    expect(
+      screen.getByText(/exceeding the available quantity by 1\./),
+    ).toBeVisible();
+  });
+
+  test('within the limits there is no warning and no over-allocation flag', async () => {
+    const user = userEvent.setup();
+    const run = renderCard(rentalData(null, 500));
+    fireEvent.change(screen.getByLabelText('Six-foot folding table quantity'), {
+      target: { value: '3' },
+    });
+    expect(screen.queryByText(/exceeding the available quantity/)).toBeNull();
+    await save(user);
+    const data = run.mock.calls[0]![0].data;
+    expect(data).not.toHaveProperty('allowOverallocation');
+  });
+
+  test('an assignment re-saving its own allocation is not counted against stock', () => {
+    // Assignment 99 already holds all 10 of the date's stock.
+    const data = rentalData(10, 10);
+    expect(rentalExceededBy(data, 1, 6, 4, 99)).toBe(0);
+    expect(rentalExceededBy(data, 1, 6, 4)).toBe(4);
+    // Other dates and zero quantities never warn.
+    expect(rentalExceededBy(data, 2, 6, 4)).toBe(0);
+    expect(rentalExceededBy(data, 1, 6, 0)).toBe(0);
+  });
 });

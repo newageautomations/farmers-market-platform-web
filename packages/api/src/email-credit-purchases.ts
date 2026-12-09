@@ -1,4 +1,4 @@
-import { parse } from 'graphql';
+import { parse, visit, type DocumentNode } from 'graphql';
 import type { TypedDocumentNode } from '@graphql-typed-document-node/core';
 import { transport, type TransportOptions } from './transport';
 
@@ -148,7 +148,62 @@ const save = parse(`
   { input: SaveEmailCreditPackage }
 >;
 
-export function createEmailCreditPurchaseApi(options: TransportOptions) {
+function aiDocument<Result, Variables>(
+  document: TypedDocumentNode<Result, Variables>,
+): TypedDocumentNode<Result, Variables> {
+  return visit(document as unknown as DocumentNode, {
+    OperationDefinition(node) {
+      if (node.name)
+        return {
+          ...node,
+          name: {
+            ...node.name,
+            value: node.name.value.replace('EmailCredit', 'AiCredit'),
+          },
+        };
+    },
+    Field(node) {
+      const value = node.name.value.replace('EmailCredit', 'AiCredit');
+      if (value !== node.name.value)
+        return { ...node, alias: node.name, name: { ...node.name, value } };
+    },
+    NamedType(node) {
+      if (node.name.value === 'StartEmailCreditPurchaseInput')
+        return {
+          ...node,
+          name: { ...node.name, value: 'StartAiCreditPurchaseInput' },
+        };
+    },
+  }) as unknown as TypedDocumentNode<Result, Variables>;
+}
+
+const emailDocuments = {
+  offers,
+  purchases,
+  purchase,
+  start,
+  checkout,
+  resume,
+  list,
+  save,
+};
+const aiDocuments = {
+  offers: aiDocument(offers),
+  purchases: aiDocument(purchases),
+  purchase: aiDocument(purchase),
+  start: aiDocument(start),
+  checkout: aiDocument(checkout),
+  resume: aiDocument(resume),
+  list: aiDocument(list),
+  save: aiDocument(save),
+};
+
+export function createEmailCreditPurchaseApi(
+  options: TransportOptions,
+  kind: 'email' | 'ai' = 'email',
+) {
+  const { offers, purchases, purchase, start, checkout, resume } =
+    kind === 'ai' ? aiDocuments : emailDocuments;
   const run = transport('admin', options);
   return {
     creditOffers: () =>
@@ -192,6 +247,49 @@ export function createEmailCreditPurchaseApi(options: TransportOptions) {
   };
 }
 
+export interface PlatformAiCreditPurchase extends EmailCreditPurchase {
+  id: string;
+  billingAccountId: string;
+  paymentId: string | null;
+  chargeId: string | null;
+  mode: 'TEST';
+  canRefund: boolean;
+  grant?: {
+    businessType: 'vendor' | 'market';
+    businessId: number;
+    state: string;
+    granted: string;
+    consumed: string;
+    reserved: string;
+    unspent: string;
+    available: string;
+    reversed: string;
+    unrecovered: string;
+  };
+  events: { state: string; evidence: unknown; createdAt: string }[];
+  attribution: {
+    runId: string;
+    ordinal: number;
+    reservedExact: string;
+    chargedExact: string;
+    status: string | null;
+  }[];
+}
+
+const inspect =
+  parse(`query InspectAiCreditPurchases($reference: String, $accountId: ID, $purchaseId: ID) {
+  platformAiCreditPurchases(reference: $reference, accountId: $accountId, purchaseId: $purchaseId)
+}`) as TypedDocumentNode<
+    { platformAiCreditPurchases: PlatformAiCreditPurchase[] },
+    { reference?: string; accountId?: string; purchaseId?: string }
+  >;
+const refund = parse(`mutation RefundAiCreditPurchase($reference: String!) {
+  refundPlatformAiCreditPurchase(reference: $reference)
+}`) as TypedDocumentNode<
+  { refundPlatformAiCreditPurchase: boolean },
+  { reference: string }
+>;
+
 export function createPlatformEmailCreditCatalogApi(options: TransportOptions) {
   const run = transport('admin', options);
   return {
@@ -203,5 +301,28 @@ export function createPlatformEmailCreditCatalogApi(options: TransportOptions) {
       run({ api: 'admin', document: save }, { input }).then(
         (r) => r.savePlatformEmailCreditPackage,
       ),
+    aiCreditPackages: () =>
+      run({ api: 'admin', document: aiDocuments.list }, {}).then(
+        (r) => r.platformEmailCreditPackages,
+      ),
+    saveAiCreditPackage: (input: SaveEmailCreditPackage) =>
+      run({ api: 'admin', document: aiDocuments.save }, { input }).then(
+        (r) => r.savePlatformEmailCreditPackage,
+      ),
+    aiCreditPurchases: (
+      reference?: string,
+      accountId?: string,
+      purchaseId?: string,
+    ) =>
+      run(
+        { api: 'admin', document: inspect },
+        { reference, accountId, purchaseId },
+      ).then((r) => r.platformAiCreditPurchases),
+    refundAiCreditPurchase: (reference: string) =>
+      run(
+        { api: 'admin', document: refund },
+        { reference },
+        { timeoutMs: 90_000 },
+      ).then((r) => r.refundPlatformAiCreditPurchase),
   };
 }

@@ -4,6 +4,8 @@ import {
   Button,
   Card,
   Dialog,
+  Select,
+  Field,
   ErrorState,
   UtilityIcon,
 } from '@market/ui';
@@ -25,6 +27,19 @@ export function Payments({
   service: ManagementService;
   embedded?: boolean;
 }) {
+  const workspace = `${service.context.scope}:${JSON.stringify(service.context.subject)}`;
+  return (
+    <PaymentSettings key={workspace} service={service} embedded={embedded} />
+  );
+}
+
+function PaymentSettings({
+  service,
+  embedded,
+}: {
+  service: ManagementService;
+  embedded: boolean;
+}) {
   const read = useCallback(() => service.payments('TEST'), [service]);
   const result = useRead(
     `payments:${service.context.scope}:${JSON.stringify(service.context.subject)}`,
@@ -41,10 +56,11 @@ export function Payments({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<AppError>();
   const [confirm, setConfirm] = useState(false);
-  const [oauthFinished, setOauthFinished] = useState(false);
-  const oauthAttempts = useRef(new Set<string>());
+  const [share, setShare] = useState(false);
+  const [source, setSource] = useState('');
+  const [returning, setReturning] = useState(false);
+  const handledReturn = useRef(new WeakMap<ManagementService, Set<string>>());
   const current = useRef<ManagementService | undefined>(service);
-  current.current = service;
   /**
    * `tab` is a placeholder window opened synchronously in the click handler so
    * popup blockers allow it; it is closed when no destination is returned.
@@ -80,10 +96,6 @@ export function Payments({
   };
   useEffect(() => {
     current.current = service;
-    setBusy(false);
-    setError(undefined);
-    setConfirm(false);
-    setOauthFinished(false);
     // Invalidate in-flight redirects when the workspace unmounts or its service changes.
     return () => {
       if (current.current === service) current.current = undefined;
@@ -94,91 +106,77 @@ export function Payments({
       ? null
       : new URLSearchParams(window.location.search);
   const nonce = params?.get('stripe_onboarding');
-  const oauthState = params?.get('stripe_oauth_state');
-  const oauthCode = params?.get('stripe_oauth_code');
+  const returningToRefresh = params?.get('stripe_refresh') === '1';
   const refresh = result.refresh;
   useEffect(() => {
-    if (!allowed || busy || !oauthState || !oauthCode || oauthFinished) return;
-    // An authorization code is single use, including during StrictMode effect replay.
-    const attempt = `${oauthState}:${oauthCode}`;
-    if (oauthAttempts.current.has(attempt)) return;
-    oauthAttempts.current.add(attempt);
-    setBusy(true);
-    setError(undefined);
-    void (async () => {
+    if (!allowed || !nonce) return;
+    const handled = handledReturn.current.get(service) ?? new Set<string>();
+    if (handled.has(nonce)) return;
+    handled.add(nonce);
+    handledReturn.current.set(service, handled);
+    void Promise.resolve().then(async () => {
+      if (current.current !== service) {
+        handled.delete(nonce);
+        return;
+      }
+      setReturning(true);
       try {
-        await service.completeStripeConnect(oauthState, oauthCode);
-      } catch (e) {
-        if (current.current === service) setError(safeError(e));
+        const response = await service.completeStripeOnboarding(
+          nonce,
+          returningToRefresh,
+        );
+        if (current.current !== service) return;
+        const link = response.completeOwnStripeOnboarding;
+        if (link)
+          window.location.assign(stripeDestination(link.authorizationUrl));
+      } catch (cause) {
+        if (current.current === service) setError(safeError(cause));
       } finally {
         if (current.current === service) {
           const clean = new URL(window.location.href);
-          // A workspace change must not clear a different return's credentials.
-          if (
-            clean.searchParams.get('stripe_oauth_state') === oauthState &&
-            clean.searchParams.get('stripe_oauth_code') === oauthCode
-          ) {
-            clean.searchParams.delete('stripe_oauth_state');
-            clean.searchParams.delete('stripe_oauth_code');
+          if (clean.searchParams.get('stripe_onboarding') === nonce) {
+            clean.searchParams.delete('stripe_onboarding');
+            clean.searchParams.delete('stripe_refresh');
             window.history.replaceState(window.history.state, '', clean.href);
           }
-          setOauthFinished(true);
-          setBusy(false);
+          setReturning(false);
           refresh();
         }
       }
-    })();
-  }, [allowed, busy, oauthState, oauthCode, oauthFinished, service, refresh]);
+    });
+  }, [allowed, nonce, refresh, returningToRefresh, service]);
   const charge = stripeReadiness(account, 'ACCEPT_DIRECT_CHARGE');
+  const replace =
+    !!account &&
+    (account.connectionMethod === 'OAUTH' ||
+      charge?.state === 'CONFIGURATION_INCOMPATIBLE');
+  const readShareOptions = useCallback(
+    () =>
+      allowed && (!account || replace)
+        ? service.stripeShareOptions()
+        : Promise.resolve([]),
+    [account, allowed, replace, service],
+  );
+  const shareOptions = useRead(
+    `stripe-share:${JSON.stringify(service.context.subject)}:${account?.id ?? ''}:${!!allowed}`,
+    readShareOptions,
+  );
+  const disabled = !allowed || busy || returning;
   return (
     <>
       <ReadState skeleton="detail" {...result} retry={result.refresh} />
-      {error && <ErrorState error={error} />}
+      {!share && error && <ErrorState error={error} />}
       <Alert>Stripe test mode. Live payment collection is disabled.</Alert>
-      {params?.get('stripe_oauth_error') && (
-        <Alert>
-          Stripe authorization was not completed. Start authorization again when
-          you are ready.
-        </Alert>
-      )}
-      {oauthState && oauthCode && !oauthFinished && (
-        <Alert>
-          {allowed
-            ? 'Checking Stripe authorization…'
-            : 'Stripe authorization will be checked automatically when payment management is available in the workspace where you started it.'}
-        </Alert>
-      )}
       {nonce && (
-        <Alert>
-          Return to the workspace where you started setup, then check your
-          Stripe status. A return from Stripe does not confirm verification.
-          <Button
-            disabled={!allowed || busy}
-            onClick={() =>
-              void run(async () => {
-                const response = await service.completeStripeOnboarding(
-                  nonce,
-                  params?.get('stripe_refresh') === '1',
-                );
-                if (current.current !== service) return;
-                const link = response.completeOwnStripeOnboarding;
-                if (link) return link.authorizationUrl;
-                const clean = new URL(window.location.href);
-                clean.searchParams.delete('stripe_onboarding');
-                clean.searchParams.delete('stripe_refresh');
-                window.history.replaceState(null, '', clean.href);
-              })
-            }
-          >
-            {params?.get('stripe_refresh') === '1'
-              ? 'Resume Stripe setup'
-              : 'Check returned setup'}
-          </Button>
+        <Alert role="status">
+          {allowed
+            ? 'Checking your Stripe setup…'
+            : 'Open the workspace where you started Stripe setup to check your status.'}
         </Alert>
       )}
       {config && (
         <Card surface={embedded ? 'embedded' : 'card'}>
-          <StripeStatusDetails account={account} mode="TEST" />
+          <StripeStatusDetails account={account} mode="TEST" merchant />
           {!config.providerIOAllowed && (
             <p>
               Stripe test setup is not configured on this server. An
@@ -188,9 +186,9 @@ export function Payments({
           )}
           {manage && (
             <div className="ui-actions">
-              {(!account || account.connectionMethod === 'HOSTED') && (
+              {(!account || replace || (!account.shared && !charge?.ready)) && (
                 <Button
-                  disabled={!allowed || busy}
+                  disabled={disabled}
                   onClick={() =>
                     void run(
                       async () =>
@@ -199,31 +197,27 @@ export function Payments({
                     )
                   }
                 >
-                  {account ? 'Continue Stripe setup' : 'Set up Stripe'}
+                  {replace
+                    ? 'Replace Stripe connection'
+                    : account
+                      ? 'Continue Stripe setup'
+                      : 'Set up Stripe'}
                 </Button>
               )}
-              {(!account ||
-                (account.connectionMethod === 'OAUTH' &&
-                  charge?.state === 'UNKNOWN')) && (
+              {!!shareOptions.data?.length && (!account || replace) && (
                 <Button
                   variant="secondary"
-                  disabled={!allowed || busy}
-                  onClick={() =>
-                    void run(
-                      async () =>
-                        (await service.connectStripe('TEST'))
-                          .beginOwnStripeConnect.authorizationUrl,
-                    )
-                  }
+                  disabled={disabled}
+                  onClick={() => setShare(true)}
                 >
-                  Connect existing Stripe account
+                  Use a shared Stripe account
                 </Button>
               )}
               {account && (
                 <>
                   <FarmstandButton
                     variant="secondary"
-                    disabled={!allowed || busy}
+                    disabled={disabled}
                     onClick={() =>
                       void run(async () => {
                         await service.refreshStripe('TEST');
@@ -233,26 +227,29 @@ export function Payments({
                     <UtilityIcon name="refresh" />
                     Refresh
                   </FarmstandButton>
-                  <FarmstandButton
-                    variant="secondary"
-                    disabled={!allowed || busy}
-                    onClick={() => {
-                      const tab = window.open('', '_blank');
-                      if (tab) tab.opener = null;
-                      void run(
-                        async () =>
-                          (await service.stripeDashboard()).ownStripeDashboard,
-                        tab,
-                      );
-                    }}
-                  >
-                    Open Stripe Dashboard
-                    <UtilityIcon name="external" />
-                    <span className="sr-only"> (opens in a new tab)</span>
-                  </FarmstandButton>
+                  {!account.shared && !replace && (
+                    <FarmstandButton
+                      variant="secondary"
+                      disabled={disabled}
+                      onClick={() => {
+                        const tab = window.open('', '_blank');
+                        if (tab) tab.opener = null;
+                        void run(
+                          async () =>
+                            (await service.stripeDashboard())
+                              .ownStripeDashboard,
+                          tab,
+                        );
+                      }}
+                    >
+                      Open Stripe Express Dashboard
+                      <UtilityIcon name="external" />
+                      <span className="sr-only"> (opens in a new tab)</span>
+                    </FarmstandButton>
+                  )}
                   <Button
                     variant="destructive"
-                    disabled={!allowed || busy}
+                    disabled={disabled}
                     onClick={() => setConfirm(true)}
                   >
                     Disconnect
@@ -263,6 +260,46 @@ export function Payments({
           )}
         </Card>
       )}
+      <Dialog
+        open={share}
+        onClose={() => setShare(false)}
+        title="Use a shared Stripe account"
+        busy={busy}
+        actions={
+          <Button
+            disabled={disabled || !source}
+            onClick={() =>
+              void run(async () => {
+                await service.shareStripe(source);
+                if (current.current !== service) return;
+                setShare(false);
+                setSource('');
+              })
+            }
+          >
+            Use this account
+          </Button>
+        }
+      >
+        <p>
+          Payments and payouts will use the Stripe account for the business you
+          select.
+        </p>
+        <Field label="Business">
+          <Select
+            value={source}
+            onChange={(event) => setSource(event.target.value)}
+          >
+            <option value="">Select a business</option>
+            {shareOptions.data?.map((option) => (
+              <option key={option.id} value={option.id}>
+                {option.name}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        {share && error && <ErrorState error={error} />}
+      </Dialog>
       <Dialog
         open={confirm}
         onClose={() => setConfirm(false)}
@@ -277,17 +314,10 @@ export function Payments({
                 await service.disconnectStripe('TEST');
                 if (current.current !== service) return;
                 const clean = new URL(window.location.href);
-                for (const key of [
-                  'stripe_oauth_state',
-                  'stripe_oauth_code',
-                  'stripe_oauth_error',
-                  'stripe_onboarding',
-                  'stripe_refresh',
-                ]) {
+                for (const key of ['stripe_onboarding', 'stripe_refresh']) {
                   clean.searchParams.delete(key);
                 }
                 window.history.replaceState(null, '', clean.href);
-                setOauthFinished(true);
                 setConfirm(false);
               })
             }
@@ -302,9 +332,8 @@ export function Payments({
           operations before disconnecting.
         </p>
         <p>
-          This disconnects Stripe from this workspace. Other workspaces using
-          the same Stripe account stay connected. Your Stripe account remains
-          open.
+          If another workspace uses this workspace’s Stripe account, that
+          workspace will stop accepting new payments through it.
         </p>
       </Dialog>
     </>

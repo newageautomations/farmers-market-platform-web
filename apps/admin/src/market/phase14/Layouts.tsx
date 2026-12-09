@@ -2,15 +2,18 @@ import { EmptyState } from '@market/ui';
 import { AnimatedDisclosure, StatusBadge, MarketDialog } from '../presentation';
 import { go, RouteLink } from '../../vendor/common';
 import {
+  lazy,
+  Suspense,
   useCallback,
   useEffect,
-  useId,
   useReducer,
   useRef,
   useState,
   type ReactNode,
 } from 'react';
-import { PriceInput, amountToMinor } from '../../PriceInput';
+import { layoutSpaceInputs } from '@market/api';
+import { BoothTypePicker } from './BoothDetailsFields';
+import type { CreateBoothType } from './BoothPricing';
 import type {
   LayoutVersion,
   MapElement,
@@ -53,7 +56,7 @@ import {
   type Viewport,
   bounds,
 } from '@market/ui';
-import { Check, Control } from './common';
+import { Control } from './common';
 import {
   LayoutCanvasSettings,
   LayoutInspector,
@@ -84,6 +87,14 @@ import {
 } from './LayoutEditorMobile';
 import { boothStatus } from './booth-status';
 import { WorkspaceFrame } from '../../WorkspaceFrame';
+import { usePublishEditorContext } from '../../assistant/editor-context';
+import { useAssistantHost } from '../../assistant/assistant-host';
+// Loaded on first open, so the editor bundle does not carry the assistant conversation code.
+const LayoutAiDesigner = lazy(() =>
+  import('./LayoutAiDesigner').then((module) => ({
+    default: module.LayoutAiDesigner,
+  })),
+);
 import { FarmstandButton, FarmstandIcon } from '@market/ui/farmstand';
 import './designer.css';
 export { drawingHistory } from '@market/ui';
@@ -192,7 +203,7 @@ interface EditorSession {
   snapObjects: boolean;
   spacing: number;
   tool: MapTool;
-  defaultBoothPrice?: number;
+  defaultBoothTypeId?: number;
   view?: Viewport;
   /** Phone presentation only: the sheet that was open. */
   mobileSheet?: MobileSheetId | null;
@@ -496,12 +507,14 @@ export function LayoutScreen({
   run,
   canManage,
   media,
+  createBoothType,
 }: {
   data: MarketOperationsData;
   layoutId: number;
   run: (c: OperationsCommand) => Promise<unknown>;
   canManage: boolean;
   media?: LayoutMedia;
+  createBoothType?: CreateBoothType;
 }) {
   const version = data.layouts?.some(
     (layout) => layout.id === layoutId && !layout.deletedAt,
@@ -518,6 +531,7 @@ export function LayoutScreen({
           run={run}
           canManage={canManage}
           media={media}
+          createBoothType={createBoothType}
           exit={{ to: '/market/layouts', label: 'Exit to layouts' }}
           editablePublished
           onClone={(v) => go(`/market/layouts/${v.layoutId}/edit`)}
@@ -546,6 +560,7 @@ export function LayoutEditor({
   exit,
   notice,
   media,
+  createBoothType,
 }: {
   version: LayoutVersion;
   data: MarketOperationsData;
@@ -560,6 +575,7 @@ export function LayoutEditor({
   exit?: { to: string; label: string };
   /** Context shown beneath the header, such as occurrence-only editing. */
   notice?: string;
+  createBoothType?: CreateBoothType;
   /** Market image library for uploads; omitted without website access. */
   media?: LayoutMedia;
 }) {
@@ -620,17 +636,20 @@ export function LayoutEditor({
     } | null>(null),
     [environment, setEnvironment] = useState(''),
     [preview, setPreview] = useState(false),
+    // Design with AI: an approved-plan preview drawn on this map, read-only, until accepted or hidden.
+    [proposal, setProposal] = useState<{
+      actionId: string;
+      drawing: Drawing;
+      highlight: string[];
+    } | null>(null),
     [sidebarOpen, setSidebarOpen] = useState(restored?.sidebarOpen ?? true),
     [smartTool, setSmartTool] = useState(restored?.smartTool ?? 'row'),
     [saving, setSaving] = useState<'save' | 'publish' | null>(null),
     [initialView] = useState(restored?.view),
     [copyOpen, setCopyOpen] = useState(false),
-    [defaultBoothPrice, setDefaultBoothPrice] = useState<number | undefined>(
-      restored?.defaultBoothPrice,
-    ),
-    [priceBoothId, setPriceBoothId] = useState<string | null>(null),
-    [boothPrice, setBoothPrice] = useState(''),
-    [reuseBoothPrice, setReuseBoothPrice] = useState(false);
+    [defaultBoothTypeId, setDefaultBoothTypeId] = useState<number | undefined>(
+      restored?.defaultBoothTypeId,
+    );
   // Phone presentation: one sheet at a time over a full-screen map. The
   // desktop drawer/sidebar state above is left alone so desktop is unchanged.
   const mobile = useLayoutEditorMobile();
@@ -661,7 +680,6 @@ export function LayoutEditor({
     viewport?.size.width,
     viewport?.size.height,
   ]);
-  const boothPriceFormId = useId();
   const canvas = useRef<MapCanvasHandle>(null),
     typing = useRef(''),
     pasteOffset = useRef(20);
@@ -692,6 +710,14 @@ export function LayoutEditor({
       ?.filter((s) => assignments.some((a) => a.spaceId === s.id))
       .map((s) => s.elementId) ?? [];
   useEffect(() => onDirtyChange?.(dirty), [dirty, onDirtyChange]);
+  usePublishEditorContext({
+    type: window.location.pathname.startsWith('/market/assignments/')
+      ? 'assignment-layout'
+      : 'market-layout',
+    elementId: ids.length === 1 ? ids[0] : undefined,
+    selectedCount: ids.length,
+    unsaved: dirty,
+  });
   useEffect(() => {
     if (!dirty) return;
     let linkApproved = false;
@@ -747,7 +773,15 @@ export function LayoutEditor({
       )
     )
       return;
-    if (editable && !preview) dispatch({ type: 'EDIT', value, merge });
+    if (editable && !preview && !proposal)
+      dispatch({ type: 'EDIT', value, merge });
+  }
+  /** One accepted AI proposal: a single undoable editor change (validated by the compiler). */
+  function applyProposal(value: Drawing) {
+    if (!editable || preview) return;
+    setProposal(null);
+    setSelected([]);
+    dispatch({ type: 'EDIT', value });
   }
   function change(elements: MapElement[]) {
     update(geometry(drawing, elements));
@@ -756,6 +790,10 @@ export function LayoutEditor({
     const s = drawing.spaces[id];
     if (!s) return;
     const next = { ...s, ...patch };
+    if (patch.pricingCategoryId !== undefined) {
+      update({ ...drawing, spaces: { ...drawing.spaces, [id]: next } });
+      return;
+    }
     if (
       next.widthFeet < 1 ||
       next.widthFeet > 1000 ||
@@ -843,8 +881,8 @@ export function LayoutEditor({
               ...drawing.spaces,
               [id]: {
                 ...baseSpace(label),
-                ...(defaultBoothPrice !== undefined
-                  ? { feeMinor: defaultBoothPrice }
+                ...(defaultBoothTypeId !== undefined
+                  ? { pricingCategoryId: defaultBoothTypeId, pricingSource: 'CATALOG' as const }
                   : {}),
                 ...space,
               },
@@ -856,11 +894,6 @@ export function LayoutEditor({
     setSidebarOpen(true);
     // On a phone the new element should be visible, not covered by a sheet.
     if (mobile) setMobileSheet(null);
-    if (type === 'SPACE' && defaultBoothPrice === undefined) {
-      setBoothPrice('');
-      setReuseBoothPrice(false);
-      setPriceBoothId(id);
-    }
   }
   function addBooth(variant: BoothVariant) {
     add('SPACE', undefined, {}, variant === 'double' ? { widthFeet: 20 } : {});
@@ -929,7 +962,7 @@ export function LayoutEditor({
   const commands = useRef({
     drawing,
     ids,
-    editable: editable && !preview,
+    editable: editable && !preview && !proposal,
     clipboard,
     activeArea,
     protectedIds,
@@ -938,7 +971,7 @@ export function LayoutEditor({
     commands.current = {
       drawing,
       ids,
-      editable: editable && !preview,
+      editable: editable && !preview && !proposal,
       clipboard,
       activeArea,
       protectedIds,
@@ -1065,7 +1098,7 @@ export function LayoutEditor({
       snap,
       snapObjects,
       spacing,
-      defaultBoothPrice,
+      defaultBoothTypeId,
       tool: tool === 'draw' || tool === 'points' ? 'select' : tool,
       view: viewport?.view,
       mobileSheet,
@@ -1079,7 +1112,7 @@ export function LayoutEditor({
         action: 'SAVE_LAYOUT',
         id: version.id,
         expectedRevision: version.revision,
-        data: { ...drawing, name: name.trim() },
+        data: { ...drawing, spaces: layoutSpaceInputs(drawing.spaces), name: name.trim() },
       })) as LayoutVersion;
       if (saved && publish)
         await run({
@@ -1118,6 +1151,18 @@ export function LayoutEditor({
   }
   const removable =
     editable && mutable && !ids.some((id) => protectedIds.includes(id));
+  const assistantHost = useAssistantHost();
+  const proposalShown = preview ? null : proposal;
+  // Whole-layout design only: occurrence-specific editing keeps the ordinary tools.
+  const aiDesign = !!assistantHost && editable && !occurrenceId && !onSave;
+  const assignedElementIds =
+    data.spaces
+      ?.filter(
+        (s) =>
+          s.layoutVersionId === version.id &&
+          data.assignments?.some((a) => a.spaceId === s.id),
+      )
+      .map((s) => s.elementId) ?? [];
   const allLocked = items.length > 0 && items.every((e) => e.locked),
     allHidden = items.length > 0 && items.every((e) => e.editorHidden);
   const drawerItems: Array<{
@@ -1139,6 +1184,15 @@ export function LayoutEditor({
           { id: 'assets' as const, label: 'Assets', icon: 'image' as const },
         ]
       : []),
+    ...(aiDesign
+      ? [
+          {
+            id: 'ai' as const,
+            label: 'Design with AI',
+            icon: 'assistant' as const,
+          },
+        ]
+      : []),
     { id: 'settings', label: 'Settings', icon: 'settings' },
   ];
   const openDrawer = mobile
@@ -1151,6 +1205,7 @@ export function LayoutEditor({
     layers: 'Layers',
     smart: 'Smart design',
     assets: 'Assets',
+    ai: 'Design with AI',
     settings: 'Settings',
   } as const;
   const anchor = selectionAnchor(
@@ -1183,6 +1238,8 @@ export function LayoutEditor({
             : setTool
         }
         add={add}
+        defaultBoothType={<BoothTypePicker label="Default booth type" categories={data.boothCategories}
+          value={defaultBoothTypeId} onChange={setDefaultBoothTypeId} onClear={() => setDefaultBoothTypeId(undefined)} create={createBoothType} />}
         addBooth={addBooth}
         addAsset={addAsset}
         environment={environment}
@@ -1216,7 +1273,8 @@ export function LayoutEditor({
         occurrence={!!occurrenceId}
         statusMode={statusMode}
         setStatusMode={setStatusMode}
-        defaultBoothPrice={defaultBoothPrice}
+        defaultBoothTypeId={defaultBoothTypeId}
+        categories={data.boothCategories}
       />
     ) : openDrawer === 'assets' ? (
       <LayoutAssets
@@ -1226,6 +1284,29 @@ export function LayoutEditor({
         media={media}
         insertPhoto={addPhoto}
       />
+    ) : openDrawer === 'ai' && assistantHost ? (
+      <Suspense
+        fallback={<p className="designer-ai-intro">Loading the assistant…</p>}
+      >
+        <LayoutAiDesigner
+          host={assistantHost}
+          layoutId={version.layoutId}
+          version={{ id: version.id, revision: version.revision }}
+          drawing={drawing}
+          saved={initial}
+          dirty={dirty}
+          editable={editable && !preview}
+          area={activeArea}
+          protectedIds={assignedElementIds}
+          defaultBoothTypeId={defaultBoothTypeId}
+          previewing={proposal?.actionId ?? null}
+          onPreview={(next) => {
+            setProposal(next);
+            if (next) setSelected([]);
+          }}
+          onApply={applyProposal}
+        />
+      </Suspense>
     ) : openDrawer === 'settings' ? (
       <LayoutCanvasSettings
         drawing={drawing}
@@ -1291,6 +1372,7 @@ export function LayoutEditor({
       update={update}
       geometry={inspectorGeometry}
       booth={changeBooth}
+      createBoothType={createBoothType}
       sync={sync}
       design={(next) => openSmart(next)}
       tab={inspectorTab}
@@ -1691,7 +1773,8 @@ export function LayoutEditor({
   const mainItems: BarItem[] = [
     ...drawerItems.map((item) => ({
       id: item.id,
-      label: item.id === 'smart' ? 'Smart' : item.label,
+      label:
+        item.id === 'smart' ? 'Smart' : item.id === 'ai' ? 'AI' : item.label,
       icon: item.icon,
       pressed: mobileSheet === item.id,
       controls: 'layout-drawer',
@@ -2048,6 +2131,12 @@ export function LayoutEditor({
           {notice}
         </p>
       )}
+      {proposalShown && (
+        <p className="designer-preview-note" role="status">
+          Previewing an AI proposal. Highlighted objects are new or changed.
+          Nothing has changed yet: accept or reject it in Design with AI.
+        </p>
+      )}
       {preview && (
         <p className="designer-preview-note" role="status">
           Public map preview of current {dirty ? 'unsaved ' : ''}
@@ -2066,7 +2155,7 @@ export function LayoutEditor({
         {!preview && !mobile && openDrawer && (
           <aside
             id="layout-drawer"
-            className="designer-drawer designer-chrome"
+            className={`designer-drawer designer-chrome${openDrawer === 'ai' ? ' is-wide' : ''}`}
             aria-label={drawerTitle[openDrawer]}
           >
             <DrawerHeader
@@ -2079,8 +2168,11 @@ export function LayoutEditor({
         <div className="designer-stage">
           <MapCanvas
             ref={canvas}
-            definition={definition}
+            definition={
+              proposalShown ? proposalShown.drawing.definition : definition
+            }
             areaId={activeArea}
+            highlightedIds={proposalShown?.highlight}
             showNavigation={false}
             onViewChange={onViewChange}
             initialView={initialView}
@@ -2102,12 +2194,24 @@ export function LayoutEditor({
                       vendor: null,
                     }),
                   )
-                : publicSpaces
+                : proposalShown
+                  ? Object.entries(proposalShown.drawing.spaces).map(
+                      ([elementId, s]) => ({
+                        elementId,
+                        label: s.label,
+                        widthFeet: s.widthFeet,
+                        depthFeet: s.depthFeet,
+                        spaceType: s.spaceType,
+                        amenities: s.amenities,
+                        vendor: null,
+                      }),
+                    )
+                  : publicSpaces
             }
-            statuses={preview ? {} : statuses}
-            selectedIds={preview ? [] : ids}
-            onSelection={preview ? undefined : setSelected}
-            editable={editable && !preview}
+            statuses={preview || proposalShown ? {} : statuses}
+            selectedIds={preview || proposalShown ? [] : ids}
+            onSelection={preview || proposalShown ? undefined : setSelected}
+            editable={editable && !preview && !proposalShown}
             onChange={change}
             onPath={(path) => {
               const style = environmentStyle(environment);
@@ -2128,7 +2232,7 @@ export function LayoutEditor({
                 },
               );
             }}
-            tool={preview ? 'pan' : tool}
+            tool={preview || proposalShown ? 'pan' : tool}
             showBounds={!preview}
             grid={grid && !preview}
             snap={snap}
@@ -2298,71 +2402,6 @@ export function LayoutEditor({
         )}
         {mobile && mobileSheets}
       </div>
-      {priceBoothId && (
-        <MarketDialog
-          open
-          size="standard"
-          className="farmstand-controls"
-          title="Set default price for this booth"
-          onClose={() => setPriceBoothId(null)}
-          actions={
-            <Button type="submit" form={boothPriceFormId}>
-              Save price
-            </Button>
-          }
-        >
-          <form
-            id={boothPriceFormId}
-            onSubmit={(event) => {
-              event.preventDefault();
-              const feeMinor = amountToMinor(boothPrice);
-              if (
-                !boothPrice ||
-                !Number.isSafeInteger(feeMinor) ||
-                feeMinor > 100000000
-              )
-                return;
-              const space = drawing.spaces[priceBoothId];
-              if (!space) return;
-              update(
-                {
-                  ...drawing,
-                  spaces: {
-                    ...drawing.spaces,
-                    [priceBoothId]: { ...space, feeMinor },
-                  },
-                },
-                true,
-              );
-              if (reuseBoothPrice) setDefaultBoothPrice(feeMinor);
-              setPriceBoothId(null);
-            }}
-          >
-            <Control label="Default price">
-              {(id) => (
-                <PriceInput
-                  id={id}
-                  required
-                  value={boothPrice}
-                  onValueChange={setBoothPrice}
-                  onInput={(event) => {
-                    event.currentTarget.setCustomValidity(
-                      amountToMinor(event.currentTarget.value) > 100000000
-                        ? 'Enter a price up to $1,000,000.00.'
-                        : '',
-                    );
-                  }}
-                />
-              )}
-            </Control>
-            <Check
-              label="Use this price for all future booths"
-              checked={reuseBoothPrice}
-              onChange={setReuseBoothPrice}
-            />
-          </form>
-        </MarketDialog>
-      )}
       {copyOpen && (
         <CopyLayoutDialog
           version={version}

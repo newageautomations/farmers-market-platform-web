@@ -14,12 +14,12 @@ import {
 } from '@market/api';
 import {
   Alert,
-  Checkbox,
   Dialog,
   Field,
   Input,
   Textarea,
   UtilityIcon,
+  CheckboxOption,
 } from '@market/ui';
 import {
   FarmstandButton,
@@ -178,14 +178,13 @@ function CampaignRecipients({
   const segmentIds = draft.segmentIds.map(String);
   return (
     <>
-      <label className="email-wizard-check" htmlFor="campaign-all-subscribers">
-        <Checkbox
-          id="campaign-all-subscribers"
-          checked={draft.allSubscribers}
-          onChange={(event) => change({ allSubscribers: event.target.checked })}
-        />
+      <CheckboxOption
+        id="campaign-all-subscribers"
+        checked={draft.allSubscribers}
+        onChange={(event) => change({ allSubscribers: event.target.checked })}
+      >
         Include all subscribers for this category
-      </label>
+      </CheckboxOption>
       <p className="reward-field-help">
         Subscribed contacts can be selected here. Review &amp; send checks
         current delivery eligibility, including recipient frequency limits.
@@ -207,21 +206,21 @@ function CampaignRecipients({
             const id = String(segment.id);
             const selected = segmentIds.includes(id);
             return (
-              <label key={id} className="email-wizard-check">
-                <Checkbox
-                  checked={selected}
-                  disabled={!selected && segmentIds.length >= 20}
-                  onChange={() =>
-                    change({
-                      segmentIds: selected
-                        ? segmentIds.filter((value) => value !== id)
-                        : [...segmentIds, id],
-                    })
-                  }
-                />
+              <CheckboxOption
+                key={id}
+                checked={selected}
+                disabled={!selected && segmentIds.length >= 20}
+                onChange={() =>
+                  change({
+                    segmentIds: selected
+                      ? segmentIds.filter((value) => value !== id)
+                      : [...segmentIds, id],
+                  })
+                }
+              >
                 {segment.name} (
                 {segment.mode === 'DYNAMIC' ? 'Dynamic' : 'Manual'})
-              </label>
+              </CheckboxOption>
             );
           })}
         </fieldset>

@@ -66,6 +66,7 @@ export function LayoutTools({
   setTool,
   add,
   addBooth,
+  defaultBoothType,
   addAsset,
   environment,
   setEnvironment,
@@ -77,6 +78,7 @@ export function LayoutTools({
   tool: MapTool;
   setTool: (tool: MapTool) => void;
   add: (type: MapElement['type']) => void;
+  defaultBoothType?: ReactNode;
   addBooth: (variant: BoothVariant) => void;
   addAsset: (asset: MapAsset) => void;
   environment: string;
@@ -92,6 +94,7 @@ export function LayoutTools({
   const groups: Array<{ title: string; tiles: Tile[]; extra?: ReactNode }> = [
     {
       title: 'Booths',
+      extra: defaultBoothType,
       tiles: [
         {
           key: 'booth',

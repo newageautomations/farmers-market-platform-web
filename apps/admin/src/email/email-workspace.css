@@ -414,14 +414,6 @@
   padding-inline: 4px;
 }
 
-.email-wizard-check,
-.email-wizard-choices label,
-.email-wizard-fields > label {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
 .email-wizard-step.farmstand-panel.card.ui-card {
   display: grid;
   gap: 14px;

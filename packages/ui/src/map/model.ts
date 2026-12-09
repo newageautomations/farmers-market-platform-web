@@ -34,8 +34,8 @@ export function defaults(e: MapElement): MapElement {
       e.type === 'SPACE' ? '#27523b' : e.type === 'LINE' ? e.fill : '#718171',
     strokeWidth: e.type === 'LINE' ? 3 : 1.5,
     opacity: 1,
-    fontSize: 18,
-    fontWeight: 'normal',
+    fontSize: e.type === 'SPACE' ? 12 : 18,
+    fontWeight: e.type === 'SPACE' ? 'bold' : 'normal',
     textAlign: 'left',
     locked: false,
     editorHidden: false,
@@ -242,21 +242,24 @@ export function normalizeTransform(
   };
 }
 export function geometry(d: Drawing, changed: MapElement[]): Drawing {
+  const before = new Map(d.definition.elements.map((e) => [e.id, e]));
   const updates = new Map(
-      changed
-        .filter(
-          (e) => !d.definition.elements.find((o) => o.id === e.id)?.locked,
-        )
-        .map((e) => [e.id, e]),
+      changed.filter((e) => !before.get(e.id)?.locked).map((e) => [e.id, e]),
     ),
     spaces = { ...d.spaces };
-  for (const e of updates.values())
-    if (e.type === 'SPACE' && spaces[e.id])
+  for (const e of updates.values()) {
+    const old = before.get(e.id);
+    if (
+      e.type === 'SPACE' &&
+      spaces[e.id] &&
+      (e.width !== old?.width || e.height !== old.height)
+    )
       spaces[e.id] = {
         ...spaces[e.id]!,
         widthFeet: e.width / d.definition.pixelsPerFoot,
         depthFeet: e.height / d.definition.pixelsPerFoot,
       };
+  }
   return {
     ...d,
     definition: {
@@ -564,6 +567,7 @@ export const baseSpace = (label: string): SpaceDetails => ({
   amenities: [],
   feeMinor: 0,
   currency: 'USD',
+  pricingSource: 'UNRESOLVED',
   preferredDirectoryId: null,
   managerNotes: '',
 });
@@ -607,8 +611,10 @@ export function copies(
           spaceType: s.spaceType,
           description: s.description,
           amenities: [...s.amenities],
-          feeMinor: s.feeMinor,
-          currency: s.currency,
+          feeMinor: 0,
+          currency: 'USD',
+          pricingCategoryId: s.pricingSource === 'CATALOG' ? s.pricingCategoryId : null,
+          pricingSource: s.pricingSource === 'CATALOG' ? 'CATALOG' : 'UNRESOLVED',
           preferredDirectoryId: null,
           managerNotes: '',
         };
@@ -642,7 +648,7 @@ export function copies(
 export const syncCategories = [
   'physical dimensions',
   'amenities',
-  'default fee',
+  'booth type',
   'space type',
   'design/style',
 ] as const;
@@ -672,9 +678,9 @@ export function syncBooths(
       };
     }
     if (categories.includes('amenities')) s.amenities = [...source.amenities];
-    if (categories.includes('default fee')) {
-      s.feeMinor = source.feeMinor;
-      s.currency = source.currency;
+    if (categories.includes('booth type') && source.pricingSource === 'CATALOG') {
+      s.pricingCategoryId = source.pricingCategoryId;
+      s.pricingSource = 'CATALOG';
     }
     if (categories.includes('space type')) s.spaceType = source.spaceType;
     if (categories.includes('design/style'))

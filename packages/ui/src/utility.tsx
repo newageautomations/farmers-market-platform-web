@@ -92,6 +92,9 @@ const utilityPaths = {
     'M9 4h6v3H9zM15 5h3a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h3',
   legend: 'M4 5h3v3H4zM10 6.5h10M4 11h3v3H4zM10 12.5h10M4 17h3v3H4zM10 18.5h10',
   grid: 'M3 3h18v18H3zM3 9h18M3 15h18M9 3v18M15 3v18',
+  /** Speech bubble with a spark: the layout editor's Design with AI drawer. */
+  assistant:
+    'M4 4h16v12H9l-5 4V4ZM12 6.5l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9.9-2.1Z',
 };
 export function UtilityIcon({
   name,
@@ -162,7 +165,7 @@ export function Tooltip({
       window.removeEventListener('resize', place);
       window.removeEventListener('scroll', place, true);
     };
-  }, [enabled, shown, nativePopover]);
+  }, [enabled, shown, nativePopover, label]);
   return (
     <span
       role="presentation"

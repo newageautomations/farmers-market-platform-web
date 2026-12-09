@@ -1,10 +1,12 @@
 import { useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Alert } from '@market/ui';
 import { FarmstandButton, FarmstandSelect } from '@market/ui/farmstand';
-import type {
-  BoothInvoice,
-  MarketOperationsData,
-  OperationsCommand,
+import {
+  settledOnlineCharges,
+  type BoothInvoice,
+  type BoothInvoiceCollection,
+  type MarketOperationsData,
+  type OperationsCommand,
 } from '@market/api';
 import { MinorPriceInput } from '../../PriceInput';
 import { WizardProgress } from '../../WizardProgress';
@@ -139,6 +141,29 @@ export function MoneyRows({
     </div>
   ) : (
     list
+  );
+}
+
+/** Settled online payments: applied to the invoice + online processing fee =
+ * total charged to the card. Shared by the manager and vendor invoice views. */
+export function CardChargeRows({
+  collections,
+}: {
+  collections?: ReadonlyArray<Pick<BoothInvoiceCollection, 'state' | 'quote'>>;
+}) {
+  const charges = settledOnlineCharges(collections);
+  if (!charges) return null;
+  const money = (minor: number) => moneyLabel(minor, charges.currency);
+  return (
+    <MoneyRows
+      title="Card payments"
+      label="Card payments"
+      rows={[
+        ['Applied to invoice', money(charges.base)],
+        ['Online processing fee', money(charges.fee)],
+        ['Total charged to card', money(charges.gross), 'total'],
+      ]}
+    />
   );
 }
 
@@ -474,11 +499,11 @@ export function VoidAction({ invoice: i, busy, submit, onBack }: ActionProps) {
   return (
     <ActionForm
       title="Void and replace"
-      intro="Void this unpaid invoice and create a replacement draft with the same charges."
+      intro="Void this unpaid invoice and issue a replacement invoice with the same charges."
       busy={busy}
       onBack={onBack}
       destructive
-      submitLabel="Void and create replacement"
+      submitLabel="Void and issue replacement"
       onSubmit={() =>
         void submit(
           {
@@ -489,7 +514,7 @@ export function VoidAction({ invoice: i, busy, submit, onBack }: ActionProps) {
           },
           {
             title: 'Invoice voided',
-            message: `Invoice ${i.id} was voided and a replacement draft was created.`,
+            message: `Invoice ${i.id} was voided and a replacement invoice was issued.`,
           },
           'Invoice not voided',
         )
@@ -508,20 +533,31 @@ export function RefundAction({
   submit,
   onBack,
   onStep,
+  overchargedMinor,
 }: ActionProps & {
   payments: Payment[];
   run: (c: OperationsCommand) => Promise<unknown>;
   /** Called before the step changes so the dialog can ease its height. */
   onStep: () => void;
+  /**
+   * Phase G.4 "Refund removed items": the server's overcharged amount. The
+   * refund is capped at it and sent with `resolveOvercharge`, so the server
+   * lowers the invoice by the same amount and it stays paid.
+   */
+  overchargedMinor?: number;
 }) {
   const id = useId();
   const refundable = refundablePayments(i, payments);
+  const resolving = overchargedMinor != null && overchargedMinor > 0;
+  // In resolve mode the default is the smaller of the overcharge and what the payment has left.
+  const startAmount = (available: number) =>
+    resolving ? Math.min(overchargedMinor, available) : available;
   const [step, setStep] = useState(0),
     [paymentId, setPaymentId] = useState(
       refundable.length === 1 ? String(refundable[0]!.id) : '',
     ),
     [amount, setAmount] = useState(
-      refundable.length === 1 ? refundable[0]!.refundable : 0,
+      refundable.length === 1 ? startAmount(refundable[0]!.refundable) : 0,
     ),
     [reason, setReason] = useState(''),
     [returnedAt, setReturnedAt] = useState(localNow),
@@ -537,6 +573,7 @@ export function RefundAction({
   const payment = refundable.find((p) => String(p.id) === paymentId);
   const stripe = payment?.method === 'STRIPE';
   const tooMuch = !!payment && amount > payment.refundable;
+  const overLimit = resolving && amount > overchargedMinor;
   const pending = i.status === 'CANCEL_PENDING';
   const data = {
     idempotencyKey: request.key,
@@ -547,9 +584,7 @@ export function RefundAction({
     fundsReturned: confirmed,
     method: payment?.method,
     returnedAt:
-      stripe || !returnedAt
-        ? request.date
-        : new Date(returnedAt).toISOString(),
+      stripe || !returnedAt ? request.date : new Date(returnedAt).toISOString(),
   };
   const change = () => {
     setPreview(null);
@@ -589,9 +624,11 @@ export function RefundAction({
           <ActionForm
             title="Which payment are you refunding?"
             intro={
-              pending
-                ? 'Return each original payment to finish cancelling this invoice.'
-                : 'A refund corrects a payment and adds the amount back to what the vendor owes. To stop collecting entirely, cancel the invoice instead.'
+              resolving
+                ? `Refunds ${moneyLabel(amount > 0 ? amount : overchargedMinor, i.currency)} for items removed after payment and lowers this invoice by the same amount. The invoice stays paid.`
+                : pending
+                  ? 'Return each original payment to finish cancelling this invoice.'
+                  : 'A refund corrects a payment and adds the amount back to what the vendor owes. To stop collecting entirely, cancel the invoice instead.'
             }
             busy={working}
             onBack={onBack}
@@ -600,6 +637,7 @@ export function RefundAction({
               !payment ||
               amount <= 0 ||
               tooMuch ||
+              overLimit ||
               !reason.trim() ||
               (!stripe && !returnedAt)
             }
@@ -615,7 +653,7 @@ export function RefundAction({
                       (p) => String(p.id) === e.target.value,
                     );
                     setPaymentId(e.target.value);
-                    setAmount(next?.refundable ?? 0);
+                    setAmount(next ? startAmount(next.refundable) : 0);
                     change();
                   }}
                 >
@@ -659,18 +697,20 @@ export function RefundAction({
                       id={cid}
                       valueMinor={amount}
                       currency={i.currency}
-                      aria-describedby={tooMuch ? `${id}-limit` : undefined}
+                      aria-describedby={
+                        tooMuch || overLimit ? `${id}-limit` : undefined
+                      }
                       onMinorChange={(v) => {
                         setAmount(v);
                         change();
                       }}
                     />
-                    {payment && amount !== payment.refundable && (
+                    {payment && amount !== startAmount(payment.refundable) && (
                       <FarmstandButton
                         variant="tertiary"
                         size="compact"
                         onClick={() => {
-                          setAmount(payment.refundable);
+                          setAmount(startAmount(payment.refundable));
                           change();
                         }}
                       >
@@ -697,6 +737,12 @@ export function RefundAction({
               <p id={`${id}-limit`} className="booth-invoice-field-error">
                 This payment has {moneyLabel(payment!.refundable, i.currency)}{' '}
                 left to refund.
+              </p>
+            )}
+            {!tooMuch && overLimit && (
+              <p id={`${id}-limit`} className="booth-invoice-field-error">
+                Refund up to {moneyLabel(overchargedMinor, i.currency)}, the
+                amount paid for items since removed.
               </p>
             )}
             <Entry
@@ -745,7 +791,9 @@ export function RefundAction({
                     action: 'REFUND_PAYMENT',
                     id: i.id,
                     expectedRevision: i.revision,
-                    data,
+                    data: resolving
+                      ? { ...data, resolveOvercharge: true }
+                      : data,
                   },
                   {
                     title: 'Refund recorded',
@@ -795,6 +843,13 @@ export function RefundAction({
                 title="Invoice after this refund"
                 label="Invoice after the refund"
                 rows={[
+                  resolving && [
+                    'Invoice total',
+                    moneyLabel(
+                      i.totalMinor - preview.shares.principal,
+                      i.currency,
+                    ),
+                  ],
                   [
                     'Paid',
                     moneyLabel(
@@ -804,8 +859,12 @@ export function RefundAction({
                   ],
                   [
                     'Outstanding',
-                    pending
-                      ? moneyLabel(0, i.currency)
+                    // Resolving an overcharge lowers the total by the same amount, so nothing becomes due.
+                    pending || resolving
+                      ? moneyLabel(
+                          Math.max(0, pending ? 0 : outstanding(i)),
+                          i.currency,
+                        )
                       : moneyLabel(
                           outstanding(i) + preview.shares.principal,
                           i.currency,
@@ -829,5 +888,114 @@ export function RefundAction({
         )}
       </div>
     </div>
+  );
+}
+
+type ReminderReview = {
+  token: string;
+  recipients: {
+    id: number;
+    invoiceNumber: string;
+    vendor: string;
+    destination: string;
+    amount: number;
+    currency: string;
+    purpose: string;
+  }[];
+};
+type ReminderResult = {
+  queued: number;
+  skipped: number;
+  failed: number;
+  uncertain: number;
+};
+
+/** Reuses the native invoice action form for the reviewed reminder recipient. */
+export function ReminderAction({
+  invoice,
+  run,
+  onBack,
+}: {
+  invoice: BoothInvoice;
+  run: (command: OperationsCommand) => Promise<unknown>;
+  onBack: () => void;
+}) {
+  const [review, setReview] = useState<ReminderReview | null>(null);
+  const [result, setResult] = useState<ReminderResult | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string>();
+  const lock = useRef(false);
+  async function act() {
+    if (lock.current) return;
+    lock.current = true;
+    setBusy(true);
+    setProblem(undefined);
+    try {
+      if (review) {
+        const value = (await run({
+          action: 'QUEUE_INVOICE_REMINDERS',
+          data: { token: review.token },
+        })) as ReminderResult | undefined;
+        if (value) setResult(value);
+        else
+          setProblem(
+            'The queue result is unconfirmed. Check Email Activity before making another request.',
+          );
+      } else {
+        const value = (await run({
+          action: 'PREVIEW_INVOICE_REMINDERS',
+          data: { invoiceIds: [invoice.id] },
+        })) as ReminderReview | undefined;
+        if (value?.recipients.length) setReview(value);
+        else
+          setProblem(
+            'This invoice is unavailable for a reminder. Check the invoice, email credit balance, and Email Activity.',
+          );
+      }
+    } catch {
+      setProblem(
+        'The reminder result could not be confirmed. Check Email Activity.',
+      );
+    } finally {
+      lock.current = false;
+      setBusy(false);
+    }
+  }
+  const recipient = review?.recipients[0];
+  return (
+    <ActionForm
+      title="Invoice reminder"
+      intro="Review the recipient and balance before queueing the reminder."
+      onSubmit={() => void act()}
+      onBack={onBack}
+      busy={busy}
+      disabled={!!result || !!(review && problem)}
+      submitLabel={review ? 'Queue reminder' : 'Get reminder preview'}
+    >
+      {recipient && (
+        <MoneyRows
+          label="Reminder details"
+          rows={[
+            ['Recipient', recipient.destination],
+            ['Invoice', recipient.invoiceNumber || '#' + recipient.id],
+            ['Outstanding', moneyLabel(recipient.amount, recipient.currency)],
+            [
+              'Purpose',
+              recipient.purpose === 'INVOICE_OVERDUE'
+                ? 'Overdue reminder'
+                : 'Invoice due notice',
+            ],
+          ]}
+        />
+      )}
+      {problem && <Alert severity="warning">{problem}</Alert>}
+      {result && (
+        <Alert severity={result.queued ? 'success' : 'info'}>
+          {result.queued} queued, {result.skipped} skipped, {result.failed}{' '}
+          failed, {result.uncertain} need reconciliation. Check Email Activity
+          for delivery status.
+        </Alert>
+      )}
+    </ActionForm>
   );
 }

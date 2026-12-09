@@ -3,6 +3,7 @@ import react from '@astrojs/react';
 import node from '@astrojs/node';
 import tailwind from '@tailwindcss/vite';
 import { writeFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
 import {
   validateEnvironment,
   cspDirectives,
@@ -62,6 +63,17 @@ export default defineConfig({
     {
       name: 'market-storefront-build-settings',
       hooks: {
+        'astro:config:setup': ({ command, config, updateConfig }) => {
+          // Build-time type sync also optimizes client dependencies. Keep its
+          // production React runtime out of the running dev server's cache.
+          if (command === 'dev') {
+            updateConfig({
+              vite: {
+                cacheDir: fileURLToPath(new URL('./node_modules/.vite-dev/', config.root)),
+              },
+            });
+          }
+        },
         'astro:build:done': ({ dir }) =>
           writeFile(
             new URL(`../server/${frontendBuildManifest}`, dir),

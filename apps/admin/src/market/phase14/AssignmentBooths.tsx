@@ -1,5 +1,9 @@
 import { useId, useRef, useState } from 'react';
-import type { MarketOperationsData, OperationsCommand } from '@market/api';
+import {
+  invoiceBillsAssignment,
+  type MarketOperationsData,
+  type OperationsCommand,
+} from '@market/api';
 import { Alert, Badge, EmptyState, Field } from '@market/ui';
 import {
   FarmstandButton,
@@ -17,8 +21,8 @@ import {
   occurrenceBooths,
 } from './Assignments';
 import { MarketDialog, StatusBadge } from '../presentation';
-import { boothStatus } from './booth-status';
-import { moneyLabel } from './common';
+import { assignmentBalance, boothStatus } from './booth-status';
+import { boothRateLabel, moneyLabel } from './common';
 import { amenityText, requiredAmenities } from './booth-amenities';
 import '@market/ui/workspace-records.css';
 const PAGE_SIZE = 8;
@@ -65,6 +69,7 @@ export function AssignmentBooths({
         space,
         assignment,
         status: boothStatus(assignment, data.invoices),
+        balance: assignmentBalance(assignment, data.invoices),
       };
     })
     .sort((a, b) =>
@@ -178,10 +183,7 @@ export function AssignmentBooths({
                           <small>
                             {row.space.details.widthFeet} ×{' '}
                             {row.space.details.depthFeet} ft ·{' '}
-                            {moneyLabel(
-                              row.space.details.feeMinor,
-                              row.space.details.currency,
-                            )}
+                            {boothRateLabel(row.space.details)}
                           </small>
                         </span>
                       </div>
@@ -193,7 +195,21 @@ export function AssignmentBooths({
                         <span className="markets-muted">Unassigned</span>
                       )}
                     </td>
-                    <td>{statusBadge[row.status]}</td>
+                    <td>
+                      {statusBadge[row.status]}
+                      {/* Phase G.4: a paid invoice stays paid; later charges show as due beside it. */}
+                      {row.balance.paid && row.balance.dueMinor > 0 && (
+                        <small className="markets-muted">
+                          {' '}
+                          Paid ·{' '}
+                          {moneyLabel(
+                            row.balance.dueMinor,
+                            row.balance.currency,
+                          )}{' '}
+                          due
+                        </small>
+                      )}
+                    </td>
                   </tr>
                 );
               })}
@@ -279,7 +295,8 @@ export function AssignmentVendors({
       const booths = assignments.filter((a) => a.directoryId === vendor.id);
       const invoices = (data.invoices ?? []).filter(
         (i) =>
-          i.status !== 'VOID' && booths.some((b) => b.id === i.assignmentId),
+          i.status !== 'VOID' &&
+          booths.some((b) => invoiceBillsAssignment(i, b.id)),
       );
       const rentals = (data.allocations ?? []).filter((r) =>
         booths.some((b) => b.id === r.assignmentId),

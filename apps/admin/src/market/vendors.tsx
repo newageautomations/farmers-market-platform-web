@@ -40,12 +40,25 @@ import {
 import { WorkspaceMenu } from '../WorkspaceMenu';
 import { Fact, Panel } from '../vendor/application-detail';
 import { VendorsWorkspace, inApp, vendorRows } from './VendorsWorkspace';
+import { VendorFlagControl } from './VendorFlags';
+import type {
+  FinancialTermsFlag,
+  VendorFlagStatus,
+  VendorFlagsApi,
+} from '@market/api';
 import { VendorNotesDialog } from './VendorNotes';
 import { ListingReview } from './ListingReview';
 import { periodRange, periods } from './occurrences';
 import { addDays, readableDate } from './occurrences-data';
 import { OrdersDateRange } from '../vendor/OrdersDateRange';
 import { CompactLabel } from './mobile';
+import { useRefreshBoothFeesOnFocus } from '../vendor/membership-agreements';
+import {
+  MembershipBoothFees,
+  MembershipPaymentStatusBadge,
+  useMembershipPaymentStatus,
+} from './phase14/MembershipBoothFees';
+import { MembershipInvoices } from './phase14/MembershipInvoices';
 import '../vendor/orders.css';
 import {
   AccountBadge,
@@ -122,14 +135,21 @@ function FilterSelect({
     </Field>
   );
 }
-type Tab = 'memberships' | 'participation' | 'listings' | 'offerings';
+type Tab =
+  'memberships' | 'participation' | 'listings' | 'offerings' | 'invoices';
 const tabs: Array<{
   value: Tab;
   label: string;
-  icon: 'info' | 'calendar-days' | 'circle-check' | 'shopping-cart';
+  icon:
+    | 'info'
+    | 'calendar-days'
+    | 'circle-check'
+    | 'shopping-cart'
+    | 'receipt-text';
 }> = [
   { value: 'memberships', label: 'Overview', icon: 'info' },
   { value: 'participation', label: 'Market dates', icon: 'calendar-days' },
+  { value: 'invoices', label: 'Invoices', icon: 'receipt-text' },
   { value: 'listings', label: 'Listing approvals', icon: 'circle-check' },
   { value: 'offerings', label: 'Products by date', icon: 'shopping-cart' },
 ];
@@ -138,6 +158,7 @@ const tabHash: Record<Tab, string> = {
   participation: '#market-dates',
   listings: '#listings',
   offerings: '#products-by-date',
+  invoices: '#invoices',
 };
 function hashTab(): Tab | undefined {
   return (Object.keys(tabHash) as Tab[]).find(
@@ -411,6 +432,17 @@ function Relationship({
   const notesAllowed =
     !!service.phase14 &&
     service.context.permissions.includes('ReadOwnMarketApplications');
+  const flagApi = notesAllowed ? service.phase14?.vendorFlags : undefined;
+  const flagsRead = useCallback(() => flagApi!.list(), [flagApi]);
+  const flags = useRead(
+    `${service.readKey}:vendor-flags`,
+    flagsRead,
+    !!flagApi,
+  );
+  const vendorFlag = flags.data?.find(
+    (flag) => flag.subject === `vendor:${vendorId}`,
+  );
+  const vendorFlagStatus = vendorFlag?.status;
   const operationsRead = useCallback(
     () => service.phase14!.read('DIRECTORY'),
     [service],
@@ -419,6 +451,16 @@ function Relationship({
     `${service.readKey}:vendor-notes`,
     operationsRead,
     notesAllowed,
+    { retainPreviousData: true },
+  );
+  useRefreshBoothFeesOnFocus(operations.refresh, notesAllowed);
+  const automaticPayments =
+    notesAllowed &&
+    operations.data?.paymentArrangement?.arrangement === 'AUTOMATIC_PAYMENTS';
+  const paymentStatus = useMembershipPaymentStatus(
+    service.phase14,
+    member,
+    automaticPayments,
   );
   const row = operations.data
     ? vendorRows([member], operations.data).find(
@@ -428,6 +470,10 @@ function Relationship({
   const canNotes =
     notesAllowed &&
     mayMarketCommand(service.context, 'ManageOwnMarketApplications');
+  // Phase G.4: every booth and rental invoice for this vendor, across market dates.
+  const invoicesAllowed =
+    !!service.phase14 &&
+    service.context.permissions.includes('ReadOwnMarketBilling');
   const compliance = useVendorCompliance(
     `${service.readKey}:vendor:${vendorId}`,
     [vendorId],
@@ -463,18 +509,38 @@ function Relationship({
         label={`${member.vendor.name} sections`}
         value={tab}
         onChange={onTab}
-        items={tabs.map((item) => ({
-          value: item.value,
-          label: item.label,
-          href: `/market/vendors/memberships/${member.id}${tabHash[item.value]}`,
-          icon: <FarmstandIcon name={item.icon} />,
-        }))}
+        items={tabs
+          .filter((item) => item.value !== 'invoices' || invoicesAllowed)
+          .map((item) => ({
+            value: item.value,
+            label: item.label,
+            href: `/market/vendors/memberships/${member.id}${tabHash[item.value]}`,
+            icon: <FarmstandIcon name={item.icon} />,
+          }))}
         className="vendor-detail-menu"
       />
       <div className="vendor-detail-view" key={tab}>
         {tab === 'memberships' && (
           <div className="application-detail-columns">
             <div className="application-detail-main">
+              {notesAllowed &&
+                service.phase14 &&
+                operations.data?.paymentArrangement?.arrangement ===
+                  'AUTOMATIC_PAYMENTS' && (
+                  <MembershipBoothFees
+                    api={service.phase14}
+                    membership={member}
+                    directory={operations.data}
+                    canManage={canNotes}
+                    canCollectCards={service.context.permissions.includes(
+                      'ManageOwnMarketBilling',
+                    )}
+                    canReadInvoices={service.context.permissions.includes(
+                      'ReadOwnMarketBilling',
+                    )}
+                    onChanged={paymentStatus.refresh}
+                  />
+                )}
               <Panel
                 icon={{ farmstand: 'shield-check' }}
                 title="Document compliance"
@@ -567,6 +633,19 @@ function Relationship({
                       'Uses the market default'
                     )}
                   </Fact>
+                  {automaticPayments && (
+                    <Fact icon={{ farmstand: 'tag' }} label="Automatic payment">
+                      {paymentStatus.data?.membershipPaymentStatus ? (
+                        <MembershipPaymentStatusBadge
+                          status={paymentStatus.data.membershipPaymentStatus}
+                        />
+                      ) : paymentStatus.error ? (
+                        'Unavailable'
+                      ) : (
+                        'Loading…'
+                      )}
+                    </Fact>
+                  )}
                 </dl>
                 <p className="application-detail-note">
                   Business name, contact and profile are managed by the Vendor
@@ -784,9 +863,33 @@ function Relationship({
                 state={state}
                 refresh={refresh}
                 editable={canParticipation}
+                flagApi={flagApi}
+                flagStatus={vendorFlagStatus}
+                flagFinancial={vendorFlag?.financial}
+                canManageFlags={canNotes}
+                onFlagSaved={flags.refresh}
               />
             </div>
           </Panel>
+        )}
+        {tab === 'invoices' && invoicesAllowed && service.phase14 && (
+          <MembershipInvoices
+            api={service.phase14}
+            membership={member}
+            directory={operations.data}
+            canManage={mayMarketCommand(
+              service.context,
+              'ManageOwnMarketBilling',
+            )}
+            canCollectCards={service.context.permissions.includes(
+              'ManageOwnMarketBilling',
+            )}
+          />
+        )}
+        {tab === 'invoices' && !invoicesAllowed && (
+          <p className="application-detail-empty">
+            You do not have access to this vendor's invoices.
+          </p>
         )}
         {tab === 'offerings' && (
           <Panel icon={{ farmstand: 'shopping-cart' }} title="Products by date">
@@ -1051,12 +1154,16 @@ function Relationship({
         <VendorNotesDialog
           open
           vendorId={vendorId}
+          flagApi={flagApi}
           name={member.vendor.name}
           notes={row?.notes ?? ''}
           revision={row?.note?.revision}
           run={(command) => service.phase14!.command(command)}
           onClose={close}
-          onSaved={operations.refresh}
+          onSaved={() => {
+            operations.refresh();
+            flags.refresh();
+          }}
         />
       )}
     </>
@@ -1067,11 +1174,21 @@ function ParticipationPanel({
   state,
   refresh,
   editable,
+  flagApi,
+  flagStatus,
+  flagFinancial,
+  canManageFlags,
+  onFlagSaved,
 }: {
   service: MarketService;
   state: MarketRelationshipState;
   refresh: () => void;
   editable: boolean;
+  flagApi?: VendorFlagsApi;
+  flagStatus?: VendorFlagStatus;
+  flagFinancial?: FinancialTermsFlag | null;
+  canManageFlags: boolean;
+  onFlagSaved: () => void;
 }) {
   // The market-date period presets from Market Occurrences, plus a custom range.
   const [period, setPeriod] = useState('next-30');
@@ -1198,7 +1315,24 @@ function ParticipationPanel({
                 );
                 return (
                   <tr key={o.id}>
-                    <th scope="row">{date(o.startsAt, o.timezone)}</th>
+                    <th scope="row">
+                      {participation && (
+                        <VendorFlagControl
+                          compact
+                          api={flagApi}
+                          status={flagStatus}
+                          financial={flagFinancial}
+                          target={{
+                            kind: 'participation',
+                            id: Number(participation.id),
+                          }}
+                          name={state.membership.vendor.name}
+                          canManage={canManageFlags}
+                          onSaved={onFlagSaved}
+                        />
+                      )}
+                      {date(o.startsAt, o.timezone)}
+                    </th>
                     <td>
                       <Badge>
                         {participation?.status ?? 'not participating'}
@@ -1210,14 +1344,16 @@ function ParticipationPanel({
                       )}
                     </td>
                     <td>
-                      <FarmstandButton
-                        variant="secondary"
-                        aria-label={`Open ${date(o.startsAt, o.timezone)}`}
-                        onClick={() => setSelected(o.id)}
-                      >
-                        {editable ? 'Edit' : 'View'}
-                        <FarmstandIcon name="chevron-right" />
-                      </FarmstandButton>
+                      <div className="markets-row-actions">
+                        <FarmstandButton
+                          variant="secondary"
+                          aria-label={`Open ${date(o.startsAt, o.timezone)}`}
+                          onClick={() => setSelected(o.id)}
+                        >
+                          {editable ? 'Edit' : 'View'}
+                          <FarmstandIcon name="chevron-right" />
+                        </FarmstandButton>
+                      </div>
                     </td>
                   </tr>
                 );

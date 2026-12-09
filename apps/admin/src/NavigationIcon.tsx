@@ -29,6 +29,7 @@ const paths: Record<string, string> = {
 
   integrations: 'M8 3v5m8-5v5M5 8h14v3a7 7 0 0 1-7 7v3m0-3a7 7 0 0 1-7-7V8',
   email: 'M3 5h18v14H3V5Zm0 0 9 7 9-7',
+  assistant: 'M4 4h16v12H9l-5 4V4Zm4 6h.01M12 10h.01M16 10h.01',
 };
 export function NavigationIcon({ path }: { path: string }) {
   if (path === '/platform/stripe-connections')

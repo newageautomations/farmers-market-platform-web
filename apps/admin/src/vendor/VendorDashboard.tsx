@@ -53,6 +53,8 @@ import {
 } from './markets-data';
 import {
   applicationUrgencies,
+  financialAgreementUrgencies,
+  paymentSetupUrgencies,
   attendanceUrgencies,
   boothFeeUrgencies,
   customerActivity,
@@ -266,6 +268,14 @@ export function VendorDashboard({ service }: { service: VendorService }) {
         ...(documents.data ? documentUrgencies(documents.data, now) : []),
         ...(dates.data ? attendanceUrgencies(dates.data.dates, now) : []),
         ...boothFeeUrgencies(booths.data, dates.data?.dates ?? []),
+        ...financialAgreementUrgencies(
+          applications.data?.financialRequests ?? [],
+          applications.data?.vendorChannelId,
+        ),
+        ...paymentSetupUrgencies(
+          applications.data?.paymentSetupRequests ?? [],
+          applications.data?.vendorChannelId,
+        ),
         ...(applications.data
           ? applicationUrgencies([
               ...applications.data.items,

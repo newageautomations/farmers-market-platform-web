@@ -60,7 +60,11 @@
   --designer-line: #353a40;
   --designer-canvas: #2b3035;
   --designer-accent: color-mix(in oklab, var(--brand-primary), white 26%);
-  --designer-accent-soft: color-mix(in srgb, var(--brand-primary) 34%, transparent);
+  --designer-accent-soft: color-mix(
+    in srgb,
+    var(--brand-primary) 34%,
+    transparent
+  );
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -156,7 +160,15 @@
   line-height: 1.45;
   color: var(--designer-ink-muted);
 }
-.designer :is(.designer-tile, .designer-rail-item, .designer-menu-item, .layer-select, .designer-segmented button, .designer-section > summary):not(#legacy-ops):focus-visible {
+.designer
+  :is(
+    .designer-tile,
+    .designer-rail-item,
+    .designer-menu-item,
+    .layer-select,
+    .designer-segmented button,
+    .designer-section > summary
+  ):not(#legacy-ops):focus-visible {
   outline: 2px solid var(--designer-accent);
   outline-offset: 1px;
 }
@@ -311,7 +323,11 @@
   padding: 0.45rem 1rem;
   font-size: 0.8rem;
   color: var(--designer-ink);
-  background: color-mix(in srgb, var(--brand-primary) 30%, var(--designer-shell));
+  background: color-mix(
+    in srgb,
+    var(--brand-primary) 30%,
+    var(--designer-shell)
+  );
   border-bottom: 1px solid var(--designer-line);
 }
 .designer-notice svg {
@@ -654,7 +670,10 @@
   grid-template-columns: minmax(0, 1fr);
   gap: 0.25rem;
 }
-.designer-section .ops-field:has(> .field-title label[for]) > .field-title label {
+.designer-section
+  .ops-field:has(> .field-title label[for])
+  > .field-title
+  label {
   overflow-wrap: anywhere;
 }
 .designer-size {
@@ -1123,4 +1142,46 @@
       border-color 120ms,
       color 120ms;
   }
+}
+
+/* Design with AI drawer (LayoutAiDesigner). Arranges the shared conversation,
+   field and button components on the dark editor tokens; no new primitives. */
+.designer-drawer.is-wide {
+  width: 360px;
+}
+.designer-ai {
+  display: grid;
+  gap: 0.75rem;
+  --farmstand-border: var(--designer-line);
+}
+.designer-ai-intro,
+.designer-ai-status {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--designer-ink-muted);
+}
+.designer-ai-starters {
+  display: grid;
+  gap: 0.4rem;
+  margin-top: 0.6rem;
+}
+.designer-ai-reference {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0.6rem 0 0;
+  font-size: 0.8rem;
+  color: var(--designer-ink-muted);
+}
+.designer-ai-reference img {
+  width: 100%;
+  max-height: 180px;
+  object-fit: contain;
+  border: 1px solid var(--designer-line);
+  border-radius: 8px;
+  background: var(--designer-shell);
+}
+.designer-ai-chat {
+  display: grid;
+  gap: 0.75rem;
+  min-width: 0;
 }

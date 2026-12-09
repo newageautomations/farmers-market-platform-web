@@ -258,12 +258,6 @@
   border-radius: 8px;
   background: var(--order-soft);
 }
-.pickup-confirm {
-  display: flex;
-  align-items: start;
-  gap: 10px;
-  font-size: 14px;
-}
 .pickup-muted {
   color: var(--brand-muted);
   font-size: 13px;

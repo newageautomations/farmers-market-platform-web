@@ -176,13 +176,9 @@
   gap: 10px;
   margin: 4px 0 0;
 }
-/* In the booth panel and the Manage vendor dialog, the Additional rentals and
-   invoice disclosures keep DDN-03 behavior but take the closed geometry of
-   the page's Farmstand-adapted selects (40px, regular weight). */
-.market-assignments
-  .ops-day-card
-  :is(.assignment-rentals-more, .assignment-invoice)
-  > summary {
+/* The invoice disclosure keeps the closed geometry of the page's
+   Farmstand-adapted selects (40px, regular weight). */
+.market-assignments .ops-day-card .assignment-invoice > summary {
   min-height: 38px;
   padding: 0 0.75rem 0 0.7rem;
   font-weight: 400;

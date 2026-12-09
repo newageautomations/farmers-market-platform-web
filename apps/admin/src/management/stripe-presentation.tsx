@@ -11,7 +11,10 @@ const remediation: Record<string, string> = {
   LIVE_ACCOUNT_ACTIVATION_DISABLED:
     'Live account activation is unavailable in this phase.',
   CONFIGURATION_INCOMPATIBLE:
-    'This account must use the full Stripe Dashboard with Stripe collecting processing fees and payment losses. Ask support to review it.',
+    'Replace this connection by setting up Stripe Express.',
+  CONFIGURATION_UNKNOWN: 'Refresh to check the connection with Stripe.',
+  SHARED_ACCOUNT_UNAVAILABLE:
+    'Ask the owner of the shared Stripe account to check the connection, or disconnect and set up Stripe for this business.',
   ACCOUNT_STALE: 'Refresh status to retrieve current verification information.',
   ACCOUNT_RESTRICTED: 'Open Stripe to resolve the account restriction.',
   INFORMATION_REQUIRED:
@@ -63,9 +66,11 @@ export function StripeConnectionBadge({
 export function StripeStatusDetails({
   account,
   mode,
+  merchant = false,
 }: {
   account?: StripePaymentStatus | null;
   mode: 'TEST' | 'LIVE';
+  merchant?: boolean;
 }) {
   const charge = stripeReadiness(account, 'ACCEPT_DIRECT_CHARGE');
   const payout = stripeReadiness(account, 'RECEIVE_PAYOUT');
@@ -74,7 +79,7 @@ export function StripeStatusDetails({
     ...new Set([
       ...(charge?.reasons ?? []),
       ...(payout?.reasons ?? []),
-      ...(transfer?.reasons ?? []),
+      ...(merchant ? [] : (transfer?.reasons ?? [])),
     ]),
   ];
   return (
@@ -96,6 +101,12 @@ export function StripeStatusDetails({
               <dt>Account</dt>
               <dd>{account.accountReference}</dd>
             </div>
+            {account.shared && (
+              <div>
+                <dt>Account access</dt>
+                <dd>Managed by the business sharing it</dd>
+              </div>
+            )}
             <div>
               <dt>Verification</dt>
               <dd>{codeLabel(charge?.state ?? 'UNKNOWN')}</dd>
@@ -113,10 +124,8 @@ export function StripeStatusDetails({
               </dd>
             </div>
             <div>
-              <dt>Direct charge readiness</dt>
-              <dd>
-                {charge?.ready ? 'Provider requirements met' : 'Not ready'}
-              </dd>
+              <dt>Accept payments</dt>
+              <dd>{charge?.ready ? 'Ready' : 'Not ready'}</dd>
             </div>
             <div>
               <dt>Payouts</dt>
@@ -130,10 +139,12 @@ export function StripeStatusDetails({
               <dt>Payout readiness</dt>
               <dd>{payout?.ready ? 'Ready' : 'Not ready'}</dd>
             </div>
-            <div>
-              <dt>Transfer readiness</dt>
-              <dd>{transfer?.ready ? 'Ready' : 'Not ready'}</dd>
-            </div>
+            {!merchant && (
+              <div>
+                <dt>Transfer readiness</dt>
+                <dd>{transfer?.ready ? 'Ready' : 'Not ready'}</dd>
+              </div>
+            )}
             <div>
               <dt>Requirements</dt>
               <dd>
@@ -151,18 +162,22 @@ export function StripeStatusDetails({
                 <dd>{date(account.currentDeadline)}</dd>
               </div>
             )}
-            <div>
-              <dt>Card payments capability</dt>
-              <dd>{codeLabel(account.cardPayments ?? 'UNKNOWN')}</dd>
-            </div>
-            <div>
-              <dt>Transfers capability</dt>
-              <dd>{codeLabel(account.transfers ?? 'UNKNOWN')}</dd>
-            </div>
-            <div>
-              <dt>Legacy payments capability</dt>
-              <dd>{codeLabel(account.legacyPayments ?? 'UNKNOWN')}</dd>
-            </div>
+            {!merchant && (
+              <>
+                <div>
+                  <dt>Card payments capability</dt>
+                  <dd>{codeLabel(account.cardPayments ?? 'UNKNOWN')}</dd>
+                </div>
+                <div>
+                  <dt>Transfers capability</dt>
+                  <dd>{codeLabel(account.transfers ?? 'UNKNOWN')}</dd>
+                </div>
+                <div>
+                  <dt>Legacy payments capability</dt>
+                  <dd>{codeLabel(account.legacyPayments ?? 'UNKNOWN')}</dd>
+                </div>
+              </>
+            )}
           </>
         )}
       </dl>

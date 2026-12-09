@@ -1,3 +1,7 @@
+import type {
+  BoothPricingCategory,
+  FinancialTermsUpdateConfirmation,
+} from '@market/api';
 import { BoothSchedule } from './BoothSchedule';
 import { Attendance } from './Attendance';
 import { cardClassName } from '@market/ui/presentation';
@@ -21,9 +25,15 @@ import {
 } from '@market/ui';
 import { Applications } from './Applications';
 import { Rentals } from './Rentals';
+import { pricingChangeChecker } from './PricingUpdateConfirmation';
+import type { CreateBoothType } from './BoothPricing';
 import { Layouts, LayoutScreen } from './Layouts';
 import { OccurrenceLayoutScreen } from './OccurrenceLayoutActions';
-import { Assignments } from './Assignments';
+import {
+  AssignmentOperations,
+  AssignmentPricingApi,
+  Assignments,
+} from './Assignments';
 import { AssignmentsWorkspace } from './AssignmentsWorkspace';
 import { Billing } from './Billing';
 import { Control } from './common';
@@ -163,7 +173,14 @@ export function Phase14Routes({
     setError(null);
     try {
       const result = await api.command(command);
-      if (command.action !== 'PREVIEW_INVOICE_REFUND') read.refresh();
+      if (
+        ![
+          'PREVIEW_INVOICE_REFUND',
+          'PREVIEW_INVOICE_REMINDERS',
+          'QUEUE_INVOICE_REMINDERS',
+        ].includes(command.action)
+      )
+        read.refresh();
       return result;
     } catch (e) {
       setError(safeError(e));
@@ -188,6 +205,33 @@ export function Phase14Routes({
         )?.id ||
         data.occurrences[0]?.id ||
         0;
+  const checkPricing = pricingChangeChecker(api);
+  const createBoothType: CreateBoothType | undefined = can(
+    'ManageOwnMarketApplications',
+  )
+    ? Object.assign(
+        async (
+          details: Record<string, unknown>,
+          financialTermsUpdate?: FinancialTermsUpdateConfirmation,
+        ) => {
+          const saved = (await api.command({
+            action: 'SAVE_BOOTH_CATEGORY',
+            data: {
+              details,
+              ...(financialTermsUpdate && { financialTermsUpdate }),
+            },
+          })) as BoothPricingCategory;
+          read.refresh();
+          return saved;
+        },
+        {
+          checkPricing:
+            data.paymentArrangement?.arrangement === 'AUTOMATIC_PAYMENTS'
+              ? checkPricing
+              : undefined,
+        },
+      )
+    : undefined;
   const controls = (
     <fieldset className="ops-controls" disabled={pending || read.loading}>
       <legend className="sr-only">Market operation controls</legend>
@@ -219,11 +263,13 @@ export function Phase14Routes({
       {section === 'APPLICATIONS' && (
         <Applications
           api={api}
+          refreshArrangement={read.refresh}
           data={data}
           run={run}
           canManage={can('ManageOwnMarketApplications')}
           canConfirmDates={can('ManageOwnMarketAssignments')}
           canBilling={can('ManageOwnMarketBilling')}
+          canReadInvoices={can('ReadOwnMarketBilling')}
           canRequestDocuments={can('ManageOwnMarketMemberships')}
           view={
             segment === 'application-submissions' ? 'submissions' : 'templates'
@@ -236,6 +282,7 @@ export function Phase14Routes({
           data={data}
           media={rentalMedia}
           api={can('ReadOwnMarketAssignments') ? api : undefined}
+          checkPricing={checkPricing}
           run={async (command) => {
             const saved = await api.command(command);
             read.refresh();
@@ -243,12 +290,14 @@ export function Phase14Routes({
           }}
           canManage={can('ManageOwnMarketApplications')}
           view={path.endsWith('/new') ? 'add' : 'list'}
+          tab={path.endsWith('/booth-pricing') ? 'booth-pricing' : 'rentals'}
         />
       )}
       {section === 'LAYOUTS' &&
         (path.endsWith('/edit') ? (
           <LayoutScreen
             layoutId={Number(path.split('/')[3])}
+            createBoothType={createBoothType}
             data={data}
             run={run}
             canManage={can('ManageOwnMarketLayouts')}
@@ -266,6 +315,8 @@ export function Phase14Routes({
           key={active}
           data={data}
           run={run}
+          collectionApi={api}
+          refresh={read.refresh}
           canManage={can('ManageOwnMarketBilling')}
           error={error}
           occurrence={{
@@ -291,11 +342,20 @@ export function Phase14Routes({
         active > 0 &&
         api.attendance &&
         !path.endsWith('/edit-layout') && (
-          <Attendance key={active} api={api.attendance} occurrenceId={active} />
+          <Attendance
+            key={active}
+            api={api.attendance}
+            occurrenceId={active}
+            vendorFlags={
+              can('ReadOwnMarketApplications') ? api.vendorFlags : undefined
+            }
+            canManageFlags={can('ManageOwnMarketApplications')}
+          />
         )}
       {['DAY', 'ASSIGNMENTS'].includes(section) &&
         (path.endsWith('/edit-layout') ? (
           <OccurrenceLayoutScreen
+            createBoothType={createBoothType}
             data={data}
             occurrenceId={active}
             run={run}
@@ -330,6 +390,13 @@ export function Phase14Routes({
         ))}
     </fieldset>
   );
+  const scopedControls = (
+    <AssignmentPricingApi.Provider value={api}>
+      <AssignmentOperations.Provider value={{ error, refresh: read.refresh }}>
+        {controls}
+      </AssignmentOperations.Provider>
+    </AssignmentPricingApi.Provider>
+  );
   // Full-screen layout editors show their own saving state; in-flow status
   // above them would push the fixed-height workspace down.
   const editorRoute =
@@ -355,7 +422,7 @@ export function Phase14Routes({
       can('ReadOwnMarketAssignments') ? (
         <Tabs
           items={[
-            { label: 'Map and attendance', content: controls },
+            { label: 'Map and attendance', content: scopedControls },
             {
               label: 'Schedule',
               content:
@@ -371,7 +438,7 @@ export function Phase14Routes({
           onChange={setDayView}
         />
       ) : (
-        controls
+        scopedControls
       )}
     </div>
   );

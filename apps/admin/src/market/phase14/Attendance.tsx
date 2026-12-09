@@ -14,6 +14,7 @@ import type {
   AttendancePage,
   AttendanceRow,
   AttendanceStatus,
+  VendorFlagsApi,
 } from '@market/api';
 import { safeError } from '@market/api';
 import {
@@ -34,6 +35,7 @@ import {
 import { useRead } from '../../vendor/common';
 
 import { MarketDialog, date } from '../presentation';
+import { VendorFlagControl } from '../VendorFlags';
 import { FarmstandSearch } from '@market/ui/farmstand';
 
 export const attendanceLabels: Record<AttendanceStatus, string> = {
@@ -105,11 +107,15 @@ export function Attendance({
   occurrenceId,
   compact = false,
   canManage = true,
+  vendorFlags,
+  canManageFlags = false,
 }: {
   api: AttendanceApi;
   occurrenceId: number;
   compact?: boolean;
   canManage?: boolean;
+  vendorFlags?: VendorFlagsApi;
+  canManageFlags?: boolean;
 }) {
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState(''),
@@ -263,6 +269,8 @@ export function Attendance({
             <div>
               <AttendanceTable
                 loading={read.loading}
+                vendorFlags={vendorFlags}
+                canManageFlags={canManageFlags}
                 rows={compact ? matching.slice(skip, skip + 50) : matching}
                 onSelect={(r) => {
                   setPanelClosing(false);
@@ -384,13 +392,25 @@ function AttendanceTable({
   onSelect,
   onCheckIn,
   busy,
+  vendorFlags,
+  canManageFlags,
 }: {
   rows: AttendanceRow[];
   loading?: boolean;
   onSelect: (row: AttendanceRow) => void;
   onCheckIn?: (row: AttendanceRow) => void;
   busy?: boolean;
+  vendorFlags?: VendorFlagsApi;
+  canManageFlags: boolean;
 }) {
+  const flagsRead = useCallback(() => vendorFlags!.list(), [vendorFlags]);
+  const flags = useRead('attendance-vendor-flags', flagsRead, !!vendorFlags);
+  const flagBySubject = new Map(
+    flags.data?.map((item) => [item.subject, item.status]),
+  );
+  const financialBySubject = new Map(
+    flags.data?.map((item) => [item.subject, item.financial]),
+  );
   const [sort, setSort] = useState<{
     key: 'businessName' | 'booth';
     descending: boolean;
@@ -492,6 +512,30 @@ function AttendanceTable({
               }}
             >
               <td>
+                <VendorFlagControl
+                  compact
+                  api={vendorFlags}
+                  name={r.snapshot.businessName}
+                  canManage={canManageFlags}
+                  onSaved={flags.refresh}
+                  status={flagBySubject.get(
+                    r.vendorId
+                      ? `vendor:${r.vendorId}`
+                      : `directory:${r.directoryId}`,
+                  )}
+                  financial={
+                    r.vendorId
+                      ? financialBySubject.get(`vendor:${r.vendorId}`)
+                      : null
+                  }
+                  target={
+                    r.vendorId
+                      ? { kind: 'vendor', id: r.vendorId }
+                      : r.directoryId
+                        ? { kind: 'directory', id: r.directoryId }
+                        : undefined
+                  }
+                />
                 <Button variant="tertiary" onClick={() => onSelect(r)}>
                   {r.snapshot.businessName}
                 </Button>

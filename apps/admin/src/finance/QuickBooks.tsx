@@ -4,7 +4,6 @@ import {
   Alert,
   Badge,
   Card,
-  Checkbox,
   DataTable,
   Dialog,
   Field,
@@ -13,6 +12,7 @@ import {
   Dropdown,
   InlineSkeleton,
   LoadingSkeleton,
+  CheckboxOption,
 } from '@market/ui';
 import { disclosureClassName } from '@market/ui/presentation';
 import { FarmstandButton as Button } from '@market/ui/farmstand';
@@ -292,30 +292,29 @@ export function QuickBooks({
             Learn how automatic sync works
           </Button>
         </p>
-        <label htmlFor="qbo-automatic">
-          <Checkbox
-            id="qbo-automatic"
-            role="switch"
-            aria-label="Automatic Synchronization"
-            checked={status.data?.automation?.enabled ?? false}
-            disabled={busy || !status.data}
-            onChange={(e) =>
-              void action(async () => {
-                if (!e.target.checked) {
-                  await api.automation({ enabled: false });
-                  setNotice(
-                    'Automatic synchronization is off. Manual preview and sync remain available. An in-progress operation may finish or require reconciliation.',
-                  );
-                  status.refresh();
-                } else {
-                  setAutoAcknowledged(false);
-                  setAutoProposal(await api.prepareAutomation());
-                }
-              })
-            }
-          />
+        <CheckboxOption
+          id="qbo-automatic"
+          role="switch"
+          aria-label="Automatic Synchronization"
+          checked={status.data?.automation?.enabled ?? false}
+          disabled={busy || !status.data}
+          onChange={(e) =>
+            void action(async () => {
+              if (!e.target.checked) {
+                await api.automation({ enabled: false });
+                setNotice(
+                  'Automatic synchronization is off. Manual preview and sync remain available. An in-progress operation may finish or require reconciliation.',
+                );
+                status.refresh();
+              } else {
+                setAutoAcknowledged(false);
+                setAutoProposal(await api.prepareAutomation());
+              }
+            })
+          }
+        >
           Automatic Synchronization
-        </label>
+        </CheckboxOption>
         {status.data && automaticSyncNotice(status.data) && (
           <Alert severity="info">{automaticSyncNotice(status.data)}</Alert>
         )}
@@ -426,17 +425,17 @@ export function QuickBooks({
             automatically imported. Re-enabling establishes a new boundary, so
             activity completed while off stays in the manual workflow.
           </p>
-          <label htmlFor="qbo-duplicate-ack">
-            <Checkbox
-              id="qbo-duplicate-ack"
-              checked={autoAcknowledged}
-              onChange={(e) => setAutoAcknowledged(e.target.checked)}
-            />
+          <CheckboxOption
+            long
+            id="qbo-duplicate-ack"
+            checked={autoAcknowledged}
+            onChange={(e) => setAutoAcknowledged(e.target.checked)}
+          >
             I understand that if Square, Clover, Stripe, or another service
             already synchronizes these transactions to QuickBooks, enabling this
             feature may create duplicate accounting entries. I have reviewed
             which sources Farmers Market Platform will synchronize.
-          </label>
+          </CheckboxOption>
           <div className="actions">
             <Button disabled={busy} onClick={() => setAutoProposal(null)}>
               Cancel
@@ -583,18 +582,17 @@ export function QuickBooks({
                 production-cost estimates are never exported. Expense payment
                 account must represent how the recorded expenses were paid.
               </p>
-              <label htmlFor="qbo-activate">
-                <Checkbox
-                  id="qbo-activate"
-                  aria-label="Activate sandbox exports"
-                  checked={settings.active}
-                  disabled={busy}
-                  onChange={(e) =>
-                    edit({ ...settings, active: e.target.checked })
-                  }
-                />
+              <CheckboxOption
+                id="qbo-activate"
+                aria-label="Activate sandbox exports"
+                checked={settings.active}
+                disabled={busy}
+                onChange={(e) =>
+                  edit({ ...settings, active: e.target.checked })
+                }
+              >
                 Activate sandbox exports
-              </label>
+              </CheckboxOption>
               <Button
                 disabled={busy}
                 onClick={() =>

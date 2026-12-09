@@ -520,6 +520,8 @@
   padding: 6px 8px;
   border-radius: 8px;
   font-size: 14px;
+  /* Below the app-wide 600 label weight, so a checked row reads as bolder. */
+  font-weight: 500;
   line-height: 1.35;
   cursor: pointer;
   transition: background-color 150ms ease;
@@ -530,9 +532,38 @@
 .notification-option.ops-check:has(input:checked) {
   font-weight: 600;
 }
+/* A read-only row (for example, without manage permission) neither tints nor
+   offers a pointer. */
+.notification-option.ops-check:has(input:disabled) {
+  cursor: default;
+}
+.notification-option.ops-check:has(input:disabled):hover {
+  background: transparent;
+}
+.notification-option.ops-check input[type='checkbox']:disabled {
+  cursor: default;
+}
+/* CheckboxOption `long`: consent or multi-line text. The box lines up with the
+   first line, and ticking does not bold (and re-wrap) the paragraph. */
+.notification-option-long.notification-option.ops-check {
+  align-items: flex-start;
+}
+.notification-option-long.notification-option.ops-check > input {
+  margin-block: 0;
+}
+.notification-option-long.notification-option.ops-check:has(input:checked) {
+  font-weight: 500;
+}
 .notification-option input[type='checkbox'] {
   cursor: pointer;
   transition: transform 120ms ease;
+}
+/* Same 20px box on every page; `.market-workspace input[type='checkbox']`
+   otherwise resets the width to auto (a 13x20 box). */
+.notification-option.ops-check > input[type='checkbox'] {
+  flex: none;
+  width: 20px;
+  height: 20px;
 }
 .notification-option:hover input[type='checkbox']:not(:disabled) {
   transform: scale(1.08);

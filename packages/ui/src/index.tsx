@@ -28,6 +28,7 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  type ChangeEvent,
   type ComponentProps,
   type ReactNode,
 } from 'react';
@@ -196,6 +197,65 @@ export function SelectField({
 export const Checkbox = (props: Omit<ComponentProps<'input'>, 'type'>) => (
   <input {...props} type="checkbox" />
 );
+/** Replays the check animation on each user change, never on first render. */
+export function replayCheck(event: ChangeEvent<HTMLInputElement>) {
+  const input = event.currentTarget;
+  input.classList.remove('is-toggled');
+  void input.offsetWidth;
+  input.classList.add('is-toggled');
+}
+/**
+ * The approved labelled checkbox row (CHK, 2026-12-06): the native box and its
+ * text sit together, the row tints on hover and the box pops after a user
+ * change. Styles are `.notification-option.ops-check` in
+ * `@market/ui/notifications.css`, which AdminShell loads. Every native input
+ * prop (`name`, `value`, `defaultChecked`, `required`, `disabled`, `role`,
+ * `aria-*`) reaches the input unchanged. `long` aligns the box with the first
+ * line of consent or multi-line text and keeps the text weight steady.
+ */
+export function CheckboxOption({
+  children,
+  info,
+  long = false,
+  className = '',
+  onChange,
+  ...props
+}: Omit<ComponentProps<'input'>, 'type' | 'children'> & {
+  children: ReactNode;
+  info?: string;
+  long?: boolean;
+}) {
+  const row = (
+    <label
+      className={[
+        'ops-check notification-option',
+        long ? 'notification-option-long' : '',
+        className,
+      ]
+        .filter(Boolean)
+        .join(' ')}
+    >
+      <Checkbox
+        {...props}
+        onChange={(event) => {
+          replayCheck(event);
+          onChange?.(event);
+        }}
+      />
+      <span>{children}</span>
+    </label>
+  );
+  if (!info) return row;
+  return (
+    <div className="ops-check">
+      {row}
+      <InfoTip
+        label={typeof children === 'string' ? children : 'More information'}
+        text={info}
+      />
+    </div>
+  );
+}
 export const Radio = (props: Omit<ComponentProps<'input'>, 'type'>) => (
   <input {...props} type="radio" />
 );
@@ -958,6 +1018,7 @@ export * from './map/model';
 export * from './map/assets';
 export * from './map/visuals';
 export * from './map/smart-design';
+export * from './map/ai-recipe';
 export { ApplicationFields } from './ApplicationFields';
 export {
   ApplicationAcknowledgement,
@@ -979,5 +1040,21 @@ export {
   applicationStatusLabel,
 } from './ApplicantApplications';
 export { ApplicationOnboarding } from './ApplicationOnboarding';
+export {
+  BoothCategoryChoice,
+  FinancialAcceptanceCheck,
+  FinancialAgreementDropdown,
+  FinancialTermsChanges,
+  FinancialTermsSummary,
+  formatMinorUnits,
+} from './FinancialTerms';
+export {
+  BoothCardAuthorizationDialog,
+  boothCardDevelopmentNote,
+  boothCardError,
+  type BoothCardOffer,
+  type BoothCardResult,
+  type BoothCardSetup,
+} from './BoothCardAuthorization';
 
 export * from './ApplicationInformation';

@@ -119,10 +119,14 @@ export function transport<K extends ApiKind>(
                       'ONBOARDING_CREATION_REVIEW_REQUIRED',
                       'ONBOARDING_STATE_EXPIRED_OR_USED',
                       'ONBOARDING_ACCOUNT_CHANGED',
+                      'STRIPE_DASHBOARD_UNAVAILABLE',
+                      'STRIPE_SHARED_ACCOUNT_MANAGED_BY_SOURCE',
+                      'STRIPE_SHARED_ACCOUNT_REATTACH_UNAVAILABLE',
                       'STRIPE_PLATFORM_MISMATCH',
                       'OAUTH_RECONCILIATION_REQUIRED',
                       'OAUTH_STATE_ALREADY_USED',
                       'OAUTH_STATE_EXPIRED',
+                      'CHECKOUT_CONTACT_UNAVAILABLE',
                       'VENDOR_PICKUP_COVERAGE_REQUIRED',
                       'INVALID_REWARD_FIELD',
                       'INVALID_REWARD_CONFIGURATION',
@@ -150,6 +154,15 @@ export function transport<K extends ApiKind>(
               ext.applicationMessage.length <= 240
             )
               error.message = ext.applicationMessage;
+            if (
+              code === 'INVOICE_RECONCILIATION_REQUIRED' &&
+              ext &&
+              typeof ext === 'object' &&
+              'reasonMessage' in ext &&
+              typeof ext.reasonMessage === 'string' &&
+              ext.reasonMessage.length <= 240
+            )
+              error.reasonMessage = ext.reasonMessage;
             throw error;
           }
           if (!response.ok) throw backendError(undefined, response.status);

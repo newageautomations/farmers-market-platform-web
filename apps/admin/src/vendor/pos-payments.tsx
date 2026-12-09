@@ -17,7 +17,6 @@ import {
   Badge,
   Button,
   Card,
-  Checkbox,
   Dialog,
   Field,
   Input,
@@ -26,6 +25,7 @@ import {
   Textarea,
   buttonClassName,
   LoadingSkeleton,
+  CheckboxOption,
 } from '@market/ui';
 import { RouteLink } from './common';
 import './pos.css';
@@ -1158,22 +1158,20 @@ export function PosRefundDialog({
           {sale.units
             .filter((u) => !u.reserved)
             .map((u, index) => (
-              <label key={u.id}>
-                <Checkbox
-                  checked={selected.includes(u.id)}
-                  onChange={(e) =>
-                    setSelected((v) =>
-                      e.target.checked
-                        ? [...v, u.id]
-                        : v.filter((id) => id !== u.id),
-                    )
-                  }
-                />
-                <span>
-                  {sale.items.find((l) => l.id === u.lineId)?.name ?? 'Item'},
-                  unit {index + 1} · {money(u.amount)}
-                </span>
-              </label>
+              <CheckboxOption
+                key={u.id}
+                checked={selected.includes(u.id)}
+                onChange={(e) =>
+                  setSelected((v) =>
+                    e.target.checked
+                      ? [...v, u.id]
+                      : v.filter((id) => id !== u.id),
+                  )
+                }
+              >
+                {sale.items.find((l) => l.id === u.lineId)?.name ?? 'Item'},
+                unit {index + 1} · {money(u.amount)}
+              </CheckboxOption>
             ))}
         </fieldset>
         <p className="pos-payment-amount">Refund amount: {money(amount)}</p>
@@ -1188,15 +1186,14 @@ export function PosRefundDialog({
           />
         </Field>
         {sale.method === 'CASH' ? (
-          <label className="pos-cash-return" htmlFor="pos-cash-returned">
-            <Checkbox
-              id="pos-cash-returned"
-              checked={returned}
-              disabled={busy || interrupted}
-              onChange={(e) => setReturned(e.target.checked)}
-            />
-            <span>I have returned this cash to the customer.</span>
-          </label>
+          <CheckboxOption
+            id="pos-cash-returned"
+            checked={returned}
+            disabled={busy || interrupted}
+            onChange={(e) => setReturned(e.target.checked)}
+          >
+            I have returned this cash to the customer.
+          </CheckboxOption>
         ) : sale.method === 'SIMULATED' ? (
           <SelectField
             id="pos-refund-outcome"

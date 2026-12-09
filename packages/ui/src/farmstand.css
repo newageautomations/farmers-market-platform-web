@@ -453,6 +453,14 @@
   --farmstand-icon-width: 13px;
   --farmstand-icon-source: url('./assets/farmstand/arrow-right.svg');
 }
+.farmstand-icon-flag {
+  --farmstand-icon-width: 16px;
+  --farmstand-icon-source: url('./assets/farmstand/flag.svg');
+}
+.farmstand-icon-flag-filled {
+  --farmstand-icon-width: 16px;
+  --farmstand-icon-source: url('./assets/farmstand/flag-filled.svg');
+}
 .farmstand-icon-triangle-alert {
   --farmstand-icon-width: 18px;
   --farmstand-icon-source: url('./assets/farmstand/triangle-alert.svg');

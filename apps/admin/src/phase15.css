@@ -57,9 +57,6 @@
   gap: 0.4rem;
   align-items: center;
 }
-.market-toggle > .market-toggle {
-  margin: 0;
-}
 .admin-content .form-grid .field,
 .admin-content .form-grid .ops-field {
   margin-block: 0;

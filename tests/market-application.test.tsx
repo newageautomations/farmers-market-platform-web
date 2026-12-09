@@ -9,13 +9,33 @@ import {
 import userEvent from '@testing-library/user-event';
 import {
   applicationAcknowledgementVersion,
+  type FinancialQuote,
   type PublicApplication,
 } from '@market/api';
 import { MarketApplication } from '../apps/storefront/src/components/MarketApplication';
+import { terms } from './fixtures/per-unit-terms';
+
+const stripe = vi.hoisted(() => ({
+  confirmCardSetup: vi.fn(async () => ({})),
+}));
+vi.mock('@market/ui/stripe-card', () => ({
+  loadStripeSdk: async () => () => ({
+    confirmCardSetup: stripe.confirmCardSetup,
+    elements: () => ({
+      create: () => ({
+        mount: () => undefined,
+        destroy: () => undefined,
+        on: (_event: string, changed: (event: { complete: boolean }) => void) =>
+          changed({ complete: true }),
+      }),
+    }),
+  }),
+}));
 
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
+  stripe.confirmCardSetup.mockClear();
   sessionStorage.clear();
 });
 const application: PublicApplication = {
@@ -73,6 +93,301 @@ const application: PublicApplication = {
 };
 
 const anonymous = (url: unknown) => url === '/api/application-applicant';
+
+const applicantProfile = {
+  authenticated: true,
+  principalId: '7',
+  profile: { email: 'owner@test.invalid' },
+  vendors: [{ id: 2, name: 'Hill Country Greens', channelId: '35' }],
+};
+const automaticApplication: PublicApplication = {
+  ...application,
+  paymentArrangementVersion: 1,
+  financialOffer: {
+    categories: [
+      {
+        id: 1,
+        name: 'Standard',
+        description: '',
+        priceMinor: 4000,
+        currency: 'USD',
+        pricingBasis: 'PER_OCCURRENCE',
+        spaceRequirements: '',
+        widthFeet: null,
+        depthFeet: null,
+      },
+    ],
+    paymentTerms: terms.payment.terms,
+    dueDays: terms.payment.dueDays,
+    cancellationTerms: terms.cancellation.terms,
+    refundTerms: terms.cancellation.refundTerms,
+    acceptance: terms.acceptance,
+  },
+};
+const applicationQuote = {
+  terms: { ...terms, transition: undefined, paymentArrangementVersion: 1 },
+  contentHash: 'reviewed-terms',
+  acceptance: 'OWNER',
+} satisfies FinancialQuote;
+const paymentOffer = {
+  canAuthorize: true,
+  agreementHash: applicationQuote.contentHash,
+  consentHash: 'card-consent',
+  disclosure: 'I authorize the market to collect eligible fees on my card.',
+  cardHolderConfirmation: 'I am authorized to use this card.',
+};
+const maskedCard = { brand: 'visa', last4: '4242' };
+
+function mockOwnerApplication(
+  paymentCommand: (action: string) => Response = (action) => {
+    throw new Error(`Unexpected applicant action ${action}`);
+  },
+) {
+  return vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, init) => {
+    if (url === '/api/application-applicant')
+      return Response.json(applicantProfile);
+    if (url === '/api/application-progress')
+      return new Response(null, { status: 204 });
+    if (url === '/api/market-application-quote')
+      return Response.json(applicationQuote);
+    if (url === '/api/applicant-applications')
+      return paymentCommand(JSON.parse(String(init?.body)).action);
+    if (url === '/api/market-application')
+      return Response.json({ submitted: true, submissionId: 42 });
+    throw new Error(`Unexpected request ${url}`);
+  });
+}
+
+async function completeOwnerPreferences(
+  user: ReturnType<typeof userEvent.setup>,
+) {
+  await user.click(await screen.findByLabelText(/Town square/));
+  await user.click(screen.getByRole('button', { name: 'Next' }));
+  await user.click(screen.getByLabelText('Produce'));
+}
+
+async function reviewAutomaticTerms(user: ReturnType<typeof userEvent.setup>) {
+  await completeOwnerPreferences(user);
+  await user.click(screen.getByRole('button', { name: 'Next' }));
+  expect(screen.getByRole('heading', { name: 'Booth & fees' })).toBeVisible();
+  await user.click(screen.getByRole('radio', { name: /Standard/ }));
+  await user.click(await screen.findByText('Fees & Taxes', { exact: true }));
+  expect(screen.getByText('Community table', { exact: true })).toBeVisible();
+  expect(screen.getByText('Table', { exact: true })).toBeVisible();
+  await user.click(
+    screen.getByRole('checkbox', { name: terms.acceptance.feesText }),
+  );
+  await user.click(screen.getByText('Terms & Conditions', { exact: true }));
+  await user.click(
+    screen.getByRole('checkbox', { name: terms.acceptance.text }),
+  );
+  await user.click(screen.getByRole('checkbox', { name: /I confirm/ }));
+  return screen.getByRole('button', { name: 'Submit application' });
+}
+
+async function consentToCard(user: ReturnType<typeof userEvent.setup>) {
+  const dialog = within(screen.getByRole('dialog'));
+  await user.click(
+    dialog.getByRole('checkbox', { name: paymentOffer.disclosure }),
+  );
+  await user.click(
+    dialog.getByRole('checkbox', { name: paymentOffer.cardHolderConfirmation }),
+  );
+  return dialog;
+}
+
+it('authorizes a new card on v5 Booth & fees before submitting the application', async () => {
+  let finishAttempts = 0;
+  const command = vi.fn((action: string) => {
+    if (action === 'APPLICATION_PAYMENT_OFFER')
+      return Response.json(paymentOffer);
+    if (action === 'APPLICATION_PAYMENT_START')
+      return Response.json({
+        status: 'IN_PROGRESS',
+        attemptId: 'new-card-attempt',
+        clientSecret: 'test-setup-secret',
+        publishableKey: 'pk_test_fixture',
+        connectedAccount: 'acct_fixture',
+      });
+    if (action === 'APPLICATION_PAYMENT_FINISH')
+      return Response.json(
+        ++finishAttempts === 1
+          ? { status: 'REQUIRES_ACTION' }
+          : { status: 'VERIFIED', card: maskedCard },
+      );
+    throw new Error(action);
+  });
+  const fetcher = mockOwnerApplication(command);
+  const user = userEvent.setup();
+  render(<MarketApplication application={automaticApplication} />);
+
+  const submit = await reviewAutomaticTerms(user);
+  const payment = within(
+    await screen.findByRole('region', { name: 'Payment method' }),
+  );
+  const authorize = await payment.findByRole('button', {
+    name: 'Authorize payment method',
+  });
+  expect(submit).toBeDisabled();
+  await user.click(submit);
+  fireEvent.submit(screen.getByRole('form', { name: 'Booth & fees' }));
+  expect(fetcher).not.toHaveBeenCalledWith(
+    '/api/market-application',
+    expect.anything(),
+  );
+
+  await user.click(authorize);
+  const dialog = await consentToCard(user);
+  await user.click(
+    dialog.getByRole('button', { name: 'Continue to secure card entry' }),
+  );
+  expect(await dialog.findByLabelText('Secure card details')).toBeVisible();
+  const saveCard = dialog.getByRole('button', {
+    name: 'Save and authorize card',
+  });
+  await waitFor(() => expect(saveCard).toBeEnabled());
+  await user.click(saveCard);
+  expect(await dialog.findByRole('status')).toHaveTextContent(
+    /authentication and try again/,
+  );
+  expect(submit).toBeDisabled();
+  expect(saveCard).toBeEnabled();
+  await user.click(saveCard);
+  expect(
+    await screen.findByText(/Card authorized: visa ending in 4242/),
+  ).toBeVisible();
+  expect(submit).toBeEnabled();
+  await user.click(submit);
+  expect(
+    await screen.findByRole('heading', { name: 'Application submitted' }),
+  ).toBeVisible();
+  expect(
+    screen.getByText(
+      /Your payment method was authorized. No payment was taken./,
+    ),
+  ).toBeVisible();
+  const request = fetcher.mock.calls.find(
+    ([url]) => url === '/api/market-application',
+  );
+  const payload = JSON.parse(String(request?.[1]?.body));
+  const cardCommands = fetcher.mock.calls
+    .filter(([url]) => url === '/api/applicant-applications')
+    .map(([, init]) => JSON.parse(String(init?.body)));
+  expect(payload).toMatchObject({
+    idempotencyKey: cardCommands[0].input.submissionKey,
+    occurrenceIds: [1],
+    financial: {
+      categoryId: 1,
+      accept: true,
+      feesAccepted: true,
+      termsAccepted: true,
+      acceptanceVersion: terms.acceptance.version,
+      offerHash: applicationQuote.contentHash,
+      paymentSetupId: 'new-card-attempt',
+    },
+  });
+  expect(cardCommands[1]).toMatchObject({
+    action: 'APPLICATION_PAYMENT_START',
+    input: {
+      agreementHash: paymentOffer.agreementHash,
+      consentHash: paymentOffer.consentHash,
+      authorize: true,
+      cardHolder: true,
+    },
+  });
+});
+
+it('can retry loading payment setup and authorize a saved card without card entry', async () => {
+  let loadAttempts = 0;
+  const command = vi.fn((action: string) => {
+    if (action === 'APPLICATION_PAYMENT_OFFER')
+      return ++loadAttempts === 1
+        ? Response.json(
+            { code: 'BOOTH_CARD_SETUP_UNAVAILABLE' },
+            { status: 400 },
+          )
+        : Response.json({ ...paymentOffer, reusableCard: maskedCard });
+    if (action === 'APPLICATION_PAYMENT_RENEW')
+      return Response.json({
+        status: 'VERIFIED',
+        attemptId: 'saved-card-attempt',
+        card: maskedCard,
+      });
+    throw new Error(action);
+  });
+  const fetcher = mockOwnerApplication(command);
+  const user = userEvent.setup();
+  render(<MarketApplication application={automaticApplication} />);
+
+  const submit = await reviewAutomaticTerms(user);
+  expect(
+    await screen.findByText(
+      'This market cannot save a payment method right now.',
+    ),
+  ).toBeVisible();
+  expect(submit).toBeDisabled();
+  await user.click(screen.getByRole('button', { name: 'Retry payment setup' }));
+  await user.click(
+    await screen.findByRole('button', {
+      name: 'Use saved visa card ending in 4242',
+    }),
+  );
+  const dialog = await consentToCard(user);
+  await user.click(
+    dialog.getByRole('button', { name: 'Renew with saved card' }),
+  );
+  expect(
+    await screen.findByText(/Card authorized: visa ending in 4242/),
+  ).toBeVisible();
+  expect(command.mock.calls.map(([action]) => action)).toEqual([
+    'APPLICATION_PAYMENT_OFFER',
+    'APPLICATION_PAYMENT_OFFER',
+    'APPLICATION_PAYMENT_RENEW',
+  ]);
+  expect(stripe.confirmCardSetup).not.toHaveBeenCalled();
+  await user.click(submit);
+  expect(
+    await screen.findByRole('heading', { name: 'Application submitted' }),
+  ).toBeVisible();
+  const request = fetcher.mock.calls.find(
+    ([url]) => url === '/api/market-application',
+  );
+  expect(JSON.parse(String(request?.[1]?.body)).financial.paymentSetupId).toBe(
+    'saved-card-attempt',
+  );
+});
+
+it('submits a manual-invoicing application with no card requirement', async () => {
+  const fetcher = mockOwnerApplication();
+  const user = userEvent.setup();
+  render(
+    <MarketApplication
+      application={{
+        ...application,
+        financialOffer: null,
+        paymentArrangementVersion: 0,
+      }}
+    />,
+  );
+
+  await completeOwnerPreferences(user);
+  expect(
+    screen.queryByRole('region', { name: 'Payment method' }),
+  ).not.toBeInTheDocument();
+  await submitApplication(user);
+  expect(
+    await screen.findByRole('heading', { name: 'Application submitted' }),
+  ).toBeVisible();
+  expect(fetcher.mock.calls.map(([url]) => url)).not.toContain(
+    '/api/applicant-applications',
+  );
+  const request = fetcher.mock.calls.find(
+    ([url]) => url === '/api/market-application',
+  );
+  expect(JSON.parse(String(request?.[1]?.body))).not.toHaveProperty(
+    'financial',
+  );
+});
 
 /** Answers the account question with No and moves past the market dates. */
 async function continueWithoutAccount(
@@ -235,9 +550,14 @@ it('shows requested documents outside the answers form', async () => {
   });
   expect(documents).toHaveTextContent('Liability insurance');
   expect(documents.closest('form')).toBeNull();
+  // Submit stays unavailable until everything required is done.
+  const submit = screen.getByRole('button', { name: 'Submit application' });
+  expect(submit).toBeDisabled();
   expect(
-    screen.getByRole('button', { name: 'Submit application' }),
-  ).toBeEnabled();
+    screen.getByText(/To submit, complete: the confirmation above/),
+  ).toBeInTheDocument();
+  await user.click(screen.getByRole('checkbox', { name: /I confirm/ }));
+  expect(submit).toBeEnabled();
 });
 
 it('prevents duplicate pending requests', async () => {
@@ -606,3 +926,79 @@ it('offers account creation on the Documents step to applicants without an accou
     ),
   );
 });
+
+it.each([
+  ['Missing', false],
+  ['Pending review', true],
+  ['Not yet valid', true],
+])(
+  'holds Submit for a blocking document only when it is certainly not shared: %s',
+  async (status, submittable) => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
+      if (url === '/api/application-applicant')
+        return new Response(
+          JSON.stringify({
+            authenticated: true,
+            principalId: '7',
+            profile: { email: 'vendor@example.test' },
+            vendors: [{ id: 4, name: 'Verified Orchard', channelId: '35' }],
+          }),
+        );
+      if (url === '/api/application-documents')
+        return new Response(
+          JSON.stringify({
+            documents: [],
+            total: 0,
+            requirements: [],
+            vendors: [],
+            categories: [],
+            requests: [
+              {
+                id: 'request-1',
+                requirement_id: 'insurance',
+                title: 'Liability insurance',
+                waived: false,
+                status,
+                expiration: null,
+                reviews: [],
+              },
+            ],
+          }),
+        );
+      return new Response(null, { status: 204 });
+    });
+    const user = userEvent.setup();
+    render(
+      <MarketApplication
+        application={{
+          ...application,
+          documentRequirements: [
+            {
+              id: 'insurance',
+              title: 'Liability insurance',
+              instructions: 'Upload your certificate.',
+              required: true,
+              submission_blocking: true,
+            },
+          ],
+        }}
+      />,
+    );
+    await user.click(await screen.findByLabelText(/Town square/));
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    await user.click(screen.getByLabelText('Produce'));
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    await screen.findByText(status);
+    await user.click(screen.getByRole('checkbox', { name: /I confirm/ }));
+    const submit = screen.getByRole('button', { name: 'Submit application' });
+    if (submittable) await waitFor(() => expect(submit).toBeEnabled());
+    else {
+      expect(submit).toBeDisabled();
+      expect(
+        screen.getByText(
+          'To submit, complete: documents required before submitting.',
+        ),
+      ).toBeInTheDocument();
+    }
+  },
+);

@@ -6,7 +6,12 @@ import { Panel } from '../vendor/application-detail';
 import type { MarketService } from './service';
 import { go, ReadState, useRead } from './common';
 import { OccurrenceLayoutActions } from './phase14/OccurrenceLayoutActions';
-import { BoothAssignmentDialog, boothStatus } from './phase14/Assignments';
+import {
+  AssignmentOperations,
+  AssignmentPricingApi,
+  BoothAssignmentDialog,
+  boothStatus,
+} from './phase14/Assignments';
 import { CompactLabel } from './mobile';
 
 export function OccurrenceMap({
@@ -157,20 +162,27 @@ export function OccurrenceMap({
         )}
       </div>
       {data && selected && (
-        <BoothAssignmentDialog
-          key={selected}
-          data={data}
-          occurrenceId={Number(occurrenceId)}
-          elementId={selected}
-          run={run}
-          canAssign={canAssign}
-          canDay={false}
-          canBill={service.context.permissions.includes(
-            'ManageOwnMarketBilling',
-          )}
-          commandError={error}
-          onClose={() => setSelected('')}
-        />
+        // The assignment dialog reads its saved-card collection API and data refresh from these, as on the Assignments page.
+        <AssignmentPricingApi.Provider value={service.phase14 ?? null}>
+          <AssignmentOperations.Provider
+            value={{ error, refresh: state.refresh }}
+          >
+            <BoothAssignmentDialog
+              key={selected}
+              data={data}
+              occurrenceId={Number(occurrenceId)}
+              elementId={selected}
+              run={run}
+              canAssign={canAssign}
+              canDay={false}
+              canBill={service.context.permissions.includes(
+                'ManageOwnMarketBilling',
+              )}
+              commandError={error}
+              onClose={() => setSelected('')}
+            />
+          </AssignmentOperations.Provider>
+        </AssignmentPricingApi.Provider>
       )}
     </Panel>
   );

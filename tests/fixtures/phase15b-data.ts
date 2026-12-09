@@ -152,3 +152,11 @@ export const boothData: MarketOperationsData = {
   rentals: [],
   allocations: [],
 };
+
+export function boothTypeFixture(id = 41, name = 'Standard', priceMinor = 4000): import('@market/api').BoothPricingCategory {
+  return {
+    id, name, priceMinor, revision: 1, currency: 'USD', description: 'Shaded footprint',
+    pricingBasis: 'PER_OCCURRENCE', spaceRequirements: '', widthFeet: 10, depthFeet: 10,
+    status: 'ACTIVE', sortOrder: id, retiredAt: null,
+  };
+}

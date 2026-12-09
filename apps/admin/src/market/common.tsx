@@ -17,9 +17,7 @@ import {
 } from '@market/api';
 import {
   Button,
-  Checkbox,
   Field,
-  Input,
   Select,
   SelectField as SharedSelectField,
   InfoTip,
@@ -27,6 +25,7 @@ import {
   Spinner,
   LoadingSkeleton,
   type SkeletonVariant,
+  CheckboxOption,
 } from '@market/ui';
 import { localParts, localToInstant, TimezoneField } from './timezones';
 import { clockTime, friendlyLabel, statusTone } from './presentation';
@@ -139,16 +138,15 @@ export function Toggle({
   const id = useId();
   return (
     <div className="market-toggle">
-      <label className="market-toggle" htmlFor={id}>
-        <Checkbox
-          id={id}
-          name={name}
-          defaultChecked={onChange ? undefined : value}
-          checked={onChange ? value : undefined}
-          onChange={onChange ? (e) => onChange(e.target.checked) : undefined}
-        />
+      <CheckboxOption
+        id={id}
+        name={name}
+        defaultChecked={onChange ? undefined : value}
+        checked={onChange ? value : undefined}
+        onChange={onChange ? (e) => onChange(e.target.checked) : undefined}
+      >
         {label}
-      </label>
+      </CheckboxOption>
       {info && <InfoTip label={label} text={info} />}
     </div>
   );
@@ -451,16 +449,15 @@ export function Weekdays({ values }: { values: readonly number[] }) {
         'Friday',
         'Saturday',
       ].map((day, index) => (
-        <label key={day} htmlFor={`${id}-${index}`}>
-          <Input
-            id={`${id}-${index}`}
-            type="checkbox"
-            name="weekdays"
-            value={index}
-            defaultChecked={values.includes(index)}
-          />
+        <CheckboxOption
+          key={day}
+          id={`${id}-${index}`}
+          name="weekdays"
+          value={index}
+          defaultChecked={values.includes(index)}
+        >
           {day}
-        </label>
+        </CheckboxOption>
       ))}
     </fieldset>
   );

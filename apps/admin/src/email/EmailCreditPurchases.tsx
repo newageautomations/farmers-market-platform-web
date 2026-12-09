@@ -3,6 +3,7 @@ import type {
   EmailCreditCheckout,
   EmailCreditOffer,
   EmailCreditPurchase,
+  createEmailCreditPurchaseApi,
 } from '@market/api';
 import { safeError } from '@market/api';
 import { formatMoney } from '@market/config';
@@ -23,6 +24,7 @@ import { EmailCreditUsage, type EmailCreditClient } from './EmailCredits';
 const pageSize = 15;
 const date = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
 const quantity = (value: number) => value.toLocaleString();
+type CreditPurchaseClient = ReturnType<typeof createEmailCreditPurchaseApi>;
 
 export function EmailCreditPurchases({
   api,
@@ -93,13 +95,13 @@ export function EmailCreditPurchases({
   );
 }
 
-function CheckoutReturn({
+export function CheckoutReturn({
   api,
   reference,
   cancelled,
   onChange,
 }: {
-  api: EmailCreditClient;
+  api: CreditPurchaseClient;
   reference: string;
   cancelled: boolean;
   onChange: () => void;
@@ -189,7 +191,7 @@ const checkoutMessages = {
 
 export async function waitForCreditCheckout(
   initial: EmailCreditCheckout,
-  read: EmailCreditClient['creditCheckout'],
+  read: CreditPurchaseClient['creditCheckout'],
   signal: AbortSignal,
   onState: (state: EmailCreditCheckout['state']) => void = () => {},
 ) {
@@ -216,16 +218,18 @@ export async function waitForCreditCheckout(
   return current;
 }
 
-function BuyCreditsDialog({
+export function BuyCreditsDialog({
   api,
   reference,
   onClose,
   onPurchase,
+  ai = false,
 }: {
-  api: EmailCreditClient;
+  api: CreditPurchaseClient;
   reference?: string;
   onClose: () => void;
   onPurchase: () => void;
+  ai?: boolean;
 }) {
   const offers = useRead('select-credit-package', api.creditOffers, !reference);
   const [selection, select] = useState<string>();
@@ -328,12 +332,22 @@ function BuyCreditsDialog({
   return (
     <Dialog
       open
-      title={reference ? 'Resume email credit purchase' : 'Buy credits'}
+      title={
+        ai
+          ? reference
+            ? 'Resume TEST AI credit purchase'
+            : 'Buy AI credits'
+          : reference
+            ? 'Resume email credit purchase'
+            : 'Buy credits'
+      }
       size="standard"
       description={
-        reference
-          ? 'Continue with the price and credits saved for this purchase.'
-          : 'One-time purchase. Additional credits carry over when your billing period renews.'
+        ai
+          ? 'Stripe TEST checkout. These packs use synthetic values and no real money.'
+          : reference
+            ? 'Continue with the price and credits saved for this purchase.'
+            : 'One-time purchase. Additional credits carry over when your billing period renews.'
       }
       className="farmstand-controls"
       onClose={onClose}
@@ -380,7 +394,7 @@ function BuyCreditsDialog({
             {offers.data.packages.map((row) => (
               <label key={row.id}>
                 <Radio
-                  name="email-credit-package"
+                  name={ai ? 'ai-credit-package' : 'email-credit-package'}
                   checked={selection === row.id}
                   disabled={pending}
                   onChange={() => {
@@ -390,7 +404,11 @@ function BuyCreditsDialog({
                     setMessage('');
                   }}
                 />{' '}
-                <strong>{quantity(row.quantity)} credits</strong>
+                <strong>
+                  {ai ? row.name : `${quantity(row.quantity)} credits`}
+                </strong>
+                {ai &&
+                  ` · ${quantity(row.quantity)} ${row.quantity === 1 ? 'credit' : 'credits'}`}
                 {' · '}
                 {formatMoney(row.amount, row.currency)}
                 {row.description && <span> · {row.description}</span>}
@@ -401,7 +419,7 @@ function BuyCreditsDialog({
     </Dialog>
   );
 }
-function purchaseStatus(row: EmailCreditPurchase) {
+export function purchaseStatus(row: EmailCreditPurchase) {
   if (row.reconciliation === 'REFUNDED') return 'Refunded';
   if (row.reconciliation !== 'CLEAR') return 'In review';
   if (row.fulfillmentStatus === 'GRANTED') return 'Credits granted';

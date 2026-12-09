@@ -14,6 +14,45 @@ function consumeReturnCookie(name: string) {
   returnCookie(name, '', 0);
   return entry ? decodeURIComponent(entry.slice(name.length + 1)) : null;
 }
+// In-app navigation drops `?channel=`, so a reload or a copied address does not name the
+// workspace. An account with several in one role needs the one it was last opened in.
+// This is only a preference: it picks among the workspaces the server currently returns
+// for this principal and grants nothing. This tab's choice wins over the browser's latest.
+const workspaceMemory = 'platform-admin-workspace:';
+const workspaceStores = ['sessionStorage', 'localStorage'] as const;
+function workspaceKey(principal: string, mode: string) {
+  return `${workspaceMemory}${principal}:${mode}`;
+}
+function rememberedWorkspace(principal: string, mode: string) {
+  for (const store of workspaceStores) {
+    try {
+      const value = window[store].getItem(workspaceKey(principal, mode));
+      if (value) return value;
+    } catch {
+      // Blocked storage only means nothing is remembered.
+    }
+  }
+  return null;
+}
+function rememberWorkspace(principal: string, mode: string, channelId: string) {
+  for (const store of workspaceStores) {
+    try {
+      window[store].setItem(workspaceKey(principal, mode), channelId);
+    } catch {
+      // The workspace still opens; only a later reload cannot restore it.
+    }
+  }
+}
+export function forgetWorkspaces() {
+  for (const store of workspaceStores) {
+    try {
+      for (const key of Object.keys(window[store]))
+        if (key.startsWith(workspaceMemory)) window[store].removeItem(key);
+    } catch {
+      // Nothing could have been stored.
+    }
+  }
+}
 export async function selectAuthorizedAccountContext(
   endpoint: string,
   session: SessionState,
@@ -49,6 +88,7 @@ export async function selectAuthorizedAccountContext(
       workspaces.find((a) => a.channelId === session.channel.id) ??
       workspaces[0];
     if (!linked) throw new AppError('forbidden');
+    rememberWorkspace(session.user.id, linked.mode, linked.channelId);
     return createAdminSession(endpoint).restore(linked.channelId);
   }
   const mode = url.pathname.startsWith('/vendor')
@@ -56,14 +96,19 @@ export async function selectAuthorizedAccountContext(
     : url.pathname.startsWith('/market')
       ? 'MARKET_MANAGER'
       : null;
+  const named = url.searchParams.get('channel');
   const matches = account.affiliations.filter(
-    (a) =>
-      a.mode === mode &&
-      (!url.searchParams.has('channel') ||
-        a.channelId === url.searchParams.get('channel')),
+    (a) => a.mode === mode && (named === null || a.channelId === named),
   );
-  if (matches.length !== 1) throw new AppError('forbidden');
-  return createAdminSession(endpoint).restore(matches[0]!.channelId);
+  let match = matches.length === 1 ? matches[0] : undefined;
+  // Never consulted when the address names a workspace.
+  if (!match && mode && named === null) {
+    const remembered = rememberedWorkspace(session.user.id, mode);
+    match = matches.find((a) => a.channelId === remembered);
+  }
+  if (!mode || !match) throw new AppError('forbidden');
+  rememberWorkspace(session.user.id, mode, match.channelId);
+  return createAdminSession(endpoint).restore(match.channelId);
 }
 export const safeAdminReturn = safeAdminDestination;
 export function platformAccountLogin(
@@ -109,7 +154,8 @@ export async function completePlatformAccountLogin(endpoint: string) {
     null,
     '',
     safeAdminReturn(current.searchParams.get('returnTo') ?? '') ??
-      (destination && safeAdminReturn(destination) ? destination : '/'),
+      (destination ? safeAdminReturn(destination) : undefined) ??
+      '/',
   );
   try {
     if (

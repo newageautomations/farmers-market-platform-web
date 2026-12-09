@@ -137,7 +137,8 @@ export function MenuItem({
   );
 }
 
-export type DrawerId = 'add' | 'layers' | 'smart' | 'assets' | 'settings';
+export type DrawerId =
+  'add' | 'layers' | 'smart' | 'assets' | 'ai' | 'settings';
 
 /** Vertical icon rail that opens the left drawer. */
 export function EditorRail({

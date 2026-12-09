@@ -16,7 +16,6 @@ import {
 import {
   Alert,
   Badge,
-  Dialog,
   Drawer,
   Dropdown,
   EmptyState,
@@ -37,16 +36,12 @@ import { ReadState, text, useRead } from '../vendor/common';
 import {
   StripeConnectionBadge,
   StripeStatusDetails,
-  stripeDestination,
   stripeReadiness,
 } from './stripe-presentation';
 
 type StripeConnectionsService = Pick<
   ManagementService,
-  | 'stripeConnections'
-  | 'beginPlatformStripeConnect'
-  | 'completePlatformStripeConnect'
-  | 'refreshPlatformStripeConnection'
+  'stripeConnections' | 'refreshPlatformStripeConnection'
 >;
 type Detail = Pick<
   StripeConnectionBusiness,
@@ -55,20 +50,6 @@ type Detail = Pick<
   mode: StripeConnectionPage['mode'];
 };
 const pageSize = 20;
-const returnKeys = [
-  'stripe_oauth_state',
-  'stripe_oauth_code',
-  'stripe_oauth_error',
-];
-
-function readStripeReturn() {
-  const params = new URLSearchParams(window.location.hash.slice(1));
-  const state = params.get('stripe_oauth_state');
-  const code = params.get('stripe_oauth_code');
-  const cancelled = params.get('stripe_oauth_error') === '1';
-  return state && (code || cancelled) ? { state, code, cancelled } : null;
-}
-
 export function StripeConnections({
   service,
 }: {
@@ -84,15 +65,7 @@ export function StripeConnections({
   );
   const result = useRead('platform-stripe:' + JSON.stringify(options), read);
   const refresh = result.refresh;
-  const [oauthReturn] = useState(readStripeReturn);
-  const [returnPending, setReturnPending] = useState(!!oauthReturn);
-  const [returnFeedback, setReturnFeedback] = useState<{
-    message?: string;
-    error?: AppError;
-  }>({});
-  const submitted = useRef(false);
   const currentService = useRef<StripeConnectionsService | undefined>(service);
-  const [target, setTarget] = useState<StripeConnectionBusiness>();
   const [detail, setDetail] = useState<Detail>();
   const actionPending = useRef(false);
   const [busy, setBusy] = useState(false);
@@ -107,59 +80,8 @@ export function StripeConnections({
     };
   }, [service]);
 
-  useEffect(() => {
-    const clean = new URL(window.location.href);
-    const fragment = new URLSearchParams(clean.hash.slice(1));
-    if (returnKeys.some((key) => fragment.has(key))) {
-      returnKeys.forEach((key) => fragment.delete(key));
-      clean.hash = fragment.toString();
-      window.history.replaceState(window.history.state, '', clean.href);
-    }
-    if (!oauthReturn || submitted.current) return;
-    submitted.current = true;
-
-    void service
-      .completePlatformStripeConnect(
-        oauthReturn.state,
-        oauthReturn.code,
-        oauthReturn.cancelled,
-      )
-      .then((returned) => {
-        if (currentService.current !== service) return;
-        if (returned.cancelled) {
-          setReturnFeedback({ message: 'Stripe authorization was cancelled.' });
-          return;
-        }
-        const { targetId, targetKind, businessName, account } = returned;
-        if (targetId && targetKind && businessName && account) {
-          setReturnFeedback({
-            message: businessName + ' connected to Stripe Sandbox.',
-          });
-          setDetail({
-            id: targetId,
-            kind: targetKind,
-            name: businessName,
-            mode: 'TEST',
-            account,
-            status: 'active',
-            canRefresh: true,
-          });
-        }
-      })
-      .catch((error) => {
-        if (currentService.current === service)
-          setReturnFeedback({ error: safeError(error) });
-      })
-      .finally(() => {
-        if (currentService.current === service) {
-          setReturnPending(false);
-          refresh();
-        }
-      });
-  }, [oauthReturn, refresh, service]);
-
   async function run(action: () => Promise<void>) {
-    if (actionPending.current || returnPending) return;
+    if (actionPending.current) return;
     actionPending.current = true;
     setBusy(true);
     setActionError(undefined);
@@ -201,14 +123,7 @@ export function StripeConnections({
   const data = result.data;
   return (
     <>
-      {returnPending && (
-        <Alert role="status">Checking Stripe authorization…</Alert>
-      )}
-      {returnFeedback.message && (
-        <Alert role="status">{returnFeedback.message}</Alert>
-      )}
-      {returnFeedback.error && <ErrorState error={returnFeedback.error} />}
-      {!detail && !target && actionError && <ErrorState error={actionError} />}
+      {!detail && actionError && <ErrorState error={actionError} />}
       {!detail && actionFeedback && (
         <Alert role="status">{actionFeedback}</Alert>
       )}
@@ -221,10 +136,9 @@ export function StripeConnections({
                 ? 'Stripe Live'
                 : 'Stripe Sandbox (test mode)'}
             </strong>
-            {!data.delegatedOAuthAllowed &&
-              (data.mode === 'LIVE'
-                ? ' · Businesses connect from their own Settings.'
-                : ' · Sandbox connections are unavailable on this server.')}
+            {
+              ' · Business owners set up Stripe Express in their payment settings.'
+            }
             {data.collectionSuspended && ' · Payment collection is suspended.'}
           </Alert>
           <dl className="ui-kpi-grid">
@@ -261,12 +175,8 @@ export function StripeConnections({
             <StripeConnectionTable
               businesses={data.items}
               descending={options.sort === 'NAME_DESC'}
-              busy={busy || returnPending}
+              busy={busy}
               onDetails={(business) => openDetails(business, data.mode)}
-              onConnect={(business) => {
-                setActionError(undefined);
-                setTarget(business);
-              }}
               onRefresh={(business) => void refreshAccount(business)}
             />
           ) : (
@@ -279,51 +189,6 @@ export function StripeConnections({
             setSkip={(skip) => setOptions({ ...options, skip })}
           />
         </>
-      )}
-
-      {target && (
-        <Dialog
-          open
-          title="Connect Stripe Sandbox"
-          busy={busy}
-          onClose={() => setTarget(undefined)}
-          actions={
-            <>
-              <FarmstandButton
-                variant="secondary"
-                disabled={busy}
-                onClick={() => setTarget(undefined)}
-              >
-                Cancel
-              </FarmstandButton>
-              <FarmstandButton
-                disabled={busy}
-                onClick={() =>
-                  void run(async () => {
-                    const { authorizationUrl } =
-                      await service.beginPlatformStripeConnect({
-                        kind: target.kind,
-                        id: target.id,
-                      });
-                    if (currentService.current === service)
-                      window.location.assign(
-                        stripeDestination(authorizationUrl),
-                      );
-                  })
-                }
-              >
-                Continue to Stripe
-              </FarmstandButton>
-            </>
-          }
-        >
-          <p>
-            You are connecting <strong>{target.name}</strong> (
-            {target.kind === 'VENDOR' ? 'vendor' : 'market'}) in Stripe Sandbox.
-            Select or create the Sandbox account for this business on Stripe.
-          </p>
-          {actionError && <ErrorState error={actionError} />}
-        </Dialog>
       )}
 
       {detail && (
@@ -425,14 +290,12 @@ function StripeConnectionTable({
   descending,
   busy,
   onDetails,
-  onConnect,
   onRefresh,
 }: {
   businesses: readonly StripeConnectionBusiness[];
   descending: boolean;
   busy: boolean;
   onDetails: (business: StripeConnectionBusiness) => void;
-  onConnect: (business: StripeConnectionBusiness) => void;
   onRefresh: (business: StripeConnectionBusiness) => void;
 }) {
   return (
@@ -500,7 +363,6 @@ function StripeConnectionTable({
                 business={business}
                 busy={busy}
                 onDetails={() => onDetails(business)}
-                onConnect={() => onConnect(business)}
                 onRefresh={() => onRefresh(business)}
               />
             </td>
@@ -515,27 +377,13 @@ function StripeRowActions({
   business,
   busy,
   onDetails,
-  onConnect,
   onRefresh,
 }: {
   business: StripeConnectionBusiness;
   busy: boolean;
   onDetails: () => void;
-  onConnect: () => void;
   onRefresh: () => void;
 }) {
-  if (business.canConnect) {
-    return (
-      <FarmstandButton
-        size="compact"
-        disabled={busy}
-        aria-label={'Connect Stripe for ' + business.name}
-        onClick={onConnect}
-      >
-        Connect Stripe
-      </FarmstandButton>
-    );
-  }
   if (!business.account)
     return <span aria-label="No actions available">-</span>;
   if (!business.canRefresh) {

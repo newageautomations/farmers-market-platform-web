@@ -159,6 +159,53 @@ test('labels use curated fonts, aligned text and padded rounded backgrounds', ()
     fill: '#aabbcc',
   });
 });
+test('the same booth renderer uses saved display typography and preserves the legacy label fallback', () => {
+  const booth = { ...base, id: 'a1', type: 'SPACE' as const, text: 'A1' };
+  const view = render(<KonvaElement {...handlers} element={booth} />);
+  expect(rendered.find((r) => r.shape === 'Text')?.props).toMatchObject({
+    text: 'A1',
+    fontSize: 12,
+    fontStyle: 'bold',
+    fill: '#173925',
+    align: 'left',
+  });
+  rendered.length = 0;
+  view.rerender(
+    <KonvaElement
+      {...handlers}
+      editable={false}
+      element={{
+        ...booth,
+        displayText: 'Welcome table',
+        fontFamily: 'serif',
+        fontWeight: 'normal',
+        fontSize: 18,
+        textColor: '#ffffff',
+        textAlign: 'center',
+      }}
+    />,
+  );
+  expect(rendered.find((r) => r.shape === 'Text')?.props).toMatchObject({
+    text: 'Welcome table',
+    fontSize: 18,
+    fontStyle: 'normal',
+    fontFamily: 'Georgia, serif',
+    fill: '#ffffff',
+    align: 'center',
+  });
+  expect(rendered.find((r) => r.shape === 'Rect')?.props.fill).toBe('#aabbcc');
+  rendered.length = 0;
+  view.rerender(
+    <KonvaElement
+      {...handlers}
+      element={{ ...booth, height: 36, fontSize: 200 }}
+    />,
+  );
+  expect(rendered.find((r) => r.shape === 'Text')?.props).toMatchObject({
+    fontSize: 23,
+    height: 28,
+  });
+});
 test('point editing commits normalized vertices within the existing rotated object bounds', () => {
   const change = vi.fn();
   render(

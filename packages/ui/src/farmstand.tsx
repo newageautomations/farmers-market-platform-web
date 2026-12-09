@@ -180,6 +180,8 @@ export type FarmstandIconName =
   | 'archive'
   | 'arrow-right'
   | 'triangle-alert'
+  | 'flag'
+  | 'flag-filled'
   | 'settings'
   | 'palette'
   | 'bell'

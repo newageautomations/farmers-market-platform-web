@@ -15,6 +15,18 @@ import { AdminApp } from '../apps/admin/src/AdminApp';
 import { FeaturePanel } from '../apps/admin/src/FeaturePanel';
 import { ErrorState, Tabs } from '@market/ui';
 describe('shared Admin scope', () => {
+  it('allows the booth pricing tab for markets with rental access', () => {
+    const path = '/market/rentals/booth-pricing';
+    const market = {
+      ...fixtureContexts.MARKET,
+      permissions: ['ReadOwnMarketApplications'] as const,
+    };
+
+    expect(routeAllowed(market, path)).toBe(true);
+    expect(routeAllowed({ ...market, permissions: [] }, path)).toBe(false);
+    expect(routeAllowed({ ...market, scope: 'VENDOR' }, path)).toBe(false);
+  });
+
   it('renders different navigation for each scope without duplicating the app', () => {
     expect(
       visibleNavigation(fixtureContexts.MARKET).map((x) => x.label),
