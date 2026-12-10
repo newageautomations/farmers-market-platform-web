@@ -225,9 +225,14 @@ export function approvalSettlement(
 }
 /**
  * The acceptance charge as a history label, e.g. "Declined", when it differs
- * from the current status; null when it says nothing new.
+ * from the current status; null when it says nothing new. `labels` lets a
+ * screen use its own wording (the vendor's "Failed", where "Declined" would
+ * read as declining the request).
  */
-export function acceptanceChargeLabel(approval?: ApprovalState | null) {
+export function acceptanceChargeLabel(
+  approval?: ApprovalState | null,
+  labels?: Record<AutomaticCollectionState, string>,
+) {
   const current = approvalSettlement(approval);
   const state = approval?.payment?.state;
   if (!current || !state) return null;
@@ -239,7 +244,7 @@ export function acceptanceChargeLabel(approval?: ApprovalState | null) {
     current.reason === reason
   )
     return null;
-  return collectionPill(state, reason).label;
+  return labels ? labels[state] : collectionPill(state, reason).label;
 }
 /** Payment states of an accepted request's charge that must finish before anyone collects again. */
 export const unresolvedPaymentStates: readonly string[] = [

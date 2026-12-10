@@ -166,6 +166,16 @@ function PaymentOutcome({ state }: { state: AutomaticCollectionState | null }) {
   return <Alert severity={outcome.severity}>{outcome.text}</Alert>;
 }
 
+/** Short history wording for the charge made at acceptance. */
+const acceptanceLabels: Record<AutomaticCollectionState, string> = {
+  SUCCEEDED: 'Paid',
+  REQUESTED: 'Processing',
+  PROCESSING: 'Processing',
+  AUTHENTICATION_REQUIRED: 'Pending',
+  RECONCILIATION_REQUIRED: 'Pending',
+  FAILED: 'Failed',
+};
+
 /**
  * Phase H (O1): an accepted request's current payment status comes from its
  * invoice's settlement, with the acceptance charge kept as a history line.
@@ -179,7 +189,7 @@ function SettlementOutcome({
   fallback: AutomaticCollectionState | null;
 }) {
   const current = approvalSettlement(approval);
-  const acceptanceCharge = acceptanceChargeLabel(approval);
+  const acceptanceCharge = acceptanceChargeLabel(approval, acceptanceLabels);
   if (!current) return <PaymentOutcome state={fallback} />;
   return (
     <>
