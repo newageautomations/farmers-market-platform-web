@@ -198,7 +198,6 @@ export function VendorExpenseApprovals({
 
   function review(approval: ExpenseApproval) {
     setSelectedId(approval.id);
-    setDecided(undefined);
     setConfirmed(false);
     setFeesAccepted(false);
     setTermsAccepted(false);
