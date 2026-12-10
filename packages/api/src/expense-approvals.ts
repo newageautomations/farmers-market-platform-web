@@ -85,6 +85,7 @@ export interface ExpenseApprovalPayment {
  */
 export interface ExpenseApprovalSettlement {
   invoiceStatus: string;
+  /** 0 when the invoice is paid, cancelled or cancel-pending. */
   outstandingMinor: number;
   currency: string;
   latestPayment: ExpenseApprovalPayment;
@@ -112,8 +113,11 @@ export interface ExpenseApproval {
   invalidatedReason: string | null;
   /** The charge started by acceptance, kept as history. */
   payment: ExpenseApprovalPayment;
-  /** Phase H (O1): the invoice's current settlement; the current payment status comes from here. */
-  settlement: ExpenseApprovalSettlement;
+  /**
+   * Phase H (O1): the invoice's current settlement; the current payment status comes from here.
+   * Null when the request invoice isn't found under the approval's market: show `payment` instead.
+   */
+  settlement: ExpenseApprovalSettlement | null;
   /**
    * CONTINUED only: the per-unit terms proposal accepted together with this approval. Phase G.5.1: `diff`
    * compares it with the version it replaces, whose terms are `previousTerms` (null for a first version).
@@ -135,9 +139,8 @@ export type ExpenseApprovalSummary = Pick<
   | 'decidedBy'
   | 'invalidatedReason'
   | 'payment'
-> &
-  /** Phase H (O1): optional on the compact form, so readers fall back to `payment` without it. */
-  Partial<Pick<ExpenseApproval, 'settlement'>> & {
+  | 'settlement'
+> & {
   approvalMinor: number;
   totalMinor: number;
   grossMinor: number;

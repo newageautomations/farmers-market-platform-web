@@ -213,6 +213,9 @@ export function approvalSettlement(
 ): ApprovalSettlementStatus | null {
   const settlement = approval?.settlement;
   if (approval?.status !== 'ACCEPTED' || !settlement) return null;
+  // A cancelled or voided invoice also has nothing outstanding; it isn't paid, so keep the acceptance charge.
+  if (['CANCELED', 'CANCEL_PENDING', 'VOID'].includes(settlement.invoiceStatus))
+    return null;
   if (settlement.invoiceStatus === 'PAID' || settlement.outstandingMinor <= 0)
     return { kind: 'paid' };
   const { state, reason } = settlement.latestPayment;
