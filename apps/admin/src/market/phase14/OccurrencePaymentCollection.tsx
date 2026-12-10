@@ -33,6 +33,10 @@ import {
 } from './AutomaticCollection';
 import { moneyLabel } from './common';
 import { MoneyRows } from './InvoiceActions';
+import {
+  ExpenseApprovalBadge,
+  approvalCollectionText,
+} from './ExpenseApprovalRequest';
 import './booth-invoices.css';
 
 const mode = 'AUTOMATIC_COLLECTION_BATCH';
@@ -203,6 +207,13 @@ function CollectionDialog({
   const ready = rows.filter((row) => row.eligible);
   const chosen = ready.filter((row) => selected.has(row.obligationKey));
   const max = overview.data?.maxBatchSize ?? 0;
+  // Phase G.5: every approval-request invoice for this date, one row each.
+  const requests = rows.flatMap((row) =>
+    (row.expenseApprovals ?? []).map((request) => ({
+      vendor: row.vendor,
+      request,
+    })),
+  );
   const occurrenceLabel = `${marketDate(occurrence, true)} · ${marketTime(occurrence)} · Occurrence ${occurrence.id}`;
 
   function toggle(key: string, checked: boolean) {
@@ -516,6 +527,18 @@ function CollectionDialog({
                                 invoiceId={row.invoiceId}
                                 fallback="Issued on collection"
                               />
+                              {/* Phase G.5: the request status of an approval-request invoice. */}
+                              {row.expenseApprovals
+                                ?.filter(
+                                  (request) =>
+                                    request.invoiceId === row.invoiceId,
+                                )
+                                .map((request) => (
+                                  <ExpenseApprovalBadge
+                                    key={request.invoiceId}
+                                    status={request.status}
+                                  />
+                                ))}
                             </td>
                             <td>
                               {/* Covered and awaiting amounts are shown in the review. */}
@@ -537,6 +560,40 @@ function CollectionDialog({
                     </EmptyState>
                   )
                 ))}
+              {requests.length > 0 && (
+                <div className="markets-list">
+                  {/* Phase G.5: approval-request invoices for this date, collectable or not. */}
+                  <FarmstandTable
+                    wide
+                    label="Expense approval requests"
+                    headings={['Vendor', 'Invoice', 'Request']}
+                  >
+                    {requests.map(({ vendor, request }) => (
+                      <tr key={request.invoiceId}>
+                        <th scope="row">
+                          <span className="booth-invoice-identity">
+                            <span>{vendor}</span>
+                            {approvalCollectionText(request) && (
+                              <span className="markets-muted">
+                                {approvalCollectionText(request)}
+                              </span>
+                            )}
+                          </span>
+                        </th>
+                        <td>
+                          <InvoiceLink
+                            occurrenceId={occurrence.id}
+                            invoiceId={request.invoiceId}
+                          />
+                        </td>
+                        <td>
+                          <ExpenseApprovalBadge status={request.status} />
+                        </td>
+                      </tr>
+                    ))}
+                  </FarmstandTable>
+                </div>
+              )}
               <div className="ui-actions ui-modal-actions booth-invoice-actions">
                 <FarmstandButton
                   variant="secondary"

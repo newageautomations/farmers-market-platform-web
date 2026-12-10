@@ -28,6 +28,7 @@ import { StatusBadge, date } from '../presentation';
 import { moneyLabel } from './common';
 import { InvoiceDialog } from './InvoiceDialog';
 import { outstanding } from './InvoiceActions';
+import { ExpenseApprovalBadge } from './ExpenseApprovalRequest';
 import './booth-invoices.css';
 
 const PAGE = 20;
@@ -417,6 +418,10 @@ export function Billing({
                   <td className="market-application-status-cell">
                     <div className="market-application-status-content">
                       <StatusBadge>{i.billingStatus ?? i.status}</StatusBadge>
+                      {/* Phase G.5: an approval-request invoice also shows its request status. */}
+                      {i.expenseApproval && (
+                        <ExpenseApprovalBadge status={i.expenseApproval.status} />
+                      )}
                       <FarmstandIcon name="chevron-right" />
                     </div>
                   </td>
@@ -507,6 +512,9 @@ export function Invoice({
   return (
     <div className="booth-invoice-compact">
       <StatusBadge>{i.billingStatus ?? i.status}</StatusBadge>
+      {i.expenseApproval && (
+        <ExpenseApprovalBadge status={i.expenseApproval.status} />
+      )}
       <dl
         className="booth-invoice-balance"
         aria-label={`Invoice ${i.id} balance`}
