@@ -3373,12 +3373,12 @@ type Query {
   taxRate(id: ID!): TaxRate
   zones(options: ZoneListOptions): ZoneList!
   zone(id: ID!): Zone
+  ownMarketVendorFlags(input: JSON): JSON!
   ownMarketAttendance(input: JSON): JSON!
   ownVendorAttendance(input: JSON): JSON!
   vendorMarketDiscovery(input: JSON): JSON!
   applicantApplications(input: JSON): JSON!
   ownMarketOperations(section: MarketOperationsSection!, occurrenceId: Int, input: JSON): JSON!
-  ownMarketVendorFlags(input: JSON): JSON!
   ownVendorBoothAssignments: JSON!
   ownVendorLinkRequests: JSON!
   ownVendorTaxSettings: VendorTaxSettings!
@@ -3481,6 +3481,12 @@ type Query {
   ownEmailCreditPurchases(skip: Int, take: Int, paymentStatus: PlatformPurchasePaymentStatus): OwnEmailCreditPurchaseList!
   ownEmailCreditPurchase(reference: String!): OwnEmailCreditPurchase!
   ownEmailCreditCheckout(reference: String!): PlatformPurchaseCheckout!
+  platformAiCreditPackages: [PlatformCreditPackage!]!
+  platformAiCreditPurchases(reference: String, accountId: ID, purchaseId: ID): JSON!
+  ownAiCreditOffers: OwnEmailCreditOffers!
+  ownAiCreditPurchases(skip: Int, take: Int, paymentStatus: PlatformPurchasePaymentStatus): OwnEmailCreditPurchaseList!
+  ownAiCreditPurchase(reference: String!): OwnEmailCreditPurchase!
+  ownAiCreditCheckout(reference: String!): PlatformPurchaseCheckout!
   ownBusinessEmailSender: BusinessEmailSenderSettings!
   ownBusinessEmailPrefixStatus(prefix: String!): String!
   ownBusinessEmailActivity(filter: BusinessEmailActivityFilter!): BusinessEmailActivityPage!
@@ -4098,11 +4104,11 @@ type Mutation {
 
   """Remove members from a Zone"""
   removeMembersFromZone(zoneId: ID!, memberIds: [ID!]!): Zone!
+  ownMarketVendorFlagCommand(input: JSON!): JSON!
   marketAttendanceCommand(input: JSON!): JSON!
   vendorSelfCheckIn(occurrenceId: Int!, expectedRevision: Int!): JSON!
   applicantApplicationCommand(action: String!, input: JSON!): JSON!
   marketOperationsCommand(input: MarketOperationsCommand!): JSON!
-  ownMarketVendorFlagCommand(input: JSON!): JSON!
   respondToVendorLink(id: Int!, expectedRevision: Int!, confirm: Boolean!): JSON!
   correctMarketVendorLink(marketId: Int!, directoryId: Int!, expectedRevision: Int!, vendorId: Int, reason: String!): JSON!
   saveOwnMarketPickupOption(membershipId: ID!, optionId: ID, input: MarketPickupOptionInput): [MarketPickupOption!]!
@@ -4230,7 +4236,7 @@ type Mutation {
   requestSubscriptionChange(subject: BillingSubjectInput!, offerId: ID!, key: String!): BillingSession
   cancelSubscription(subject: BillingSubjectInput!, key: String!): BillingSession
   createSaasPlan(code: String!, displayName: String!, description: String): SaasPlanResult!
-  createSaasPlanVersion(planId: ID!, versionNumber: Int!, policyVersion: String!): SaasVersionResult!
+  createSaasPlanVersion(planId: ID!, versionNumber: Int!, policyVersion: String!, classification: SaasPlanClassification): SaasVersionResult!
   setDraftSaasRule(input: SaasRuleInput!): SaasRuleResult!
   publishSaasPlanVersion(id: ID!): SaasVersionResult!
   setDefaultSaasPlanVersion(planId: ID!, versionId: ID!): SaasPlanResult!
@@ -4249,6 +4255,10 @@ type Mutation {
   savePlatformEmailCreditPackage(input: SavePlatformCreditPackageInput!): PlatformCreditPackage!
   startEmailCreditPurchase(input: StartEmailCreditPurchaseInput!): PlatformPurchaseCheckout!
   resumeEmailCreditCheckout(reference: String!): PlatformPurchaseCheckout!
+  savePlatformAiCreditPackage(input: SavePlatformCreditPackageInput!): PlatformCreditPackage!
+  startAiCreditPurchase(input: StartAiCreditPurchaseInput!): PlatformPurchaseCheckout!
+  resumeAiCreditCheckout(reference: String!): PlatformPurchaseCheckout!
+  refundPlatformAiCreditPurchase(reference: String!): Boolean!
   updateOwnBusinessEmailSender(input: BusinessSenderCommand!): String!
   ownEmailAutomationCommand(input: EmailAutomationCommandInput!): EmailAutomationCommandResult!
   saveOwnEmailAudienceSegment(input: EmailAudienceSegmentInput!): EmailAudienceSegment!
@@ -7393,16 +7403,6 @@ enum MarketOperationsSection {
 }
 
 enum MarketOperationsAction {
-  COLLECT_BOOTH_PAYMENT
-  PREVIEW_ADDITIONAL_CHARGE
-  SEND_ADDITIONAL_CHARGE
-  WITHDRAW_ADDITIONAL_CHARGE
-  PREVIEW_EXPENSE_APPROVAL
-  REQUEST_EXPENSE_APPROVAL
-  WITHDRAW_EXPENSE_APPROVAL
-  ADD_CUSTOM_EXPENSE
-  REMOVE_CUSTOM_EXPENSE
-  CONFIRM_AUTOMATIC_COLLECTION_BATCH
   PREVIEW_SCHEDULE_RULE
   SAVE_SCHEDULE_RULE
   SCHEDULE_CHANGE
@@ -7453,10 +7453,20 @@ enum MarketOperationsAction {
   ADJUST_INVOICE
   CANCEL_INVOICE
   PREVIEW_INVOICE_REFUND
-  PREVIEW_INVOICE_REMINDERS
-  QUEUE_INVOICE_REMINDERS
   REFUND_PAYMENT
   RECORD_PAYMENT
+  COLLECT_BOOTH_PAYMENT
+  PREVIEW_ADDITIONAL_CHARGE
+  SEND_ADDITIONAL_CHARGE
+  WITHDRAW_ADDITIONAL_CHARGE
+  CONFIRM_AUTOMATIC_COLLECTION_BATCH
+  PREVIEW_EXPENSE_APPROVAL
+  REQUEST_EXPENSE_APPROVAL
+  WITHDRAW_EXPENSE_APPROVAL
+  ADD_CUSTOM_EXPENSE
+  REMOVE_CUSTOM_EXPENSE
+  PREVIEW_INVOICE_REMINDERS
+  QUEUE_INVOICE_REMINDERS
   DAY_UPDATE
   CLOSE_DAY
 }
@@ -7953,14 +7963,9 @@ type PaymentAccountReadiness {
   reasons: [String!]!
 }
 
-type StripeShareOption {
-  id: ID!
-  name: String!
-}
-
 type OwnPaymentAccount {
-  shared: Boolean!
   id: ID!
+  shared: Boolean!
   connectionMethod: String!
   mode: StripeAccountMode!
   provider: String!
@@ -7989,6 +7994,11 @@ type OwnVendorEarningsPolicy {
   transferPolicy: String!
   vendorEarnings: Int
   policyVersion: String
+}
+
+type StripeShareOption {
+  id: ID!
+  name: String!
 }
 
 type PreorderFeeExample {
@@ -8832,11 +8842,17 @@ type SaasPlanResult {
   defaultPublishedVersionId: ID
 }
 
+enum SaasPlanClassification {
+  FREE
+  PAID
+}
+
 type SaasVersionResult {
   id: ID!
   planId: ID!
   versionNumber: Int!
   status: String!
+  classification: SaasPlanClassification
 }
 
 input SaasRuleInput {
@@ -9039,6 +9055,9 @@ type PlatformCreditPackage {
   planIds: [ID!]!
   updatedAt: DateTime!
   updatedBy: ID
+  mode: String
+  activation: String
+  termsVersion: String
 }
 
 type OwnEmailCreditOffers {
@@ -9092,6 +9111,12 @@ input SavePlatformCreditPackageInput {
 }
 
 input StartEmailCreditPurchaseInput {
+  packageId: ID!
+  packageRevision: Int!
+  requestKey: String!
+}
+
+input StartAiCreditPurchaseInput {
   packageId: ID!
   packageRevision: Int!
   requestKey: String!
@@ -10222,8 +10247,8 @@ type AdminPaymentReadiness {
 }
 
 type AdminPaymentAccount {
-  shared: Boolean!
   connectionMethod: String!
+  shared: Boolean!
   id: ID!
   mode: String!
   provider: String!
@@ -10413,7 +10438,7 @@ type PlatformStripeConnectionPage {
   items: [PlatformStripeBusiness!]!
 }
 
-type PlatformStripeOnboardingLink {
+type PlatformStripeOAuthStart {
   authorizationUrl: String!
   expiresAt: DateTime!
 }

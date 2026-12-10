@@ -4111,7 +4111,6 @@ input MarketApplicationRentalRequest {
 }
 
 input MarketApplicationSubmissionInput {
-  paymentArrangementVersion: Int
   claimSecret: String
   accountAnswer: String!
   vendorId: Int
@@ -4122,6 +4121,8 @@ input MarketApplicationSubmissionInput {
   rentals: [MarketApplicationRentalRequest!]!
   idempotencyKey: String!
   acknowledgement: String
+  paymentArrangementVersion: Int
+
   """
   Phase C: { categoryId, offerHash, accept, acceptanceVersion } for forms that offer booth pricing.
   """

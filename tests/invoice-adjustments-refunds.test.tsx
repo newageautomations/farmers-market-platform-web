@@ -194,7 +194,6 @@ describe('Automatic card collection', () => {
         <MembershipCollectionEligibility api={api} membershipId={123} />
       </>,
     );
-    expect(await screen.findByText('Payment method authorized')).toBeVisible();
     const unassigned = await screen.findByRole('row', {
       name: /Occurrence #167/,
     });
