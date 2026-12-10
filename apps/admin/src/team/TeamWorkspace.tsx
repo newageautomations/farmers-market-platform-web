@@ -46,6 +46,8 @@ const label = (value: string) =>
     .replace(/Own /g, '')
     .replace(/\bCRM\b/g, 'customer relationships')
     .replace(/\bPos\b/g, 'point of sale');
+/** Owner-only grant (owner decision 2026-12-10); never part of a delegation ceiling. */
+const assistantAccess = 'UseOwnAssistant';
 const roleLabel = (value: string) =>
   value.charAt(0).toUpperCase() + value.slice(1);
 const group = (value: string) =>
@@ -55,7 +57,7 @@ const group = (value: string) =>
       ? 'Products and orders'
       : /Documents|Communications|Marketing|CRM|Analytics/.test(value)
         ? 'Documents and relationships'
-        : /Team|Membership|Identity|Storefront/.test(value)
+        : /Team|Membership|Identity|Storefront|Assistant/.test(value)
           ? 'Business and team'
           : 'Market operations';
 const date = (value: string) => new Date(value).toLocaleString();
@@ -83,7 +85,9 @@ function Permissions({
   disabled?: boolean;
 }) {
   const [openSection, setOpenSection] = useState<string | null>(null);
-  const options = [...new Set([...policy.grantablePermissions, ...selected])];
+  const options = [
+    ...new Set([...policy.grantablePermissions, ...selected]),
+  ].filter((permission) => !ceiling || permission !== assistantAccess);
   return (
     <div className="team-permissions">
       {[...new Set(options.map(group))].map((section) => (
@@ -125,6 +129,9 @@ function Permissions({
                   {label(permission)}
                   {!ceiling && permission === policy.basePermission && (
                     <small>Required workspace access</small>
+                  )}
+                  {permission === assistantAccess && (
+                    <small>Only the owner can grant or remove this</small>
                   )}
                 </span>
               </label>

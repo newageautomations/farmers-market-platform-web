@@ -83,7 +83,7 @@
   "roadmapId": "farmerlane-ai-assistant-roadmap",
   "schemaVersion": "1.0",
   "edition": "1.1",
-  "lastUpdated": "2026-12-05",
+  "lastUpdated": "2026-12-10",
   "title": "Farmerlane AI Assistant — Implementation Roadmap",
   "canonicalStorage": "Single version-controlled HTML file. Download an updated HTML after each browser editing session and replace/commit the canonical repository file. Browser edits are not auto-saved.",
   "recommendedRepoPath": "farmers-market-platform-web/docs/AI_ASSISTANT_ROADMAP.html",
@@ -134,7 +134,7 @@
         0,
         1
       ],
-      "notes": "P00 agent deliverables complete 2026-12-01; owner manual QA pending (left unchecked). Static discovery only: no servers, DB, browser or tests run; no application code, migrations, accounts or test data changed. Register: 171 action rows (160 traced, 11 explicit unknowns) covering 354 of 469 GraphQL operations (397 Admin / 72 Shop); the other 115 are platform-admin (52), customer/checkout (61) or handoff (2). 100 multiplexed sub-actions named. Exit gate 1 caveat: coverage is static and route/operation-driven; 11 items are documented unknowns (see capabilityAreas status not-mapped) and per-action role splits for advanced compliance, manager invoice reminders, email automation catalog and some notification services were not traced. Security: authorization mechanism documented, not proven; 90 Admin operations rely on service-level checks behind Permission.Authenticated; SuperAdmin bypasses business scoping; no fixes attempted. See AI_ASSISTANT_IMPLEMENTATION.md sections 4, 10, 11.",
+      "notes": "P00 agent deliverables complete 2026-12-01; owner manual QA later completed by the owner (checkedManual). Static discovery only: no servers, DB, browser or tests run; no application code, migrations, accounts or test data changed. Register: 171 action rows (160 traced, 11 explicit unknowns) covering 354 of 469 GraphQL operations (397 Admin / 72 Shop); the other 115 are platform-admin (52), customer/checkout (61) or handoff (2). 100 multiplexed sub-actions named. Exit gate 1 caveat: coverage is static and route/operation-driven; 11 items are documented unknowns (see capabilityAreas status not-mapped) and per-action role splits for advanced compliance, manager invoice reminders, email automation catalog and some notification services were not traced. Security: authorization mechanism documented, not proven; 90 Admin operations rely on service-level checks behind Permission.Authenticated; SuperAdmin bypasses business scoping; no fixes attempted. See AI_ASSISTANT_IMPLEMENTATION.md sections 4, 10, 11.",
       "evidence": "farmers-market-platform-web/docs/AI_ASSISTANT_IMPLEMENTATION.md (P00 sections 1-12); this file p00Findings and capabilityAreas; backend be:src/plugins/platform-identity/{account-session-policy,business-api-boundary,business-authority,tenant-access-policy}.ts; be:src/plugins/market-operations/service.ts (actionPermission); be:src/plugins/farmers-market/services/storefront-appearance.service.ts; be:src/plugins/market-operations/model.ts (validateLayout); web:packages/admin-core/src/index.ts (navigation)."
     },
     "P01": {
@@ -150,7 +150,7 @@
         0,
         1
       ],
-      "notes": "P01 design deliverables complete 2026-12-02 (UTC); owner manual QA pending (left unchecked). Design only: no application code, schema, migration, accounts, test data or databases changed; no server, browser or test suite run; nothing implemented, so no security property is verified. Decisions D13-D19 added as proposed; D09 left pending with a recommendation (deny SuperAdmin; mobile companion and API-only operations out of v1). Exit gates are ticked as design artifacts: (1) enforcement point = AssistantAccessGate built on businessAuthority (throws), with the assistant resolver exempted from BusinessApiBoundary and the membership-locked transaction reproduced per tool execution; model-supplied identity rejected structurally; (2) tool contract interface plus filled contracts for the 6 named tools; (3) neutral ModelProvider port; (4) security issues S-01 to S-12 with gate phase, accountable role and acceptance test (owner = phase gate plus role, not a named person); (5) business-creation deny-list keyed on traced choke points and a fail-closed server-side access gate. Correction to P00: createVendorManagedMarket creates a Market and a Channel. Owner decided Q-01 on 2026-12-02: allowed as an assistant tool (aiExecution tool, riskClass R3); recorded as a clarification on D10 and removed from the D17 deny-list. U-04 resolved in P01: creating a market date runs booth rules (assignments, DRAFT invoices), so that tool is R3. Open: Q-02 to Q-05, U-01 to U-03, U-05. See AI_ASSISTANT_IMPLEMENTATION.md section P01.",
+      "notes": "P01 design deliverables complete 2026-12-02 (UTC); owner manual QA later completed by the owner (checkedManual). Design only: no application code, schema, migration, accounts, test data or databases changed; no server, browser or test suite run; nothing implemented, so no security property is verified. Decisions D13-D19 added as proposed; D09 left pending with a recommendation (deny SuperAdmin; mobile companion and API-only operations out of v1). Exit gates are ticked as design artifacts: (1) enforcement point = AssistantAccessGate built on businessAuthority (throws), with the assistant resolver exempted from BusinessApiBoundary and the membership-locked transaction reproduced per tool execution; model-supplied identity rejected structurally; (2) tool contract interface plus filled contracts for the 6 named tools; (3) neutral ModelProvider port; (4) security issues S-01 to S-12 with gate phase, accountable role and acceptance test (owner = phase gate plus role, not a named person); (5) business-creation deny-list keyed on traced choke points and a fail-closed server-side access gate. Correction to P00: createVendorManagedMarket creates a Market and a Channel. Owner decided Q-01 on 2026-12-02: allowed as an assistant tool (aiExecution tool, riskClass R3); recorded as a clarification on D10 and removed from the D17 deny-list. U-04 resolved in P01: creating a market date runs booth rules (assignments, DRAFT invoices), so that tool is R3. Open: Q-02 to Q-05, U-01 to U-03, U-05. See AI_ASSISTANT_IMPLEMENTATION.md section P01.",
       "evidence": "farmers-market-platform-web/docs/AI_ASSISTANT_IMPLEMENTATION.md (P01.1-P01.17); this file p01Architecture, decisions D13-D19, risks R-21 to R-23, changeLog. Backend sources read: be:src/plugins/platform-identity/{account-session-policy,business-api-boundary,business-authority,business-capabilities,entitlement-port}.ts; be:src/plugins/billing-entitlements/{entitlement.service,registry}.ts; be:src/plugins/farmers-market/services/{market-provisioning.service,occurrence.service}.ts and api/admin-api.ts:192-212; be:src/plugins/platform-identity/vendor-provisioning.service.ts:74-86; be:src/plugins/marketplace-commerce/customer-account/{onboarding.service,service}.ts (read) and api.ts:197 (grep); be:src/plugins/farmers-market/services/market-domain.service.ts:91-93; be:src/plugins/marketplace-commerce/vendor-catalog.service.ts:111; lines located only by grep are labelled [Grep] in the implementation record P01.2; be:src/plugins/market-operations/service.ts (ISSUE_INVOICE 1552-1580, assign 2287, rebuildInvoice 2632); be:src/plugins/communications/intent.service.ts:239; be:src/plugins/payments/payments.plugin.ts:248."
     },
     "P02": {
@@ -332,8 +332,8 @@
       "status": "in-progress",
       "checkedExit": [],
       "checkedManual": [],
-      "notes": "Reconciliation complete for all 172 action rows: 44 implemented and verified, 10 explicitly excluded by product policy, 21 secure human-operated handoff, 53 implemented, awaiting specific owner qa, 24 partially implemented, 1 blocked by a documented prerequisite, 19 deferred by owner decision, 0 not implemented. P13-1 (vendor email segments and mailing address) was reported passed by the owner on 2026-12-04, P13-2 (market workspace email parity) on 2026-12-05 and P13-3 (market layout management parity, owner decision D32) on 2026-12-05. P13-4 (2026-12-05) added the vendor QuickBooks read and verified the vendor payment-account readiness projection against the native service; owner QA pending. Owner decision D33 (2026-12-05) defers every POS-specific Assistant capability: the seven POS rows are deferred and the five vendor.pos.* tools are unavailable in every environment. Nine product-policy exclusions require owner review. P09 remains deferred, P12 release gates remain open and full parity is not claimed.",
-      "evidence": "Backend: npm run test:assistant-p13 (P13-1 and P13-2), npm run test:assistant-p13-layout (P13-3), npm run test:assistant-p13-integrations (P13-4, five disposable-database sections), test:assistant-p07, test:assistant-p08, test:assistant-p10, test:assistant-runtime, test:assistant-security, npm run test:assistant-register, tsc --noEmit, npm run build. Per-row outcomes, evidence and gaps are in the action register and p13Reconciliation (batch, batch2, batch3, batch4). See P13 in the cumulative record."
+      "notes": "Reconciliation complete for all 172 action rows: 46 implemented and verified, 10 explicitly excluded by product policy, 21 secure human-operated handoff, 54 implemented, awaiting specific owner qa, 22 partially implemented, 0 blocked by a documented prerequisite, 19 deferred by owner decision, 0 not implemented. P13-1 (vendor email segments and mailing address) was reported passed by the owner on 2026-12-04, P13-2 (market workspace email parity) on 2026-12-05, P13-3 (market layout management parity, owner decision D32) on 2026-12-05 and P13-4 (vendor QuickBooks read and payment-account readiness) on 2026-12-09. Owner decision D33 (2026-12-05) defers every POS-specific Assistant capability: the seven POS rows are deferred and the five vendor.pos.* tools are unavailable in every environment. P13-5 (2026-12-09) brought the team tools to market workspaces and added invitation resend and cancel behind the native delivery fence; owner QA pending. Nine product-policy exclusions require owner review. P09 remains deferred, P12 release gates remain open and full parity is not claimed.",
+      "evidence": "Backend: npm run test:assistant-p13 (P13-1 and P13-2), npm run test:assistant-p13-layout (P13-3), npm run test:assistant-p13-integrations (P13-4, five disposable-database sections), npm run test:assistant-p13-team (P13-5, eight disposable-database sections including delivery-fence races), test:assistant-p07, test:assistant-p08, test:assistant-p10, test:assistant-runtime, test:assistant-security, npm run test:assistant-register, tsc --noEmit, npm run build. Per-row outcomes, evidence and gaps are in the action register and p13Reconciliation (batch, batch2, batch3, batch4, batch5). See P13 in the cumulative record."
     }
   },
   "actionRegisterRule": "Rows with entry=\"category\" are the original 24 category groupings (ids unchanged); rows with entry=\"action\" (prefixed by their areaId) are the P00 action-level register: route, operations with literal resolver gate, backend owner, sub-actions with permission, effect, confirmation, integration class, complexity and confidence. P13 may not pass by marking categories alone. Operations outside this register (platform administrator, customer Shop API, session handoff) are listed under p00Findings.outOfScopeOperations. Since the P13 reconciliation, each action row also carries p13Outcome (one of eight outcomes), p13Engineering (automated evidence), p13OwnerQA (owner checklists reported as passed), p13Note and, for an unresolved row, p13Gap. status \"verified\" (toolStatus \"owner-verified\") means implemented with every listed tool exercised in an owner checklist the owner reported as passed; \"implemented\" means implemented and engineering-verified but awaiting specific owner QA; \"blocked\" means blocked by a documented prerequisite; \"mapped\" covers partial, not implemented, handoff, excluded and deferred rows. The backend command `npm run test:assistant-register` checks this register against the runtime registry and backend SDL.",
@@ -1219,7 +1219,7 @@
       "name": "View Stripe payment account readiness and earnings policy",
       "actor": "Vendor",
       "targetPhase": "P07",
-      "status": "implemented",
+      "status": "verified",
       "notes": "P13 (2026-12-05, P13-4): Implemented, awaiting specific owner QA. Read-only · confirm: none · Reusable backend op · complexity Low · confidence Medium. Route: /vendor/settings/payments. Gate: readOwnPaymentAccount. Gated by ReadOwnPaymentAccount. ownVendorEarningsPolicy has no client reference found.",
       "areaId": "vendor-settings",
       "entry": "action",
@@ -1257,10 +1257,10 @@
         "vendor.settings.read"
       ],
       "riskClass": "R0",
-      "toolStatus": "adapter-implemented",
-      "p13Outcome": "Implemented, awaiting specific owner QA",
+      "toolStatus": "owner-verified",
+      "p13Outcome": "Implemented and verified",
       "p13Engineering": "Executed in disposable-database suites test:assistant-p13-integrations (vendor.settings.read view payments compared with PaymentAccountService.projection for no account, ready, stale observation, onboarding incomplete, payouts pending, restricted, unrecognized restriction text, reconciliation required and deauthorized rows; earnings policy equals ownVendorEarningsPolicy without the vendor id and server setup equals ownPaymentConfiguration; payment reader allowed, identity-only and finance-only members refused, other vendor isolated; no connected-account, platform or application identifiers; the Stripe transport is never called) and test:assistant-p07 (UNAVAILABLE without PaymentsPlugin, staff refusal). Register parity: test:assistant-register.",
-      "p13OwnerQA": "Reported passed: vendor.settings.read (P07.13, disconnected demo vendor). The P13-4 readiness projection awaits check B.",
+      "p13OwnerQA": "Reported passed: P13-4 owner checklist (owner reported on 2026-12-09 that checks A, B and optional C passed; individual observations were not itemized). Tools: vendor.settings.read payments projection (check B).",
       "p13Note": "P13-4 (2026-12-05): the payments view returns, per mode, an overall NOT_CONNECTED, ONBOARDING_INCOMPLETE, RESTRICTED, UNKNOWN or READY derived only from the native per-purpose readiness states (READY only when card payments, transfers and payouts are all ready; evidence older than five minutes is UNKNOWN, as natively; a deauthorized account is not connected, as on the native page), with the native states and reasons, the native page’s remediation text, requirements, capabilities, restriction code, last check time the earnings policy (ownVendorEarningsPolicy) and the server setup fact the native page shows (ownPaymentConfiguration). The connected states are covered by a provider-free fixture in the disposable test database only; no demo account was changed. If PaymentsPlugin is not loaded the view reports UNAVAILABLE."
     },
     {
@@ -8491,7 +8491,7 @@
       "name": "View team members, policy and invitations",
       "actor": "Shared",
       "targetPhase": "P07",
-      "status": "mapped",
+      "status": "implemented",
       "notes": "P13 (2026-12-04): Partially implemented. Read-only · confirm: none · Reusable backend op · complexity Low · confidence High. Route: /vendor/team, /market/team. Gate: Authenticated. Authenticated-only resolvers; BusinessTeamService.requireManager (owner or administrator with team permission).",
       "areaId": "shared-account",
       "entry": "action",
@@ -8552,28 +8552,17 @@
       ],
       "riskClass": "R0",
       "toolStatus": "adapter-implemented",
-      "p13Outcome": "Partially implemented",
-      "p13Engineering": "No automated execution test. Contract-level checks only (strict input, identity refusal, grant parity) in test:assistant-p07 for account.team.read. Register parity: test:assistant-register.",
-      "p13OwnerQA": "Reported passed: account.team.read (P07.13)",
-      "p13Note": "Market workspace team read (/market/team).",
-      "p13Gap": {
-        "priority": "B",
-        "missing": "Market workspace team read (/market/team).",
-        "cause": "Team contracts are vendor-scoped.",
-        "nativeService": "BusinessTeamService",
-        "risk": "R0",
-        "prerequisite": "Market variant of the vendor-team executor transaction (validateContract allows vendor only).",
-        "complexity": "Medium",
-        "batch": "P13-5 Market team parity",
-        "ownerInput": false
-      }
+      "p13Outcome": "Implemented, awaiting specific owner QA",
+      "p13Engineering": "Executed in disposable-database suite test:assistant-p13-team (8 sections, fake provider, fake invitation email). Market and vendor reads equal native BusinessTeamService.list/policy and EmployeeInvitationsService.list; invitations carry no email or token; read-only market staff are not offered team tools. Register parity: test:assistant-register.",
+      "p13OwnerQA": "Reported passed: account.team.read in the vendor workspace (P07.13). Market workspace not yet exercised (P13-5 check A).",
+      "p13Note": "P13-5 (2026-12-09): account.team.read is shared by vendor and market workspaces (market permission ManageOwnMarketTeam) and reads /market/team members, presets and pending invitations through the native services. Invitee email addresses and invitation credentials stay on the Team page."
     },
     {
       "id": "shared-account.team-invite",
       "name": "Invite an employee with a role and permissions",
       "actor": "Shared",
       "targetPhase": "P07",
-      "status": "mapped",
+      "status": "implemented",
       "notes": "P13 (2026-12-04): Partially implemented. Consequential · confirm: explicit approval · Needs security investigation · complexity High · confidence High. Route: /vendor/team, /market/team. Gate: Authenticated. Grants business permissions; validateAuthority enforces delegation ceiling. Sends an invitation email.",
       "areaId": "shared-account",
       "entry": "action",
@@ -8604,28 +8593,17 @@
       ],
       "riskClass": "R4",
       "toolStatus": "adapter-implemented",
-      "p13Outcome": "Partially implemented",
-      "p13Engineering": "Executed in disposable-database suites test:assistant-p07. All listed tools also pass the contract-level checks. Register parity: test:assistant-register.",
-      "p13OwnerQA": "Reported passed: account.team.invite (P07.13)",
-      "p13Note": "Market workspace invitations.",
-      "p13Gap": {
-        "priority": "B",
-        "missing": "Market workspace invitations.",
-        "cause": "Team contracts and the vendor-team transaction are vendor-only.",
-        "nativeService": "EmployeeInvitationsService",
-        "risk": "R4",
-        "prerequisite": "Market team transaction with the native team writer lock and market delegation policy.",
-        "complexity": "Medium",
-        "batch": "P13-5 Market team parity",
-        "ownerInput": false
-      }
+      "p13Outcome": "Implemented, awaiting specific owner QA",
+      "p13Engineering": "Executed in disposable-database suite test:assistant-p13-team (8 sections, fake provider, fake invitation email). Market invitations: the owner may use the administrator preset and a non-owner administrator may not, wrong or missing typed email refused, two concurrent approvals give one pending invitation, replay and foreign business refused; vendor invitation regression in the same suite. Register parity: test:assistant-register.",
+      "p13OwnerQA": "Reported passed: account.team.invite in the vendor workspace (P07.13). Market workspace not yet exercised (P13-5 check B).",
+      "p13Note": "P13-5 (2026-12-09): account.team.invite is shared by vendor and market workspaces and runs under the native business-team writer lock and the native delegation policy. The market owner may invite with the administrator preset (owner decision 2026-12-09); non-owner administrators are limited to lead and staff by native policy."
     },
     {
       "id": "shared-account.team-invite-manage",
       "name": "Resend or cancel an invitation",
       "actor": "Shared",
       "targetPhase": "P07",
-      "status": "blocked",
+      "status": "implemented",
       "notes": "P13 (2026-12-04): Blocked by a documented prerequisite. Consequential · confirm: explicit approval · Reusable backend op · complexity Medium · confidence High. Route: /vendor/team, /market/team. Gate: Authenticated. requireManager.",
       "areaId": "shared-account",
       "entry": "action",
@@ -8660,21 +8638,17 @@
       "confidence": "High",
       "p07Outcome": "Unresolved execution blocker",
       "p07Note": "EmployeeInvitationsService.update and deliverPending share the invitation delivery fence. Add a fence-first approval and authority revalidation hook before team/membership locks. Race-test native active delivery against both resend and cancel.",
-      "p13Outcome": "Blocked by a documented prerequisite",
-      "p13Engineering": "None (no Assistant contract).",
-      "p13OwnerQA": "None recorded.",
-      "p13Note": "Resend or cancel an invitation.",
-      "p13Gap": {
-        "priority": "B",
-        "missing": "Resend or cancel an invitation.",
-        "cause": "Shares the invitation delivery fence with the worker.",
-        "nativeService": "EmployeeInvitationsService.update",
-        "risk": "R4",
-        "prerequisite": "Fence-first approval and race tests against active delivery.",
-        "complexity": "Medium",
-        "batch": "P13-5 Market team parity",
-        "ownerInput": false
-      }
+      "p13Outcome": "Implemented, awaiting specific owner QA",
+      "p13Engineering": "Executed in disposable-database suite test:assistant-p13-team (8 sections, fake provider, fake invitation email). Resend and cancel in vendor and market workspaces: typed recipient email required, stale after a native resend between preview and approval, replay, foreign and restricted callers refused, the email absent from the model request; cancel leaves the invitation revoked with no delivery envelope; resend increments the token version once and queues delivery; an expired invitation is reopened as pending and delivered, through the Assistant and natively, and reopening is refused while another invitation to the same email is pending. Race tests: with the delivery worker blocked mid-send, resend and cancel approvals wait on the delivery fence while a native team change in the same channel completes; the worker's result is recorded before the approval applies; a native resend racing an Assistant approval gives exactly one effect and no deadlock. Register parity: test:assistant-register.",
+      "p13OwnerQA": "None recorded. P13-5 checks C and D pending.",
+      "p13Note": "P13-5 (2026-12-09): R4 account.team.resendInvitation and account.team.cancelInvitation (vendor and market). The executor takes the native delivery fence employee-invitation-delivery:<id> before the business-team writer lock and membership, the same order as the native mutation and the delivery worker, then rebuilds the preview and runs the native resend/cancel body. The approval card shows the recipient email to the user only and requires typing it (owner decision 2026-12-09). Resend accepts a pending invitation or an expired one, which it reopens as pending with a new link; cancel accepts pending invitations only. P13-5 also fixed native resend, which used to leave an expired invitation expired and undeliverable (owner request 2026-12-09). Reopening is refused while another invitation to the same email is pending.",
+      "aiExecution": "tool",
+      "toolNames": [
+        "account.team.resendInvitation",
+        "account.team.cancelInvitation"
+      ],
+      "riskClass": "R4",
+      "toolStatus": "adapter-implemented"
     },
     {
       "id": "shared-account.team-change",
@@ -8714,18 +8688,18 @@
       "riskClass": "R4",
       "toolStatus": "adapter-implemented",
       "p13Outcome": "Partially implemented",
-      "p13Engineering": "Executed in disposable-database suites test:assistant-p07. All listed tools also pass the contract-level checks. Register parity: test:assistant-register.",
-      "p13OwnerQA": "Reported passed: account.team.setPreset (P07.13)",
-      "p13Note": "Custom grants and owner-only delegation ceilings (vendor); all market-workspace changes.",
+      "p13Engineering": "Executed in disposable-database suite test:assistant-p13-team (8 sections, fake provider, fake invitation email). Market preset change and revoke: protected owner refused, stale grant revision refused, non-owner administrator limited by the delegation ceiling; vendor preset/revoke regression in the same suite. Earlier vendor execution: test:assistant-p07. Register parity: test:assistant-register.",
+      "p13OwnerQA": "Reported passed: account.team.setPreset in the vendor workspace (P07.13). Market preset change not yet exercised (P13-5 check E).",
+      "p13Note": "P13-5 (2026-12-09): preset changes and revocation (account.team.setPreset, account.team.revoke) also work in market workspaces; the market owner may assign the administrator preset. Custom grants and owner-only delegation ceilings remain on Team (vendor and market) for P13-7.",
       "p13Gap": {
         "priority": "B",
-        "missing": "Custom grants and owner-only delegation ceilings (vendor); all market-workspace changes.",
-        "cause": "Preset and revoke only; vendor-scoped.",
+        "missing": "Custom grants and owner-only delegation ceilings (vendor and market).",
+        "cause": "Preset and revoke only.",
         "nativeService": "BusinessTeamService.change",
         "risk": "R4",
-        "prerequisite": "Grant-level preview of each permission and delegation ceiling; market team transaction.",
+        "prerequisite": "Grant-level preview of each permission and delegation ceiling.",
         "complexity": "Medium",
-        "batch": "P13-5 Market team parity / P13-7 custom grants",
+        "batch": "P13-7 Custom team grants",
         "ownerInput": true
       }
     },
@@ -10729,7 +10703,7 @@
       "name": "View QuickBooks connection, history, accounts and mappings",
       "actor": "Shared",
       "targetPhase": "P08",
-      "status": "implemented",
+      "status": "verified",
       "notes": "P13 (2026-12-05, P13-4): Implemented, awaiting specific owner QA. Read-only · confirm: none · Reusable backend op · complexity Medium · confidence Medium. Route: /vendor/finances (QuickBooks), /market/finances. Gate: Authenticated. Authenticated-only resolver; service uses FinancialReportingService.owner() and owner-only checks (quickbooks/service.ts:75,111,168,184). Note ownQuickBooksSalesMappings/ownQuickBooksAccounts are declared as Mutations in the schema.",
       "areaId": "shared-integrations",
       "entry": "action",
@@ -10790,10 +10764,10 @@
         "vendor.quickbooks.read"
       ],
       "riskClass": "R0",
-      "toolStatus": "adapter-implemented",
-      "p13Outcome": "Implemented, awaiting specific owner QA",
+      "toolStatus": "owner-verified",
+      "p13Outcome": "Implemented and verified",
       "p13Engineering": "Executed in disposable-database suite test:assistant-p13-integrations: vendor.quickbooks.read with a disconnected and a seeded connected native record (finance reader allowed, identity-only member refused, vendor and market workspaces isolated in both directions, other vendor sees only its own record, provider error text replaced by a QBO_* code, no credentials, realm, entity, event or mapped account ids in the output), and market.quickbooks.read (projection keys unchanged, own record only). Contract-level checks: test:assistant-p08 (market) and test:assistant-p07 (vendor @Allow parity, strict input). Register parity: test:assistant-register.",
-      "p13OwnerQA": "None recorded. P13-4 check A pending.",
+      "p13OwnerQA": "Reported passed: P13-4 owner checklist (owner reported on 2026-12-09 that checks A, B and optional C passed; individual observations were not itemized). Tools: vendor.quickbooks.read (check A).",
       "p13Note": "P13-4 (2026-12-05): R0 vendor.quickbooks.read reads the vendor’s native QuickBooks status and history (ownQuickBooks, ownQuickBooksHistory; QuickBooksService under the ReadOwnVendorFinance capability, as the native Finances section): connection status, company name, export sources, which categories are mapped, automation state, sync counts, records needing attention and the 25 most recent sync records with their QBO_* error codes. Limitation: the QuickBooks account names behind each mapping are not shown, because ownQuickBooksAccounts and ownQuickBooksSalesMappings make a live QuickBooks request. Connect, map, preview, sync and disconnect stay on Finances → QuickBooks. market.quickbooks.read is unchanged."
     },
     {
@@ -12069,6 +12043,15 @@
       "date": "2026-12-05",
       "author": "P13 development",
       "change": "Recorded the owner’s report that P13-3 manual testing passed (layout publish, booth retire and map publish now Implemented and verified). Recorded owner decision D33: POS is not production-qualified and is excluded from the initial launch, so every POS-specific Assistant capability is deferred; the five vendor.pos.* tools stay in source but are unavailable in every environment, and the seven POS rows are Deferred by owner decision with their prior implementation recorded separately. Implemented P13-4: vendor.quickbooks.read (native status, export mappings by category, automation and sync history; no provider calls or identifiers) and a verified vendor payment-account readiness projection (not connected, onboarding incomplete, restricted, unknown or ready, from native readiness only) with provider-free connected-state tests. P13 remains in progress; P09 stays deferred and the P12 release gates stay open."
+    },
+    {
+      "date": "2026-12-09",
+      "author": "P13 development",
+      "change": "Recorded the owner’s report that P13-4 manual testing passed (checks A, B and optional C): shared-integrations.quickbooks-read and vendor-settings.payment-account-read are Implemented and verified. Implemented P13-5: the team tools (account.team.read, invite, setPreset, revoke) are shared by vendor and market workspaces under the native market team permission, and new R4 account.team.resendInvitation and account.team.cancelInvitation take the native invitation delivery fence before the team writer lock, with race tests against active delivery. Owner decisions: the market owner may assign the administrator preset through the Assistant; resend and cancel show the recipient email to the user only and require typing it. shared-account.team-invite-manage is no longer blocked. Fixed native resend of an expired invitation, which now reopens it as pending instead of leaving it expired and undeliverable. Fixed the shared Assistant test fixtures for market-payments-g4 changes (nullable submit results and invoice assignments, booth-type pricing, overchargedMinor), so test:assistant-p07 runs again. Corrected the stale “owner manual QA pending” wording in the P00 and P01 phase notes. P13 remains in progress; P09 stays deferred and the P12 release gates stay open."
+    },
+    {
+      "date": "2026-12-10",
+      "change": "P13-5 owner QA: B to F passed, A failed on Haiku. P13-5b: plain account.team.read returns members, presets and invitations together; system-prompt rule about permission-limited tools; owner-only Use Assistant permission (UseOwnAssistant) gates every Assistant operation for employees in vendor and market workspaces. Rows stay awaiting owner QA (A retest on Haiku, checks G to J). All Assistant suites rerun one at a time: runtime, security, pilot, p10, p13 email, p13-integrations, p13-layout, p07-pickup and p08 pass after test and fixture fixes for market-payments drift; p08 passes after its synthetic card-capture fixture seeds a connected TEST hosted Express account, as the Express migration requires."
     }
   ],
   "implementationLogPath": "farmers-market-platform-web/docs/AI_ASSISTANT_IMPLEMENTATION.md",
@@ -12661,31 +12644,30 @@
       "Classified owner verification only from the owner checklists reported as passed (P07.13, P08 local acceptance, P12 QA); engineering verification comes from disposable-database suites."
     ],
     "outcomes": {
-      "Implemented and verified": 44,
+      "Implemented and verified": 46,
       "Explicitly excluded by product policy": 10,
       "Secure human-operated handoff": 21,
-      "Implemented, awaiting specific owner QA": 53,
-      "Partially implemented": 24,
-      "Blocked by a documented prerequisite": 1,
+      "Implemented, awaiting specific owner QA": 54,
+      "Partially implemented": 22,
+      "Blocked by a documented prerequisite": 0,
       "Deferred by owner decision": 19,
       "Not implemented": 0
     },
     "outcomesByPhase": {
       "P07": {
-        "Implemented and verified": 34,
+        "Implemented and verified": 35,
         "Explicitly excluded by product policy": 6,
         "Secure human-operated handoff": 17,
-        "Implemented, awaiting specific owner QA": 25,
+        "Implemented, awaiting specific owner QA": 27,
         "Deferred by owner decision": 4,
-        "Partially implemented": 10,
-        "Blocked by a documented prerequisite": 1
+        "Partially implemented": 8
       },
       "P09": {
         "Deferred by owner decision": 12
       },
       "P08": {
-        "Implemented, awaiting specific owner QA": 23,
-        "Implemented and verified": 7,
+        "Implemented, awaiting specific owner QA": 22,
+        "Implemented and verified": 8,
         "Explicitly excluded by product policy": 4,
         "Partially implemented": 14,
         "Secure human-operated handoff": 3,
@@ -12748,8 +12730,8 @@
     ],
     "futureBatches": [
       "P13-3 (A) Layout catalog and plans: done 2026-12-05 (archive, unarchive, favourite, SET_PLAN, layout publish, map publish and booth retire after owner decision D32); owner reported manual QA passed on 2026-12-05. The per-call AI input limit seen in two turns remains open (P12 credit and tool-selection design).",
-      "P13-4 (A) Vendor integration reads: done 2026-12-05 (vendor QuickBooks read; payment-account readiness projection with a provider-free connected fixture in the disposable test database). The POS integration read is deferred by owner decision D33. Owner QA pending (checks A–C).",
-      "P13-5 (B) Market team parity and invitation resend/cancel behind the delivery fence.",
+      "P13-4 (A) Vendor integration reads: done 2026-12-05 (vendor QuickBooks read; payment-account readiness projection with a provider-free connected fixture in the disposable test database). The POS integration read is deferred by owner decision D33. Owner reported manual QA passed on 2026-12-09 (checks A–C).",
+      "P13-5 (B) Market team parity and invitation resend/cancel behind the delivery fence: done 2026-12-09 (market read, invite, preset change and revoke; vendor and market resend and cancel). Owner QA pending (checks A–F).",
       "P13-6 (B) Consequential email: template edit/publish with rendered preview, deferred campaign release.",
       "P13-7 (B) Custom team grants. POS coupon pricing review deferred by owner decision D33 until the owner reauthorizes POS.",
       "P13-8 (B) Frozen audience projection and atomic queued generation; automations after Q-07/S-18.",
@@ -12887,8 +12869,40 @@
       ],
       "tests": "npm run test:assistant-p13-integrations (5 sections, disposable database, offline QuickBooks and Stripe, scripted fake provider); npm run test:assistant-p07 (POS refusal checks replace the executed POS draft checks); npm run test:assistant-knowledge; npm run test:assistant-register; backend tsc --noEmit and npm run build.",
       "fixtures": "None created. Owner QA uses the existing P07 vendor (assistant-p07-owner@test.invalid, P07 Vendor paid) in vendure_demo_market_ops, read only. Connected QuickBooks and Stripe states exist only in the disposable test database.",
-      "ownerQA": "Pending. See the P13-4 owner checklist (A–C) in the cumulative record.",
+      "ownerQA": "Reported passed by the owner on 2026-12-09 (checks A, B and optional C). shared-integrations.quickbooks-read and vendor-settings.payment-account-read are Implemented and verified.",
       "contracts": "227 runtime contracts after the batch (226 before); the five POS contracts remain registered but unavailable."
+    },
+    "batch5": {
+      "name": "P13-5 Market team parity and invitation resend/cancel",
+      "date": "2026-12-09",
+      "rows": [
+        "shared-account.team-read",
+        "shared-account.team-invite",
+        "shared-account.team-change",
+        "shared-account.team-invite-manage"
+      ],
+      "tools": {
+        "account.team.read": "R0, now shared (market permission ManageOwnMarketTeam)",
+        "account.team.invite": "R4 business-team, now shared",
+        "account.team.setPreset": "R4 business-team, now shared",
+        "account.team.revoke": "R4 business-team, now shared",
+        "account.team.resendInvitation": "R4 team-invitation (new), resendBusinessEmployeeInvitation",
+        "account.team.cancelInvitation": "R4 team-invitation (new), cancelBusinessEmployeeInvitation"
+      },
+      "decisions": [
+        "Owner decision 2026-12-09: the market owner may assign the administrator preset through the Assistant, as on the native Team page and in the vendor workspace. Non-owner administrators stay limited to lead and staff by native policy.",
+        "Owner decision 2026-12-09: resend and cancel show the recipient email on the approval card only (hidden from the model) and require typing it. account.team.read still returns no invitee email.",
+        "Market team-change covers presets and revocation only; custom grants and delegation ceilings stay native until P13-7.",
+        "Transaction vendor-team renamed business-team; new team-invitation transaction takes the native delivery fence before the business-team lock. EmployeeInvitationsService.update keeps its behaviour and now delegates to withDeliveryFence and updateFenced; updateFenced refuses unless its caller holds the fence for that invitation inside a transaction.",
+        "Contract versions were not bumped (P13-2 precedent). The vendor-to-business wording change makes any vendor team approval pending at deployment stale.",
+        "Owner request 2026-12-09: native resend of an expired invitation now reopens it as pending (new link, delivered by the worker). Before, it rotated the link but left the invitation expired, so it was never delivered and could not be accepted. Reopening is refused while another invitation to the same email is pending. The Assistant offers resend for pending and expired invitations; cancel stays pending-only.",
+        "Owner QA 2026-12-10: B to F passed; A failed on Claude Haiku 5.5 Low (one read returned only presets) and passed on Sonnet; F gave no reason. P13-5b makes a plain account.team.read return every section and adds a system-prompt rule that offered tools match the member’s permissions.",
+        "Owner decision 2026-12-10 (P13-5b): only the business owner uses the Assistant by default, for vendors and markets. Employees need the Use Assistant permission (UseOwnAssistant), which only the owner can grant or remove, no preset includes and no delegation ceiling may contain. Existing employees lose access until granted. The owner is recognised by ownership, so no migration."
+      ],
+      "tests": "npm run test:assistant-p13-team (8 sections, disposable database, fake provider and invitation email); npm run test:assistant-p07 (26 sections, after fixing the shared Assistant fixtures for market-payments-g4 changes); npm run test:assistant-register (against a copy with the seven unrelated market-payments mismatches classified); backend tsc --noEmit (application and test project) and npm run build.",
+      "fixtures": "None created. Owner QA uses the P08 market accounts in vendure_demo_market_ops (owner membership 144, reader membership 145 in market 57), read-only checked on 2026-12-09: no invitations in market 57.",
+      "ownerQA": "Pending. See the P13-5 owner checklist (A–F) in the cumulative record.",
+      "contracts": "229 runtime contracts after the batch (227 before)."
     }
   }
 }

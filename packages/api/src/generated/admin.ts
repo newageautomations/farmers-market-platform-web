@@ -1120,7 +1120,8 @@ export type Permission =
   /** Grants permission to update TaxRate */
   | 'UpdateTaxRate'
   /** Grants permission to update Zone */
-  | 'UpdateZone';
+  | 'UpdateZone'
+  | 'UseOwnAssistant';
 
 export type PlatformCatalogOptions = {
   readonly billingAccountId: string | number | null | undefined;

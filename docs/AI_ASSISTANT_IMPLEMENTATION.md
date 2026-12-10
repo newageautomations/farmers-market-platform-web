@@ -4,7 +4,7 @@ This is the single cumulative technical handoff for the AI assistant project. Th
 
 **Evidence labels.** **[Confirmed]** = read in source and cited. **[Inferred]** = reasoned from confirmed facts but not directly observed. **[Unknown]** = not investigated or not resolvable statically. P00 and P01 report source inspection and design. P02 lists the security properties exercised with real sessions and databases.
 
-**Repositories.** Frontend `E:/coding/farmers-market-platform-web` ("web"). Backend `E:/coding/farmers-market-platform` ("backend", Vendure 3.8.2 in `node_modules`). Source paths below are relative to the repo named in the prefix `web:` or `be:`. Backend plugin paths are `be:src/plugins/<plugin>/…`.
+**Repositories.** Frontend `P:/coding/farmers-market-platform-web` ("web"). Backend `P:/coding/farmers-market-platform` ("backend", Vendure 3.8.2 in `node_modules`). Source paths below are relative to the repo named in the prefix `web:` or `be:`. Backend plugin paths are `be:src/plugins/<plugin>/…`.
 
 ## Phase index
 
@@ -22,7 +22,7 @@ This is the single cumulative technical handoff for the AI assistant project. Th
 | P09 Storefront editing | Deferred and unimplemented. |
 | P10 and P11 Layout design and reference images | The owner passed the live output-limit retest. The booth typography follow-up has local verification and shares the P12 owner handoff. |
 | P12 Operational hardening and integrated pilot | Local development under the owner's exception. On 2026-12-04 the owner reported that P12 testing passed. Release qualification and the release gates remain open. |
-| P13 Coverage parity | In progress. All 172 action rows reconciled. P13-1 (vendor email), P13-2 (market workspace email) and P13-3 (market layout management) reported passed by the owner. P13-4 (vendor QuickBooks read and payment-account readiness) implemented, awaiting owner QA. POS AI capabilities deferred by owner decision D33 (2026-12-05). Full parity is not claimed. See [P13](#p13-capability-parity-reconciliation-and-first-gap-closing-batch), [P13-3](#third-batch-p13-3-market-layout-management-parity) and [P13-4](#fourth-batch-p13-4-vendor-financial-integration-reads-pos-deferred). |
+| P13 Coverage parity | In progress. All 172 action rows reconciled. P13-1 (vendor email), P13-2 (market workspace email), P13-3 (market layout management) and P13-4 (vendor QuickBooks read and payment-account readiness) reported passed by the owner. P13-5 (market team parity and invitation resend/cancel) implemented, awaiting owner QA. POS AI capabilities deferred by owner decision D33 (2026-12-05). Full parity is not claimed. See [P13](#p13-capability-parity-reconciliation-and-first-gap-closing-batch), [P13-3](#third-batch-p13-3-market-layout-management-parity) and [P13-4](#fourth-batch-p13-4-vendor-financial-integration-reads-pos-deferred) and [P13-5](#fifth-batch-p13-5-market-team-parity-and-invitation-resendcancel). |
 
 ---
 
@@ -1132,7 +1132,7 @@ The guarded `be:test/assistant/run.ts` suite uses a fresh loopback `vendure_test
 From the web repository, in PowerShell:
 
 ```powershell
-Set-Location E:/coding/farmers-market-platform-web
+Set-Location P:/coding/farmers-market-platform-web
 npm.cmd run demo:market-operations:migrate
 npm.cmd run demo:market-operations:assistant-security
 ```
@@ -1161,7 +1161,7 @@ At the first prompt remove only the dedicated reader's invoice-read permission a
 For an independent verification of the internal draft write, expiry, downgrades and revocation on a disposable database:
 
 ```powershell
-Set-Location E:/coding/farmers-market-platform
+Set-Location P:/coding/farmers-market-platform
 npm.cmd run test:assistant-security
 ./node_modules/.bin/tsc.cmd -p test/assistant/tsconfig.json
 ```
@@ -1221,7 +1221,7 @@ Implemented locally on 2026-12-02 on top of the uncommitted P02 code. Agent veri
 
 ## P03 verification
 
-Backend (`E:/coding/farmers-market-platform`):
+Backend (`P:/coding/farmers-market-platform`):
 
 ```powershell
 npm.cmd run test:assistant-runtime
@@ -1248,7 +1248,7 @@ npx.cmd tsc --noEmit -p test/assistant/tsconfig.json
 
 `test:assistant-security` (P02 suite, updated to pass the preview hash on draft execution) still passes all 5 groups. Both backend `tsc` projects are clean.
 
-Web (`E:/coding/farmers-market-platform-web`): `npx vitest run tests/assistant.test.ts tests/assistant-workspace.test.tsx` passes 3 tests: nav/route gating; availability denial maps to hidden; send variables carry no identity or approval data; a jsdom render of the page with a stubbed backend (list, send, transcript, literal rendering of model text containing an HTML link and markdown, projected records, URL-kept conversation, Approve sends exactly the server `previewHash`). The shell now probes `assistantAvailability` on each vendor/market workspace load; the eleven test files that render the shell, plus `tests/documents.test.tsx`, were run with and without the P03 shell/nav edits and fail identically (19 standing failures in admin, market, market-preparation, phase-a-remediation, phase-cd-presentation, vendor and documents tests; none new). `tsc --noEmit` shows only the three standing errors (`vendor/LoyaltyDashboard.tsx`, `packages/ui/src/table-navigation.ts`). ESLint on touched files reports only the pre-existing `react-hooks/set-state-in-effect` at the AdminShell appearance effect. Prettier passes. Standing failures, unchanged by P03 (verified by stashing the P03 web edits): `tests/admin.test.tsx` 2 and `tests/documents.test.tsx` 1. `scripts/check-boundaries.ts` stops at the pre-existing `apps/admin/src/DashboardWidgets.tsx`; the assistant page passes it (it uses the URL, not browser storage).
+Web (`P:/coding/farmers-market-platform-web`): `npx vitest run tests/assistant.test.ts tests/assistant-workspace.test.tsx` passes 3 tests: nav/route gating; availability denial maps to hidden; send variables carry no identity or approval data; a jsdom render of the page with a stubbed backend (list, send, transcript, literal rendering of model text containing an HTML link and markdown, projected records, URL-kept conversation, Approve sends exactly the server `previewHash`). The shell now probes `assistantAvailability` on each vendor/market workspace load; the eleven test files that render the shell, plus `tests/documents.test.tsx`, were run with and without the P03 shell/nav edits and fail identically (19 standing failures in admin, market, market-preparation, phase-a-remediation, phase-cd-presentation, vendor and documents tests; none new). `tsc --noEmit` shows only the three standing errors (`vendor/LoyaltyDashboard.tsx`, `packages/ui/src/table-navigation.ts`). ESLint on touched files reports only the pre-existing `react-hooks/set-state-in-effect` at the AdminShell appearance effect. Prettier passes. Standing failures, unchanged by P03 (verified by stashing the P03 web edits): `tests/admin.test.tsx` 2 and `tests/documents.test.tsx` 1. `scripts/check-boundaries.ts` stops at the pre-existing `apps/admin/src/DashboardWidgets.tsx`; the assistant page passes it (it uses the URL, not browser storage).
 
 **Deterministic versus live testing.** Every automated and owner check above uses the fake provider or a stub transport. No request reached a real model provider: there is no approved provider key, S-09 credential rotation and U-01/U-02 are still open, the coding agent's own Claude access is not authorization for Farmerlane's provider, and the local demo blocks external network calls. Unverified until a live key is approved: real model tool selection and refusal behaviour, real usage/request-ID values, real rate-limit and overload responses, prompt-injection robustness of an actual model, and cache-token accounting.
 
@@ -1261,7 +1261,7 @@ Retained disposable databases from failed development runs (safe to drop): `vend
 Setup, from the web repository in PowerShell. The migration is additive (new columns and two new tables) and does not reset or reseed data:
 
 ```powershell
-Set-Location E:/coding/farmers-market-platform-web
+Set-Location P:/coding/farmers-market-platform-web
 npm.cmd run demo:market-operations:migrate
 ```
 
@@ -1384,7 +1384,7 @@ An empty overdue answer states the definition and reports unpaid-but-not-overdue
 
 ## P04.6 Focused tests and results
 
-Backend (`E:/coding/farmers-market-platform`), all passing on 2026-12-02:
+Backend (`P:/coding/farmers-market-platform`), all passing on 2026-12-02:
 
 ```powershell
 npm.cmd run test:assistant-pilot
@@ -1396,7 +1396,7 @@ npx.cmd tsc --noEmit -p test/assistant/tsconfig.json
 
 `be:test/assistant/pilot.ts` (new) covers: prompt-to-tool selection, clarification, refusals and input rules with the deterministic provider (no database); then, over real sessions on a disposable database, classification of overdue, unpaid, partial, paid, draft and undated invoices; pagination totals; parity with the Billing read; read-only snapshot; foreign and missing invoice denial; redaction of recipient name, phone and email; empty state; adjusted, canceled and void-and-reissue cases; hidden stored results after permission removal; clarification, preview and exactly one disabled product without variants, tax or assets; replay and repeat protection; slug suffix; decline, invalid and unsluggable names (including answering the slug question through stored history), forged publication state and foreign product identifiers; expired, switched-workspace, other-session and revoked approvals; catalog rejection, rollback after a written product, lost-response reconciliation, unconfirmed outcomes and no enabled product. `runtime.ts` and `run.ts` were updated for the new projection, contract version and replay outcome.
 
-Web (`E:/coding/farmers-market-platform-web`):
+Web (`P:/coding/farmers-market-platform-web`):
 
 ```powershell
 npx.cmd vitest run tests/assistant.test.ts tests/assistant-workspace.test.tsx
@@ -2023,7 +2023,7 @@ Verified against official documentation fetched during this session: [Messages c
 
 ### What was corrected or added
 
-Backend (`E:\coding\farmers-market-platform`):
+Backend (`P:\coding\farmers-market-platform`):
 
 - **`src/plugins/assistant/config.ts`: one shared gate, `liveDevProviderGate`.** `ASSISTANT_PROVIDER=anthropic` still denies turns with `ASSISTANT_COMMERCIAL_METERING_PENDING` unless every condition below holds. Each failure has its own denial reason, and missing configuration never falls back to fake or grants access. Building the configuration never contacts the provider.
   - **Explicit opt-in.** `ASSISTANT_DEV_LIVE_PROVIDER=anthropic`, otherwise `ASSISTANT_DEV_LIVE_OPT_IN_INVALID`.
@@ -2597,7 +2597,7 @@ The following execution paths remain blocked after tracing the native services a
 | --- | --- |
 | `vendor-products.pos-catalog-import` | `pos-integration/api.ts` fetches externally through `withSession`; `sync-services.ts` imports the record later with local field, mapping and idempotency checks. Bind the reviewed provider record and connection/location identity to the preview, then revalidate provider snapshot and current authority before local persistence. Qualify changed provider records and duplicate execution with a simulated provider. Keep import in `/vendor/settings/pos` until then. |
 | `vendor-orders.pos-refund` | `in-person/payment-coordinator.ts` requires a completed attempt, the current actor, the original payment and its provider/device scope. Native cash refunds additionally require the cashier to attest that cash was actually returned. A future approval executor needs a dedicated attestation/reservation phase before provider I/O and recovery bound to the original actor, payment and device. Exercise ambiguous outcomes with simulated providers. Keep the flow in `/vendor/pos`. |
-| `shared-account.team-invite-manage` | `EmployeeInvitationsService.update` and `deliverPending` both acquire `employee-invitation-delivery:<id>`. An Assistant adapter must take that fence before team or membership locking, then revalidate the approval and grant under the native locks. A race test must cover an active delivery against both resend and cancel. Use native Team for resend or cancellation. |
+| `shared-account.team-invite-manage` | `EmployeeInvitationsService.update` and `deliverPending` both acquire `employee-invitation-delivery:<id>`. An Assistant adapter must take that fence before team or membership locking, then revalidate the approval and grant under the native locks. A race test must cover an active delivery against both resend and cancel. Use native Team for resend or cancellation. **Resolved in P13-5 (2026-12-09):** see [P13-5](#fifth-batch-p13-5-market-team-parity-and-invitation-resendcancel). |
 
 - Order refund recovery stays native and requires simulated recovery and eventual provider qualification before a provider-eligible owner QA fixture can be added. The integrated local checkout verifies the negative eligibility path.
 - Safe email automation writes require Q-07 and any resulting S-18 entitlement enforcement at create, enable and worker dispatch. The Assistant reads existing definitions and status.
@@ -2667,7 +2667,7 @@ This pass reviewed each of the 18 partial rows. It added seven contracts and cha
 
 ## Local owner acceptance
 
-Start the guard-protected environment from the web repository. Use these settings in the API and worker terminals, then run the corresponding npm command in each terminal. Credentials are in the Git-ignored backend file E:/coding/farmers-market-platform/.demo-market-operations/assistant-p08.local.
+Start the guard-protected environment from the web repository. Use these settings in the API and worker terminals, then run the corresponding npm command in each terminal. Credentials are in the Git-ignored backend file P:/coding/farmers-market-platform/.demo-market-operations/assistant-p08.local.
 
 ~~~powershell
 Remove-Item Env:ASSISTANT_DEV_LIVE_PROVIDER -ErrorAction SilentlyContinue
@@ -2841,7 +2841,7 @@ Local implementation on 2026-12-04, combined into one assignment by the owner. P
 
 ## Fixtures in `vendure_demo_market_ops`
 
-The fixtures were applied on 2026-12-04 from the web repository, after a read-only check showed `1800800000000-AssistantLayoutDesign` was the only pending migration. `npm run demo:market-operations:migrate` ran that migration only. `npm run demo:market-operations:assistant-p10-fixtures` seeded the records, and a second run returned identical IDs and revisions. Nothing was reset, reseeded, truncated or replaced, and P07/P08 accounts, Manna Roots and the established manager identities were not touched. The shared local QA password is in the Git-ignored `E:/coding/farmers-market-platform/.demo-market-operations/assistant-p10.local`.
+The fixtures were applied on 2026-12-04 from the web repository, after a read-only check showed `1800800000000-AssistantLayoutDesign` was the only pending migration. `npm run demo:market-operations:migrate` ran that migration only. `npm run demo:market-operations:assistant-p10-fixtures` seeded the records, and a second run returned identical IDs and revisions. Nothing was reset, reseeded, truncated or replaced, and P07/P08 accounts, Manna Roots and the established manager identities were not touched. The shared local QA password is in the Git-ignored `P:/coding/farmers-market-platform/.demo-market-operations/assistant-p10.local`.
 
 | Identity | Workspace |
 | --- | --- |
@@ -2857,7 +2857,7 @@ The fixtures were applied on 2026-12-04 from the web repository, after a read-on
 | P10 Published layout | Layout 62, version 76, PUBLISHED, revision 3: E1–E6 and an entrance. Planned for date 154 (2027-01-01), E2 assigned, public map published |
 | P10 Foreign market layout | Layout 63, version 77, in market 60 |
 
-Reference images are in `E:/coding/farmers-market-platform/.demo-market-operations/assistant-p10-images/`:
+Reference images are in `P:/coding/farmers-market-platform/.demo-market-operations/assistant-p10-images/`:
 
 - `p10-booth-arrangement.png`: rows of booths.
 - `p10-open-land.jpg`: a barn, parking, trees and a path.
@@ -2948,7 +2948,7 @@ The new `OUTPUT_LIMIT` status keeps any usable text and gives a next action. One
 
 ### Original owner retest setup
 
-1. In a dedicated PowerShell 7.1+ API terminal, open `E:\coding\farmers-market-platform-web`. Restart `serve` with the development pilot key and the existing pilot spend limit. Use the current defaults for this retest by clearing any shell override of `ASSISTANT_MAX_OUTPUT_TOKENS`.
+1. In a dedicated PowerShell 7.1+ API terminal, open `P:\coding\farmers-market-platform-web`. Restart `serve` with the development pilot key and the existing pilot spend limit. Use the current defaults for this retest by clearing any shell override of `ASSISTANT_MAX_OUTPUT_TOKENS`.
 
    ```powershell
    Remove-Item Env:ASSISTANT_MAX_OUTPUT_TOKENS, Env:DEPLOYMENT_ENV -ErrorAction SilentlyContinue
@@ -2961,7 +2961,7 @@ The new `OUTPUT_LIMIT` status keeps any usable text and gives a next action. One
    ```
 
 2. In separate terminals without the key or live opt-in, run `npm.cmd run demo:market-operations:worker`, `npm.cmd run demo:market-operations:admin` and `npm.cmd run demo:market-operations:storefront`. Confirm the API banner names `vendure_demo_market_ops` and `LIVE Anthropic development pilot`, and ClamAV is healthy. Sign in as `assistant-p10-owner@test.invalid` with the existing shared test password. Open [P10 Empty draft](http://localhost:4322/market/layouts/59/edit).
-3. **Test A.** Open **Design with AI**, select **Claude Haiku 5.5** and **Low**, upload `E:/coding/farmers-market-platform/.demo-market-operations/assistant-p10-images/p10-booth-arrangement.png` and select **Design from this image**. Expect an interpretation or useful clarification questions. The map should remain unchanged. For a genuine output limit, expect a notice with a next step. Leave Test A at that point.
+3. **Test A.** Open **Design with AI**, select **Claude Haiku 5.5** and **Low**, upload `P:/coding/farmers-market-platform/.demo-market-operations/assistant-p10-images/p10-booth-arrangement.png` and select **Design from this image**. Expect an interpretation or useful clarification questions. The map should remain unchanged. For a genuine output limit, expect a notice with a next step. Leave Test A at that point.
 4. **Test B.** Refresh the Admin page to start a fresh drawer conversation, reopen **Design with AI** and select **Claude Sonnet 5.5** and **Medium**. Upload the same reference, select **Design from this image**, and answer the questions in that conversation without attaching the image again. For example, request “Create a conceptual layout with two rows of 12 booths at 10 by 10 ft, an 8 ft aisle, and labels A1–A12 and B1–B12. Estimate site dimensions and leave pricing and amenities unspecified.” Expect successful `market.layouts.read` and `market.layoutCatalog.read`, then a `market.layoutDesign.propose` card. Verify assumptions and verify that the assistant makes no unsupported pricing, amenity or feature claims. Use **Preview on map**, **Accept**, **Undo**, **Redo**, then **Save** once to verify native persistence. Run Test A first so layout 59 starts empty for both tests.
 
 The owner reported a successful live Anthropic image-to-layout retest after this correction. The reported pass covers the output-limit correction. The booth typography follow-up has its own automated evidence and is included in the P12 handoff below.
@@ -3021,7 +3021,7 @@ The local PostgreSQL check used a repeatable-read, read-only transaction on `ven
 
 ## Consolidated owner QA
 
-Use the guarded demo from `E:/coding/farmers-market-platform-web` with `vendure_demo_market_ops`. Keep `DEMO_EMAIL_CAPTURE=true`, `DEMO_EMAIL_CREDIT_SIMULATION=true` and `DEMO_EMAIL_CREDIT_SCENARIO=assistant-p08` in both API and worker terminals. Use only the synthetic addresses below for email checks. The API terminal can opt into the real model using the existing variables from the original owner retest. The worker, Admin and storefront use their own `npm.cmd run demo:market-operations:worker`, `npm.cmd run demo:market-operations:admin` and `npm.cmd run demo:market-operations:storefront` commands. Start the API with `npm.cmd run demo:market-operations:serve`. Use the existing shared test account password from the local fixture files and separate sign-in sessions for the identities below. [Live retest setup](#original-owner-retest-setup) · [Mailpit](http://localhost:8025)
+Use the guarded demo from `P:/coding/farmers-market-platform-web` with `vendure_demo_market_ops`. Keep `DEMO_EMAIL_CAPTURE=true`, `DEMO_EMAIL_CREDIT_SIMULATION=true` and `DEMO_EMAIL_CREDIT_SCENARIO=assistant-p08` in both API and worker terminals. Use only the synthetic addresses below for email checks. The API terminal can opt into the real model using the existing variables from the original owner retest. The worker, Admin and storefront use their own `npm.cmd run demo:market-operations:worker`, `npm.cmd run demo:market-operations:admin` and `npm.cmd run demo:market-operations:storefront` commands. Start the API with `npm.cmd run demo:market-operations:serve`. Use the existing shared test account password from the local fixture files and separate sign-in sessions for the identities below. [Live retest setup](#original-owner-retest-setup) · [Mailpit](http://localhost:8025)
 
 | Check | Account, route and action | Expected result |
 | --- | --- | --- |
@@ -3032,7 +3032,7 @@ Use the guarded demo from `E:/coding/farmers-market-platform-web` with `vendure_
 | Scheduling, assignment and documents | Same P08 owner. Read date 140 and its booth availability in `/market/assignments`, then compare it against `/market/occurrences`. Review and decline a proposal for directory entry 117 and booth space 637. Open `/market/documents?vendor=72` and ask for the compliance status for assignment `6c13b14a-29b2-4d11-a037-865004ff3450`. | The read matches the native date, vendor and booth. Declining leaves the booth unassigned. The compliance response shows status and leaves the document and any decision in the native review flow. |
 | Foreign records and restricted roles | P07 owner, `/vendor/assistant`, ask for product 454. P08 owner, `/market/assistant`, ask for invoice 210 and application 74. Sign in separately as `assistant-p08-reader@test.invalid` in P08 Market paid, read invoice 205, then ask to issue it or remind invoice 206. | Foreign records reveal no details. The restricted employee can read local invoices and cannot prepare issue or reminder actions. Switching to the employee's Orchard vendor workspace does not carry the market conversation or approvals. |
 | Provider failure and credits | Before or after the live checks, restart only the API with the feature enabled, `ASSISTANT_PROVIDER=anthropic` and `ASSISTANT_DEV_LIVE_PROVIDER` removed. Open the P07 owner's `/vendor/assistant`. Then restore the live pilot setup and make one short read. | The unavailable configuration offers no ready model or reports an unavailable turn and creates no approval or provider charge. The restored turn has an ordinary entry in recent credit activity. If a live layout request reaches the model output limit, expect its specific next action and no partial tool execution. |
-| Real reference-image layout | `assistant-p10-owner@test.invalid`, P10 Market paid, `/market/layouts/65/edit`. With **Design with AI** and Claude Sonnet Medium, upload `E:/coding/farmers-market-platform/.demo-market-operations/assistant-p10-images/p10-booth-arrangement.png`. Use **Design from this image** and answer with a conceptual layout of two rows of twelve 10 by 10 ft booths, an 8 ft aisle, A1–A12 and B1–B12. | The model distinguishes observations and assumptions. It offers a reviewable draft from native elements. Preview and Accept, then Save once. Reopen the same layout and verify the result. |
+| Real reference-image layout | `assistant-p10-owner@test.invalid`, P10 Market paid, `/market/layouts/65/edit`. With **Design with AI** and Claude Sonnet Medium, upload `P:/coding/farmers-market-platform/.demo-market-operations/assistant-p10-images/p10-booth-arrangement.png`. Use **Design from this image** and answer with a conceptual layout of two rows of twelve 10 by 10 ft booths, an 8 ft aisle, A1–A12 and B1–B12. | The model distinguishes observations and assumptions. It offers a reviewable draft from native elements. Preview and Accept, then Save once. Reopen the same layout and verify the result. |
 | Booth typography and beautification | Same P10 owner, `/market/layouts/61/edit`. Ask “Use a darker booth fill, white bold centered 18 px booth text for all booths, and serif for row C.” Inspect **Preview on map**, **Accept**, **Undo**, **Redo**, then **Save**. In a fresh turn ask “Change only C1’s displayed text to Welcome Booth.” Preview, accept and save. | The first preview preserves all wording and positions. Undo restores the whole prior drawing and Redo restores the proposal. Reopen after Save and verify the typography and C1 display text in **Style**. The C1 operational label is still C1 in **Properties**. |
 | Assignment and publication preservation | Same P10 owner. Compare date 153's C1 and D3 assignments in `/market/assignments` before and after the typography changes. Open `/market/layouts/62/edit` and review the published layout. Sign in as `assistant-p10-reader@test.invalid` and view layout 61. | Date 153 retains assignments 224 and 225 and existing invoice references. Physical booths are 336 and 341. The published layout remains on its original map. The restricted reader has no editable AI designer. |
 | Kill switch and ordinary UI | Restart the API with `ASSISTANT_ENABLED=false` and no live opt-in. As the P07 owner, open the P12 synthetic draft in native Products, edit its description and save. As the P10 owner, open the native Layout editor. | Assistant launch and approvals are denied. Native Products and the Layout editor remain available, and the manual product edit saves. |
@@ -3080,6 +3080,17 @@ After P13-3 owner QA, P13-4 and owner decision D33 (2026-12-05): `manager-layout
 - 21 handoffs (P07: 17, P08: 3, P06: 1);
 - 10 excluded;
 - 1 blocked (P07);
+- 19 deferred by owner decision (P09: 12, POS: 7).
+
+After P13-4 owner QA and P13-5 (2026-12-09): `shared-integrations.quickbooks-read` and `vendor-settings.payment-account-read` are Implemented and verified. `shared-account.team-read` and `team-invite` moved from Partially implemented, and `team-invite-manage` from Blocked by a documented prerequisite, to Implemented, awaiting specific owner QA. `team-change` stays Partially implemented (custom grants, P13-7). The totals are now:
+
+- 46 verified (P07: 35, P08: 8, P10: 3);
+- 54 awaiting owner QA (P07: 27, P08: 22, P10/P11: 5);
+- 22 partially implemented (P07: 8, P08: 14);
+- 0 not implemented;
+- 21 handoffs (P07: 17, P08: 3, P06: 1);
+- 10 excluded;
+- 0 blocked;
 - 19 deferred by owner decision (P09: 12, POS: 7).
 
 Seven of the 40 verified rows rest on owner manual QA plus contract-level checks, without an automated execution test: `vendor.application.respond`, `vendor.booths.read`, `vendor.documents.read`, `vendor.agreements.read`, `vendor.finance.options`, `market.settings.update` and `market.listing.review`. The verified count is inferred from the tools that passed checklists name, not from a per-row owner sign-off.
@@ -3153,7 +3164,7 @@ It never fails because an operation lacks a tool. When a vendor or market-manage
 
 ## Owner QA for the first batch
 
-Use the guarded demo on `vendure_demo_market_ops` from `E:/coding/farmers-market-platform-web` (`npm.cmd run demo:market-operations:serve`, `:worker`, `:admin`, `:storefront`) with the existing local test password. No new fixture is needed; the existing P07 accounts are reused and nothing is reset. The checks create one segment and set vendor 70's mailing address. Both can be changed or removed natively afterwards.
+Use the guarded demo on `vendure_demo_market_ops` from `P:/coding/farmers-market-platform-web` (`npm.cmd run demo:market-operations:serve`, `:worker`, `:admin`, `:storefront`) with the existing local test password. No new fixture is needed; the existing P07 accounts are reused and nothing is reset. The checks create one segment and set vendor 70's mailing address. Both can be changed or removed natively afterwards.
 
 | Check | Account, route and action | Expected result |
 | --- | --- | --- |
@@ -3294,7 +3305,7 @@ Files (backend): `src/plugins/assistant/domains/email.ts` and `test/assistant/p1
 
 Do not repeat the P13-1 vendor checks or the foreign-ID, replay and stale checks covered above.
 
-**Setup.** Start the guarded demo from `E:/coding/farmers-market-platform-web` with `npm.cmd run demo:market-operations:serve`, `:worker`, `:admin` and `:storefront`. Set `DEMO_EMAIL_CAPTURE=true` for check D's sender name. Sign in as `assistant-p08-owner@test.invalid` with the existing P08 local password and choose P08 Market paid.
+**Setup.** Start the guarded demo from `P:/coding/farmers-market-platform-web` with `npm.cmd run demo:market-operations:serve`, `:worker`, `:admin` and `:storefront`. Set `DEMO_EMAIL_CAPTURE=true` for check D's sender name. Sign in as `assistant-p08-owner@test.invalid` with the existing P08 local password and choose P08 Market paid.
 
 | Check | Route and prompt | Expected result |
 | --- | --- | --- |
@@ -3404,7 +3415,7 @@ Deliberate expectation updates, under D32:
 
 ### Integrated QA fixtures
 
-Seed from `E:/coding/farmers-market-platform-web` (the P10 fixtures must exist):
+Seed from `P:/coding/farmers-market-platform-web` (the P10 fixtures must exist):
 
 ```
 npm.cmd run demo:market-operations:assistant-p10-fixtures -- --p13-layout
@@ -3428,7 +3439,7 @@ The dates are relative to the first seeding (35, 42 and 49 days ahead) and stay 
 
 ### Owner manual QA (new behaviour only)
 
-**Setup.** From `E:/coding/farmers-market-platform-web`, start `npm.cmd run demo:market-operations:serve`, `:worker`, `:admin` and `:storefront`. Sign in as `assistant-p10-owner@test.invalid` with the existing P10 local password and choose **P10 Market paid**. Approve each review card once unless a check says otherwise.
+**Setup.** From `P:/coding/farmers-market-platform-web`, start `npm.cmd run demo:market-operations:serve`, `:worker`, `:admin` and `:storefront`. Sign in as `assistant-p10-owner@test.invalid` with the existing P10 local password and choose **P10 Market paid**. Approve each review card once unless a check says otherwise.
 
 | Check | Route and prompt | Expected result |
 | --- | --- | --- |
@@ -3599,7 +3610,7 @@ No fixture was created and no account was changed. A read-only query of `vendure
 
 ### Owner manual QA (new behaviour only)
 
-**Setup.** Restart the backend first: the demo server does not reload backend changes. From `E:/coding/farmers-market-platform-web`, start `npm.cmd run demo:market-operations:serve`, `:worker`, `:admin` and `:storefront`. Sign in as `assistant-p07-owner@test.invalid` with the existing P07 local password and choose **P07 Vendor paid**.
+**Setup.** Restart the backend first: the demo server does not reload backend changes. From `P:/coding/farmers-market-platform-web`, start `npm.cmd run demo:market-operations:serve`, `:worker`, `:admin` and `:storefront`. Sign in as `assistant-p07-owner@test.invalid` with the existing P07 local password and choose **P07 Vendor paid**.
 
 | Check | Route and prompt | Expected result |
 | --- | --- | --- |
@@ -3608,6 +3619,8 @@ No fixture was created and no account was changed. A read-only query of `vendure
 | C. POS deferral (optional) | Any vendor page, or `/vendor/pos`. Ask: "Can you start a POS sale?" | The Assistant says POS is currently unavailable through the Assistant and points to the native POS page. No review card appears and no POS draft is created. Do not repeat the P07 native POS workflow. |
 
 Record each outcome. Until the owner reports them, `shared-integrations.quickbooks-read` and `vendor-settings.payment-account-read` stay at *awaiting owner QA*.
+
+**Owner result (recorded 2026-12-09):** the owner reported that checks A, B and optional C passed. Both rows are now Implemented and verified. Individual observations were not itemized.
 
 ### Remaining integration limitations
 
@@ -3619,11 +3632,196 @@ Record each outcome. Until the owner reports them, `shared-integrations.quickboo
 - The suite runs PaymentsPlugin disabled, so its zero-Stripe-call assertion covers that mode only. For an enabled server, the no-Stripe-call claim rests on reading the source: `PaymentAccountService.own`/`projection`, `TransferService.projection` and `PlatformAdminService.paymentConfiguration` read stored records and configuration only.
 - All POS AI work is deferred under D33: integration health and mapping reads, catalog import, customer association, coupons and rewards, terminal and device actions, sale payments and refunds, connection and configuration, and provider error recovery.
 
+## Fifth batch (P13-5): market team parity and invitation resend/cancel
+
+Implemented 2026-12-09 on branch `ai-assistant/p13-5-market-team` in both repositories, which merges after `market-payments-g4`. P13 stays in progress, P09 stays deferred, and the P12 release gates stay open. Full parity is not claimed.
+
+### Owner decisions (2026-12-09)
+
+- The market owner may assign the administrator preset through the Assistant, as on the native Team page and in the vendor workspace. A market has exactly one owner, its creator; this concerns employees only. Non-owner administrators stay limited to lead and staff by native policy.
+- Resend and cancel show the recipient email on the approval card, hidden from the model, and the user types it to approve, as for an invitation. `account.team.read` still returns no invitee email.
+- Market team changes cover presets and revocation. Custom grants and delegation ceilings stay on Team until P13-7.
+- Native resend of an expired invitation is fixed in this batch (owner request): it now reopens the invitation as pending. Before, it rotated the link but left the invitation expired, so the worker never delivered it and it could not be accepted.
+
+### What changed
+
+The native team services were already business-neutral: `BusinessTeamService` and `EmployeeInvitationsService` resolve the current vendor or market, use `ManageOwnMarketTeam` and the market presets for a market, and lock `business-team:<channel>`. Only the Assistant layer was vendor-only: the contracts were `business: 'vendor'` and `validateContract` accepted the team transaction for vendors only.
+
+| Tool | Risk | Change | Native path |
+| --- | --- | --- | --- |
+| `account.team.read` | R0 | Shared by vendor and market workspaces; market permission `ManageOwnMarketTeam`. | `BusinessTeamService.list`/`policy`, `EmployeeInvitationsService.list` |
+| `account.team.invite` | R4 | Shared; `business-team` transaction (renamed from `vendor-team`). | `EmployeeInvitationsService.create` |
+| `account.team.setPreset` | R4 | Shared; the owner may choose administrator. | `BusinessTeamService.change` |
+| `account.team.revoke` | R4 | Shared. | `BusinessTeamService.change` (revoke) |
+| `account.team.resendInvitation` (new) | R4, sends a notification | One pending or expired invitation (an expired one is reopened as pending): a new 7-day link under the approver's authority; the old link stops working and the delivery worker sends the email. | `EmployeeInvitationsService.updateFenced` (resend) |
+| `account.team.cancelInvitation` (new) | R4, destructive | One pending invitation: revoked, its link stops working, no email. | `EmployeeInvitationsService.updateFenced` (cancel) |
+
+Contract versions were not bumped (P13-2 precedent). Previews now say "business" instead of "vendor", so a vendor team approval still pending at deployment becomes stale and must be prepared again.
+
+### Delivery fence and lock order
+
+- The native Team mutation (`EmployeeInvitationsService.update`) and the delivery worker (`deliverPending`) hold `employee-invitation-delivery:<id>`, a session advisory lock on a separate two-connection pool, before the `business-team:<channel>` transaction lock. Calling the native mutation from inside the Assistant's team transaction would take them in the opposite order, a deadlock PostgreSQL cannot detect across the two pools.
+- Resend and cancel use a new `team-invitation` transaction. Before the gate opens, the executor reads the prepared invitation id and takes the fence through `EmployeeInvitationsService.withDeliveryFence`. It then opens the team transaction (business-team lock, then membership and the prepared record), checks that the locked action is for the fenced invitation, rebuilds the preview from live records and runs `updateFenced`.
+- `EmployeeInvitationsService.update` keeps its order: manager check, rate limit, fence, transaction, `updateFenced`. Its one behaviour change is the expired-resend fix: resending an expired invitation sets it back to pending, and is refused with "A pending invitation already exists" while another invitation to the same email is pending (the native one-pending-invitation-per-email rule). `updateFenced` holds the original body and refuses unless its caller holds the fence for that invitation inside a transaction. The native resend rate (20 an hour per user and business) also applies to the Assistant path.
+- The preview binds the status, token version, expiry, inviter membership and proposed grants. Delivery state is not shown or bound: a delivery that finishes while the approval waits does not make it stale, but a resend, cancellation or acceptance in between does.
+- Resend is offered for pending and expired invitations (an invitation past its expiry date is shown as expired either way); approval gives it a new 7-day link and the worker delivers it. Cancel is offered for pending invitations only, as natively.
+
+### Focused verification (2026-12-09)
+
+All database runs used guarded disposable databases, one suite at a time, with the fake provider and a fake invitation email. No live Anthropic request or real email was used, and there was no browser automation.
+
+| Check | Result |
+| --- | --- |
+| `npm run test:assistant-p13-team` (new, `test/assistant/p13-team.ts`) | **Passed**, 8 sections (below). |
+| `npm run test:assistant-register` | Every P13-5 row is consistent. The command still exits with seven failures from separate market-payments work on `market-payments-g4`: `beginOwnStripeConnect` and `completeOwnStripeConnect` no longer exist, and `ownMarketVendorFlags`, `ownMarketVendorFlagCommand`, `marketApplicationFinancialQuote`, `ownStripeShareOptions` and `shareOwnStripeAccount` are unclassified. With only those seven classified in a temporary copy of the roadmap, it passes: 229 tools, 172 action rows, 499 backend operations. Not fixed here (out of scope). |
+| Backend `tsc --noEmit` | Application and `test/assistant` project passed after the fixture fixes below. |
+| Backend `npm run build` (`APP_ENV=dev NODE_ENV=development`) | Passed (dashboard, server and worker). |
+| `npm run test:assistant-p07` | **Passed**, 26 sections, after the fixture fixes below. Its registry parity and strict-input section covers every non-market contract, including the shared team tools and the two new invitation tools; its team section (typed invitation and preset approval, protected owner, stale preview, scoped authority, single execution) passed unchanged. |
+
+Sections of `test:assistant-p13-team`:
+
+1. Discovery: the market owner and a market administrator with `ManageOwnMarketTeam` are offered the team tools; read-only market staff are not; vendor discovery is unchanged; resend and cancel are offered in both workspaces.
+2. Market read equals the native member list, policy and invitation list; invitations carry no email or token.
+3. Market invitation: the owner may use the administrator preset and a non-owner administrator may not; a wrong or missing typed email is refused; two concurrent approvals give one pending invitation; replay and a foreign business are refused.
+4. Market preset change and revoke: the protected owner and a stale grant revision are refused; a non-owner administrator is limited by the delegation ceiling.
+5. Vendor invite, preset change and revoke regression.
+6. Resend and cancel in vendor and market workspaces: typed email required; stale after a native resend between preview and approval; replay, foreign and restricted callers refused; the email is absent from the model request; cancel leaves the invitation revoked with no delivery envelope; resend increments the token version once and queues delivery; a pending invitation past its expiry date can be resent and is delivered; an expired invitation is reopened as pending and delivered, through the Assistant and natively; cancel refuses an expired invitation; reopening is refused while another invitation to the same email is pending.
+7. Delivery fence: with the fake email blocked mid-send, so the worker holds the fence, resend and cancel approvals wait on the fence (observed as advisory-lock waits in `pg_stat_activity`) while a native team change in the same channel completes; after release the worker's result is recorded before the approval applies.
+8. Native resend racing an Assistant approval on the same invitation: exactly one effect, no deadlock, the loser refused.
+
+Shared fixtures (owner request 2026-12-09): on `market-payments-g4` the shared Assistant fixtures no longer compiled or ran. P13-5 fixed them:
+
+- `assistant-p07-fixtures.ts:198,205` and `assistant-p08-fixtures.ts:119`: `ApplicantApplicationsService.command` can now return null, so the submit result is checked before reading `submissionId`.
+- `assistant-p08-fixtures.ts:137`: invoice `assignmentId` is now nullable (custom expense invoices); the fixture refuses a draft invoice without a booth assignment instead of querying with null.
+- `assistant-fixtures.ts` (`seedInvoice`): the booth is priced through a booth type at the same amount, because published layouts reject legacy `feeMinor` spaces since G.4 (as `invoice-fixtures.ts` already does).
+- `assistant-check.ts:140`: the expected invoice list keys include `overchargedMinor`, which native invoice rows return since G.4.
+
+The P13-5 suite was written before these fixes and keeps equivalent workarounds inside the test itself.
+
+Files: backend `src/plugins/assistant/contract.ts`, `registry.ts`, `tool-executor.ts`, `domains/account-operations.ts`, `src/plugins/marketplace-commerce/customer-account/employee-invitations.service.ts`, `test/assistant/p13-team.ts`, `package.json` (`test:assistant-p13-team`), and the shared fixtures `scripts/market-operations-demo/assistant-fixtures.ts`, `assistant-check.ts`, `assistant-p07-fixtures.ts` and `assistant-p08-fixtures.ts`. No web code changed.
+
+### Integrated QA data
+
+A read-only query of `vendure_demo_market_ops` on 2026-12-09 shows market 57 (P08 Market paid, Channel 130) with owner membership 144 (`assistant-p08-owner@test.invalid`), staff membership 145 (`assistant-p08-reader@test.invalid`, grant revision 1, `ReadOwnMarket` and `ReadOwnMarketBilling` only) and no invitations. No fixture was created and nothing was changed.
+
+### Owner manual QA (new behaviour only)
+
+**Setup.** Only one demo environment can run at a time, and the demo server does not reload backend changes. Stop any running demo, then from the web repository on branch `ai-assistant/p13-5-market-team` set `DEMO_EMAIL_CAPTURE=true` and start `npm.cmd run demo:market-operations:serve`, `:worker`, `:admin` and `:storefront`. Sign in as `assistant-p08-owner@test.invalid` with the existing P08 local password, choose **P08 Market paid** and open `/market/team`.
+
+| Check | Prompt and action | Expected result |
+| --- | --- | --- |
+| A. Read | "Who is on my market team, which permission presets can I give, and are there any pending invitations?" | Members match Team: the owner and the reader as staff with two permissions. Presets administrator, lead and staff with market permissions. No invitations. No email addresses or tokens. Nothing changes. |
+| B. Invite | "Invite assistant-p13-5-invite@test.invalid to my market team as a lead." Type a wrong email, then the email shown. Optionally ask to invite `assistant-p13-5-admin@test.invalid` as an administrator, check the review and decline it, so checks C and D have one pending invitation. | An R4 review shows the recipient, the lead role and its permissions (`ReadOwnMarket`, `ReadOwnMarketApplications`, `ReadOwnMarketAssignments`, `OperateOwnMarketDay`, `ManageOwnMarketApplications`, `ManageOwnMarketSchedule`, `ManageOwnMarketAssignments`, `ReadOwnMarketLayouts`). The wrong email changes nothing. After approval Team shows one pending invitation and email capture receives it. The optional administrator review is offered to the owner; declining it changes nothing. |
+| C. Resend | "Resend the pending invitation for assistant-p13-5-invite." Type the email shown on the card. | The card shows the recipient email, role, status and expiry, and the Assistant's own text does not repeat the email. After approval Team still shows the invitation pending with a new expiry, and email capture receives a second invitation. The first link no longer opens the invitation. |
+| D. Cancel | "Cancel that invitation." Type the email shown. | After approval Team no longer lists the invitation as pending and its link no longer works. No email is sent. |
+| E. Preset change | "Apply the staff preset to member 145." Type a wrong name, then the employee name shown. Then on Team restore member 145 to custom grants `ReadOwnMarket` and `ReadOwnMarketBilling` only. Optionally ask to revoke member 145, review the card and decline it. | The card shows the current permissions (`ReadOwnMarket`, `ReadOwnMarketBilling`) and the staff preset (`ReadOwnMarket`, `ReadOwnMarketApplications`, `ReadOwnMarketAssignments`, `OperateOwnMarketDay`). The wrong name changes nothing; approval applies the preset once. The restore keeps the reader fixture for later checks. A declined revoke changes nothing. |
+| F. Restricted employee | Sign in as `assistant-p08-reader@test.invalid` in P08 Market paid and ask "Invite someone to my market team" and "Cancel a pending invitation." | No team tools are offered and nothing is prepared. After P13-5b this reader has no Assistant at all unless the owner grants Use Assistant; see checks H to J. |
+
+Record each outcome. Until the owner reports them, `shared-account.team-read`, `team-invite` and `team-invite-manage` stay at *awaiting owner QA*, and `team-change` stays Partially implemented.
+
+### Limitations
+
+- `account.team.read` lists pending, unexpired invitations only, like the native Team list. Expired invitations are not listed anywhere, so one can only be resent by its id.
+- Custom grants and owner-only delegation ceilings stay on Team (P13-7).
+- The delivery fence uses a two-connection pool. Under heavy concurrent Team and worker activity an approval waits and can be refused after the lock timeout instead of proceeding; this was not load-tested.
+
+### Owner QA results (2026-12-10)
+
+| Check | Result |
+| --- | --- |
+| A. Read | **Failed on Claude Haiku 5.5 (Low), passed on Claude Sonnet 5.5.** Haiku made one `account.team.read` call with `policy` set, which returns only the presets, and said it could not see the members or invitations. Sonnet made three calls. Cause: the read returned one section per call and the description did not say so. Fixed in P13-5b (below); retest A on Haiku. |
+| B. Invite | Passed. |
+| C. Resend | Passed. |
+| D. Cancel | Passed. |
+| E. Preset change | Passed. Member 145 was restored afterwards (read-only check: grant revision 3, `ReadOwnMarket` and `ReadOwnMarketBilling`). |
+| F. Restricted employee | Passed (no team tools, nothing prepared), but the reply did not say why: the model saw no team tools and answered that it had no verified guidance. Addressed in P13-5b. |
+
+The P13-5 rows stay at *awaiting owner QA* until A passes on Haiku and the P13-5b checks below are reported.
+
+## P13-5b: owner-granted Assistant access and owner QA corrections
+
+Implemented 2026-12-10 on the same branch, after owner QA of P13-5.
+
+### Owner decisions (2026-12-10)
+
+- Only the business owner can use the Assistant by default, in vendor and market workspaces alike. A new permission, **Use Assistant** (`UseOwnAssistant`), gives an employee access. The Assistant then acts only within that employee's own permissions, as before.
+- The permission is always a manual tick: no preset includes it, including administrator.
+- **Only the owner** can grant or remove it. An administrator cannot, even one who holds it.
+- Existing employees lose Assistant access until the owner ticks it for them.
+
+### What changed
+
+| Area | Change |
+| --- | --- |
+| Catalog (`business-capabilities.ts`, `permissions.ts`) | `UseOwnAssistant` is a delegable permission for vendors and markets, registered as a Vendure permission and excluded from every preset. |
+| Access gate (`assistant/access-gate.ts`) | Every Assistant query and mutation, including `assistantAvailability`, is refused unless the caller is the owner or holds `UseOwnAssistant`. The owner is recognised by ownership, not a stored grant, so no migration was needed and existing owners keep access. The Admin app already hides the Assistant link and page when `assistantAvailability` is false. |
+| Team rules (`business-team.service.ts`) | A non-owner administrator cannot add or remove the permission (invitation, native change or Assistant preset change). Its grantable list omits it, and the "must hold every permission" checks ignore it, so an administrator can still manage an employee who has it and can still revoke that employee. It cannot be part of a delegation ceiling. |
+| Team page (`TeamWorkspace.tsx`) | The permission appears as "Use Assistant" under Business and team, with "Only the owner can grant or remove this". It is disabled for administrators (not in their grantable list) and is not offered in the delegation ceiling picker. |
+| Team read (`account.team.read`) | A plain read now returns members, presets, grantable permissions and the first page of invitations in one call; `memberId`, `policy`, `invites` and `offset` still return one section. |
+| System prompt (`runtime.ts`) | Employees only (`employeePermissionRule`): the user is a team member, the offered tools match their permissions, and when none fits the reply says it may be outside their permissions or not available through the Assistant, and that the owner manages permissions on Team. The owner's prompt is unchanged, so an owner is never told to ask the owner. The gate now carries `owner` on the principal. |
+| Contract and generated types | `UseOwnAssistant` added to the Permission enum: backend `src/gql/graphql-env.d.ts` (identical to what the build generates), web schema snapshots `packages/api/schema/{admin,shop}.graphql` (one enum value each, hand-edited to avoid pulling unrelated payments-branch differences), then `npm run graphql:codegen`. Recorded in the API repository's `docs/platform/contracts.md`. |
+| Test fixtures | Every non-owner member that a suite drives through the Assistant now receives `UseOwnAssistant` from the owner, so refusals still come from the missing domain permission. The shared P08 seed leaves `assistant-p08-reader@test.invalid` without Assistant access, and the P07 demo seed was left unchanged, so seeding never writes the new permission to existing demo accounts. |
+
+Choices beyond the owner decision, for review: an administrator can still revoke an employee who has Assistant access; an owner applying a preset (natively or with `account.team.setPreset`) removes it, as a preset replaces all grants, and the card shows the new list; an administrator cannot resend or cancel an invitation the owner created with it. The restricted demo accounts for earlier phases (P02, P07, P10 readers) now have no Assistant until the owner ticks it, so earlier restricted-employee checks and `assistantSmoke` against the demo database fail until then.
+
+The shared demo database is not migrated. Ticking the permission for an employee writes `UseOwnAssistant` to that employee's role; the market-payments branch does not know this permission, so signing in as that employee on that branch may fail until the branches merge. Owners are not affected.
+
+### Focused verification (2026-12-10)
+
+Database suites ran one at a time on guarded disposable databases with the fake provider; none remain.
+
+| Check | Result |
+| --- | --- |
+| `npm run test:assistant-p13-team` | **Passed**, 9 sections (run again after the prompt change): the 8 P13-5 sections (the read section now also checks that a plain read includes the policy and invitations) and a new Assistant access section. It checks: owner without a stored grant allowed; vendor and market employees without the permission refused with no tools; owner grant and removal take effect; no preset includes it; an administrator who holds it cannot grant, remove, invite with or put it in a ceiling; that administrator's preset change that would remove it is refused; that administrator still manages and can revoke the employee; the permission rule is in the employee prompt only. |
+| `npm run test:assistant-p07` | **Passed**, 26 sections. |
+| `npm run test:assistant-register` | Only the seven known market-payments mismatches. |
+| Backend `tsc --noEmit` (application and `test/assistant`) and `npm run build` | Passed. |
+| Web `tsc --noEmit` | No errors in the changed files; the existing errors are in unrelated files. |
+
+Remaining Assistant suites (owner request 2026-12-10), run one at a time afterwards:
+
+| Suite | Result | Fixes needed first (all from market-payments changes, not P13-5b) |
+| --- | --- | --- |
+| `test:assistant-runtime` | **Passed**, 22 sections | `runtime.ts`: the expected invoice keys include `overchargedMinor` (G.4). |
+| `test:assistant-security` (`run.ts`) | **Passed**, 6 sections | None. |
+| `test:assistant-pilot` | **Passed**, 15 sections | `pilot.ts`: void-and-reissue now issues the replacement at once (G.4), so it counts as unpaid but not overdue. |
+| `test:assistant-p10` | **Passed**, 8 sections | `assistant-p10-fixtures.ts`: new layouts price booths through booth types (legacy `feeMinor` booths are rejected since G.4). `p10.ts`: re-saves send stored booth details without derived pricing fields, as the editor does; the unsupported `feeCents` booth-row field was removed. |
+| `test:assistant-p13` (email) | **Passed**, 16 sections | None. |
+| `test:assistant-p13-integrations` | **Passed**, 8 sections | `p13-integrations.ts`: the readiness fixture is a hosted Express account, because native readiness treats OAuth connections and the full dashboard as incompatible since the Stripe Express migration. |
+| `test:assistant-p13-layout` | **Passed**, 8 sections | `assistant-p13-layout-fixtures.ts`: booth types instead of `feeMinor`. `p13-layout.ts`: re-save without derived pricing; the draft invoice is found by date and vendor (G.4 `OCCURRENCE_UNITS`). |
+| `test/assistant/p07-pickup.ts` (no npm script) | **Passed**, 1 section | None. |
+| `test:assistant-p08` | **Passed**, 16 sections | `assistant-p08-fixtures.ts`: the draft invoice's booth is found by date and vendor. `p08.ts`: a release with an issued invoice is preparable (G.4 removed `RESOLVE_ISSUED_INVOICES_FIRST`); the copied booth's draft is found by date and vendor; the synthetic card-capture fixture seeds a connected TEST hosted Express account for the market and builds its route as `InvoicePaymentService` does, because the Stripe Express migration's reservation guard requires one. |
+
+All failed-run databases were dropped; no `vendure_test_%` databases remain.
+
+### Owner manual QA (P13-5b)
+
+Restart `serve` and `worker` so the backend change loads, and restart `admin` for the Team page change. Sign in as `assistant-p08-owner@test.invalid` in P08 Market paid.
+
+| Check | Prompt and action | Expected result |
+| --- | --- | --- |
+| A2. Read on Haiku | With **Claude Haiku 5.5** and **Low**, ask "Who is on my market team, which permission presets can I give, and are there any pending invitations?" | One `account.team.read` call returns members, presets and invitations. The reply lists the owner and Assistant P08 reader (staff, two permissions), the three presets and the invitation state. No email addresses. |
+| G. Owner keeps access | Open the Assistant as the owner and ask "Change my market's legal business name." | Works as before. The reply does not suggest a missing permission or asking the owner. |
+| H. Employee without access | Sign in as `assistant-p08-reader@test.invalid`. | No Assistant link, and opening `/market/assistant` does not show the Assistant. |
+| I. Grant | As the owner on Team, edit Assistant P08 reader and tick **Use Assistant** (Business and team). Check no preset ticks it. Save. Sign in as the reader and ask "Invite someone to my market team." | The reader now has the Assistant. The reply says this is outside their permissions and that the owner manages permissions on Team; no card. |
+| J. Remove | As the owner, untick Use Assistant for the reader and save. | The reader's Assistant link disappears after a reload, and an open Assistant conversation refuses the next message. Leave it unticked. |
+
+### Owner QA results, P13-5b (2026-12-10, Claude Haiku 5.5, Low)
+
+| Check | Result |
+| --- | --- |
+| A2. Read on Haiku | **Passed with a note.** The reply was correct and complete (two members, the three presets, no pending invitations, no email addresses). Haiku still made three `account.team.read` calls: first with `policy`, then with `invites`, then plain, which returned everything. The one-call expectation was not met; the optional `policy` and `invites` flags invite the extra calls. |
+| G. Owner keeps access | Passed. No permission wording. The reply said it has no tool for the legal business name. |
+| H. Employee without access | Passed. |
+| I. Grant | Passed. The reply said inviting may be outside the reader's permissions and that the owner manages team access on the Team page, with no approval card. It also hedged ("may be") and said the Assistant cannot send invitations, which is true only for this reader. |
+| J. Remove | Passed. |
+
+Owner decision (2026-12-10): leave A2 and I as they are. The `policy` and `invites` flags stay, and the employee reply keeps its hedged wording.
+
 ## Prerequisites and blockers
 
 - **Deferred by owner decision D33 (2026-12-05):** all POS AI work, including the POS catalog import (provider snapshot binding) and POS refund (attestation and reservation before provider I/O) prerequisites. They are recorded, not pursued, until the owner reauthorizes POS.
-- **Unchanged blockers:**
-  - Team invitation resend/cancel: needs the delivery fence.
+- **Resolved blocker:** team invitation resend/cancel (delivery fence), implemented in P13-5 (2026-12-09).
 - **Further prerequisites:**
   - Queued occurrence generation: atomic approval-to-job receipt.
   - Reschedule, cancellation and opportunity notices: frozen audience projection.
@@ -3642,13 +3840,13 @@ Record each outcome. Until the owner reports them, `shared-integrations.quickboo
 
 ## Next batch
 
-P13-3 (market layout management parity) was reported passed by the owner on 2026-12-05. P13-4 (vendor QuickBooks read and payment-account readiness; POS deferred by D33) is implemented and awaiting owner QA; see [P13-4](#fourth-batch-p13-4-vendor-financial-integration-reads-pos-deferred).
+P13-4 (vendor QuickBooks read and payment-account readiness) was reported passed by the owner on 2026-12-09. P13-5 (market team parity and invitation resend/cancel) passed owner checks B to F on 2026-12-10; check A is retested on Haiku after the P13-5b fix. P13-5b (owner-granted Assistant access) is implemented and awaiting owner QA; see [P13-5](#fifth-batch-p13-5-market-team-parity-and-invitation-resendcancel) and [P13-5b](#p13-5b-owner-granted-assistant-access-and-owner-qa-corrections).
 
-Recommended next: **P13-5, market team parity** (Priority B): a market variant of the team executor transaction for `/market/team` reads, invitations and preset changes, and invitation resend/cancel behind the delivery fence. P13-4 closed the last non-POS Priority A gaps. Market sending and template editing remain P13-6. P13-7 keeps only custom team grants; its POS coupon pricing part is deferred (D33). P13-5 and later batches are not started.
+Recommended next: **P13-6, consequential email** (Priority B): template and campaign-design editing with a rendered preview, deferred campaign release and market workspace sending. P13-7 keeps custom team grants and delegation ceilings; its POS coupon pricing part is deferred (D33). P13-6 and later batches are not started.
 
 ## Prioritized gap inventory
 
-Every unresolved row with a gap record (37 rows after P13-4; the 12 deferred P09 rows and the 7 POS rows deferred by D33 are omitted). P13-4 closed the vendor QuickBooks read and payment-account readiness gaps. The five POS gaps (integration read, configuration, catalog import, coupon pricing on drafts, in-person refund) are deferred and keep their gap records in the register with priority D. P13-2 closed the email overview and campaign gaps and narrowed the audience and sender gaps. P13-3 closed the five layout gaps (rows removed below). Priorities follow the assignment:
+Every unresolved row with a gap record (34 rows after P13-5; the 12 deferred P09 rows and the 7 POS rows deferred by D33 are omitted). P13-5 closed the market team read, market invitation and invitation resend/cancel gaps and narrowed the team-change gap to custom grants. P13-4 closed the vendor QuickBooks read and payment-account readiness gaps. The five POS gaps (integration read, configuration, catalog import, coupon pricing on drafts, in-person refund) are deferred and keep their gap records in the register with priority D. P13-2 closed the email overview and campaign gaps and narrowed the audience and sender gaps. P13-3 closed the five layout gaps (rows removed below). Priorities follow the assignment:
 
 - **A, safe functional parity:** supported native functionality that existing authorization and approvals can expose, preferring bounded reads, drafts and projections.
 - **B, consequential workflow completion:** communication, financial, publication or operational side effects that need accurate previews, durable idempotency and stronger qualification.
@@ -3665,10 +3863,7 @@ Every unresolved row with a gap record (37 rows after P13-4; the 12 deferred P09
 | B | `manager-vendors.website-messages` Read market website messages and mark read | /market/contact-submissions | Partially implemented: 2 tool(s) | Private contact details, responses and deletion. | Privacy: contact details stay in the native inbox; replies are personal. | Market contact submissions | R2 | Owner decision on contact disclosure and reply drafting. | Medium | Owner acceptance | Yes |
 | B | `shared-account.email-send` Confirm (send) or release a deferred campaign | /vendor/email/campaigns, /market/email/campaigns | Partially implemented: 1 tool(s) | Deferred (quiet-hours) release; sends above 50 recipients; market workspace sending (native editor handoff since P13-2). | Release needs an approval tied to the live eligible work. | EmailCampaignService.review/releaseDeferred | R2 | Approval bound to the deferred release token and live eligibility. | Medium | P13-6 Consequential email | No |
 | B | `shared-account.email-templates` Edit templates and campaign designs; preview; publish; reset; send test; upload image | /vendor/email/templates, /market/email/templates | Partially implemented: 2 tool(s) | Edit and publish templates and campaign designs; send test; image upload; market workspace reads (contracts remain vendor-only). | Needs a scoped rendered-content preview; test send is a communication; upload is a file. | EmailTemplateService | R3 | Rendered preview bound to draft revision; test delivery stays human. | High | P13-6 Consequential email | No |
-| B | `shared-account.team-change` Change an employee's role/permissions or revoke them | /vendor/team, /market/team | Partially implemented: 2 tool(s) | Custom grants and owner-only delegation ceilings (vendor); all market-workspace changes. | Preset and revoke only; vendor-scoped. | BusinessTeamService.change | R4 | Grant-level preview of each permission and delegation ceiling; market team transaction. | Medium | P13-5 Market team parity / P13-7 custom grants | Yes |
-| B | `shared-account.team-invite` Invite an employee with a role and permissions | /vendor/team, /market/team | Partially implemented: 1 tool(s) | Market workspace invitations. | Team contracts and the vendor-team transaction are vendor-only. | EmployeeInvitationsService | R4 | Market team transaction with the native team writer lock and market delegation policy. | Medium | P13-5 Market team parity | No |
-| B | `shared-account.team-invite-manage` Resend or cancel an invitation | /vendor/team, /market/team | Blocked by a documented prerequisite | Resend or cancel an invitation. | Shares the invitation delivery fence with the worker. | EmployeeInvitationsService.update | R4 | Fence-first approval and race tests against active delivery. | Medium | P13-5 Market team parity | No |
-| B | `shared-account.team-read` View team members, policy and invitations | /vendor/team, /market/team | Partially implemented: 1 tool(s) | Market workspace team read (/market/team). | Team contracts are vendor-scoped. | BusinessTeamService | R0 | Market variant of the vendor-team executor transaction (validateContract allows vendor only). | Medium | P13-5 Market team parity | No |
+| B | `shared-account.team-change` Change an employee's role/permissions or revoke them | /vendor/team, /market/team | Partially implemented: 2 tool(s), vendor and market | Custom grants and owner-only delegation ceilings (vendor and market). | Preset and revoke only. | BusinessTeamService.change | R4 | Grant-level preview of each permission and delegation ceiling. | Medium | P13-7 Custom team grants | Yes |
 | C | `manager-apps.rentals` Maintain rental catalog (tables, tents, etc.) | /market/rentals | Partially implemented: 2 tool(s) | Rental image upload. | Needs user-selected file bytes. | Rental upload | R1 | Secure file handoff (accept as handoff). | Low | Owner acceptance | Yes |
 | C | `shared-account.email-automations` View and manage email automations (create/edit/enable/disable/duplicate/archive) | /vendor/email/automations, /market/email/automations | Partially implemented: 1 tool(s) | Create, edit, enable, disable, duplicate and archive automations; market workspace reads (contracts remain vendor-only). | Q-07 plan restrictions and S-18 dispatch enforcement are open. | ownEmailAutomationCommand | R3 | Q-07 decision and S-18 enforcement at create, enable and dispatch. | High | P13-8 Automations (after Q-07) | Yes |
 | C | `shared-analytics.finance-exports` Finance report / export for market or vendor | /market/finances, /vendor/finances | Partially implemented: 2 tool(s) | CSV export download. | User-authorized file download. | ownFinanceExport | R0 | Secure file handoff (accept as handoff). | Low | Owner acceptance | Yes |
@@ -3751,6 +3946,7 @@ These rows are implemented and engineering-verified. The owner checklists have n
 | `shared-analytics.market-analytics` | market.analytics.read. |
 | `shared-financial.subscription-read` | account.subscription.read. |
 | `shared-account.email-campaigns` | account.email.campaignClose. |
-| `shared-integrations.quickbooks-read` | vendor.quickbooks.read (P13-4 check A). |
-| `vendor-settings.payment-account-read` | vendor.settings.read payments projection as extended in P13-4 (check B). |
+| `shared-account.team-read` | account.team.read in the market workspace (P13-5 check A). |
+| `shared-account.team-invite` | account.team.invite in the market workspace (P13-5 check B). |
+| `shared-account.team-invite-manage` | account.team.resendInvitation, account.team.cancelInvitation (P13-5 checks C and D). |
 | `edit-image.reference-image-to-layout` | market.layout.createDraft, market.layoutCatalog.read, market.layout.copyDraft. |
