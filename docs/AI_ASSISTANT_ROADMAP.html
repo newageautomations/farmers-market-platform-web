@@ -9043,22 +9043,11 @@
         "account.email.campaignSend"
       ],
       "riskClass": "R2",
-      "toolStatus": "adapter-implemented",
-      "p13Outcome": "Partially implemented",
-      "p13Engineering": "No automated execution test. Contract-level checks only (strict input, identity refusal, grant parity) in test:assistant-p07 for account.email.campaignSend. Register parity: test:assistant-register.",
-      "p13OwnerQA": "None recorded.",
-      "p13Note": "Deferred (quiet-hours) release; sends above 50 recipients; market workspace. P13-2 kept account.email.campaignSend vendor-only: market campaigns are drafted by the Assistant and reviewed and sent in /market/email/campaigns.",
-      "p13Gap": {
-        "priority": "B",
-        "missing": "Deferred (quiet-hours) release; sends above 50 recipients; market workspace sending (native editor handoff since P13-2).",
-        "cause": "Release needs an approval tied to the live eligible work.",
-        "nativeService": "EmailCampaignService.review/releaseDeferred",
-        "risk": "R2",
-        "prerequisite": "Approval bound to the deferred release token and live eligibility.",
-        "complexity": "Medium",
-        "batch": "P13-6 Consequential email",
-        "ownerInput": false
-      }
+      "toolStatus": "security-tested",
+      "p13Outcome": "Implemented, awaiting specific owner QA",
+      "p13Engineering": "Executed in disposable-database suite test:assistant-p13 (P13-6a sections 14-16): approved vendor send creates exactly the reviewed native intents once (concurrent approvals, replay and a second approval refused), market APPLICATION_OPPORTUNITY send with counts equal to native and zero intents for a directory contact without consent, grant parity for market members, contract limit equal to the native recipient limit, STALE after a campaign edit. Contract-level checks also in test:assistant-p07. Register parity: test:assistant-register.",
+      "p13OwnerQA": "P13-6a market checklist (2026-12-10) reported passed: market send attempted through the Assistant and refused by the native review with no eligible recipients (check N). A real send was not owner-exercised (demo has no market subscribers); covered by test:assistant-p13 sections 14-16.",
+      "p13Note": "P13-6a (2026-12-10, owner decisions): account.email.campaignSend is shared (vendor and market) with the native limit of 5,000 eligible recipients; previews name the business first and show only eligible and excluded counts. Deferred (quiet-hours) release is not applicable: native confirmation always records delivery approval, so only legacy campaigns can be released (owner decision: dropped)."
     },
     {
       "id": "shared-account.email-audience",
@@ -9541,21 +9530,22 @@
       "toolNames": [
         "account.email.sender",
         "account.email.saveSender",
-        "account.email.saveMarketingAddress"
+        "account.email.saveMarketingAddress",
+        "account.email.removeMarketingAddress"
       ],
-      "riskClass": "R3",
+      "riskClass": "R4",
       "toolStatus": "security-tested",
       "p13Outcome": "Partially implemented",
-      "p13Engineering": "Executed in disposable-database suite test:assistant-p13 for vendor and market workspaces (P13-2: discovery by role and workspace, native-equal reads and counts, approvals, stale revisions, replay, workspace switch, permission revocation and cross-market/vendor refusal) for account.email.sender, account.email.saveSender, account.email.saveMarketingAddress (saveSender with a capture-mode test sender domain). Register parity: test:assistant-register.",
-      "p13OwnerQA": "Reported passed: account.email.sender (P07.13); account.email.saveMarketingAddress and the extended account.email.sender (P13-1 vendor checklist reported passed by the owner (2026-12-04; individual check outcomes were not itemized)). Market workspace: account.email.saveMarketingAddress and account.email.sender (P13-2 market checklist reported passed by the owner (2026-12-05; individual check outcomes were not itemized), check D; the optional sender-name save was not itemized).",
-      "p13Note": "P13-2 (2026-12-05): sender read, sender name/prefix save and marketing mailing address are shared (/market/email/settings, ManageOwnEmailSender). Remaining: reply-to verification and test delivery stay human; removing the mailing address stays native.",
+      "p13Engineering": "Executed in disposable-database suite test:assistant-p13 for vendor and market workspaces (P13-2: discovery by role and workspace, native-equal reads and counts, approvals, stale revisions, replay, workspace switch, permission revocation and cross-market/vendor refusal) for account.email.sender, account.email.saveSender, account.email.saveMarketingAddress (saveSender with a capture-mode test sender domain). Register parity: test:assistant-register. P13-6a section 17: account.email.removeMarketingAddress (R4, typed business name) for vendor and market: wrong text refused, removal to a null address with revision +1, replay refused, refused when no address, STALE after a native address change, unfinished-campaign count equal to the native list, grant parity.",
+      "p13OwnerQA": "Reported passed: account.email.sender (P07.13); account.email.saveMarketingAddress and the extended account.email.sender (P13-1 vendor checklist reported passed by the owner (2026-12-04; individual check outcomes were not itemized)). Market workspace: account.email.saveMarketingAddress and account.email.sender (P13-2 market checklist reported passed by the owner (2026-12-05; individual check outcomes were not itemized), check D; the optional sender-name save was not itemized). P13-6a market checklist (2026-12-10) reported passed: account.email.saveMarketingAddress (K) and account.email.removeMarketingAddress wrong text refused, removal and nothing-to-remove refusal (L, M).",
+      "p13Note": "P13-2 (2026-12-05): sender read, sender name/prefix save and marketing mailing address are shared (/market/email/settings, ManageOwnEmailSender). P13-6a (2026-12-10): removing the mailing address is an R4 Assistant action (typed business name) whose preview says marketing email is blocked and counts confirmed campaigns not yet finished. Remaining: reply-to verification and test delivery stay human.",
       "p13Gap": {
         "priority": "B",
-        "missing": "Reply-to verification and test delivery (human); mailing-address removal.",
-        "cause": "Verification links and test messages require the person; removal blocks marketing email.",
+        "missing": "Reply-to verification and test delivery (human).",
+        "cause": "Verification links and test messages require the person.",
         "nativeService": "BusinessSenderService, MarketingPolicy",
         "risk": "R3",
-        "prerequisite": "Typed R4 removal contract with a preview that marketing email becomes blocked.",
+        "prerequisite": "None: human-operated by design.",
         "complexity": "Low",
         "batch": "P13-6 Consequential email",
         "ownerInput": false
@@ -12052,6 +12042,14 @@
     {
       "date": "2026-12-10",
       "change": "P13-5 owner QA: B to F passed, A failed on Haiku. P13-5b: plain account.team.read returns members, presets and invitations together; system-prompt rule about permission-limited tools; owner-only Use Assistant permission (UseOwnAssistant) gates every Assistant operation for employees in vendor and market workspaces. Rows stay awaiting owner QA (A retest on Haiku, checks G to J). All Assistant suites rerun one at a time: runtime, security, pilot, p10, p13 email, p13-integrations, p13-layout, p07-pickup and p08 pass after test and fixture fixes for market-payments drift; p08 passes after its synthetic card-capture fixture seeds a connected TEST hosted Express account, as the Express migration requires."
+    },
+    {
+      "date": "2026-12-10",
+      "change": "P13-6a consequential email (owner decisions: native 5,000-recipient limit, deferred release dropped as not applicable): account.email.campaignSend shared with market workspaces, with its first execution tests; new R4 account.email.removeMarketingAddress. test:assistant-p13 20 sections pass; register shows only the 7 known market-payments mismatches. Awaiting owner QA."
+    },
+    {
+      "date": "2026-12-10",
+      "change": "P13-6a owner QA (market workspace) K to N passed."
     }
   ],
   "implementationLogPath": "farmers-market-platform-web/docs/AI_ASSISTANT_IMPLEMENTATION.md",

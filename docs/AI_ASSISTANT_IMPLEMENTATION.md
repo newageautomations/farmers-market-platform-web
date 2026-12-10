@@ -3818,7 +3818,55 @@ Restart `serve` and `worker` so the backend change loads, and restart `admin` fo
 
 Owner decision (2026-12-10): leave A2 and I as they are. The `policy` and `invites` flags stay, and the employee reply keeps its hedged wording.
 
-## Prerequisites and blockers
+## Sixth batch (P13-6a): campaign sending for both workspaces and mailing-address removal
+
+Implemented 2026-12-10 on branch `ai-assistant/p13-6-email` (API and web), from `main` after P13-5 merged. P13-6 is split: 6a (this section, backend only) and 6b (template and campaign-design editing with a rendered preview, not started).
+
+### Owner decisions (2026-12-10)
+
+| Decision | Result |
+| --- | --- |
+| Recipient limit for an Assistant send | The native limit, `campaignRecipientLimit` (5,000 eligible recipients). The Assistant's earlier 50 was a contract bound only. |
+| Deferred (quiet-hours) release | Dropped as not applicable. Native confirmation always records `deliveryApproval` (`campaigns.service.ts:546`), and `quietDeferredWork` skips such campaigns (`:295`), so only campaigns confirmed before that flow can be released. Supporting them would need a change to native communications code. |
+| Template editing scope (6b) | Visual sections only; HTML-mode templates stay readable and are edited natively. |
+| Template publish approval (6b) | Typed confirmation (R4), one template per approval. |
+
+### Changes
+
+| Area | Change |
+| --- | --- |
+| `account.email.campaignSend` | Now `shared` (vendor and market), R2, `limit: campaignRecipientLimit`. Native binding is unchanged: preparation runs the native review; approval confirms with its `reviewToken` and the quiet-hours acknowledgement. The preview names the business (**Market** or **Business**) first, then campaign, purpose and audience type (market), sender, audience, eligible recipients, recipients excluded without consent, other exclusions (unsubscribed, suppressed, unreachable or duplicate), subject, message and send time. Counts only. `APPLICATION_OPPORTUNITY` previews note that each vendor's eligibility is checked again at send. |
+| `account.email.removeMarketingAddress` (new) | Shared, **R4**, `limit: 1`, `ManageOwnEmailSender`, native `MarketingPolicy.saveAddress(revision, null)`. The typed confirmation is the business name the native marketing footer prints (communications projection). Refused when there is no address. Bound to the address revision and to the count of this business's confirmed campaigns that have not finished (scheduled, preparing or sending), which the preview shows; those campaigns are not cancelled natively and their emails are suppressed when due. A member who cannot read every campaign purpose sees "Not shown" instead of a partial count. |
+| Native handoff text | One text for both workspaces: design choice, test messages and individually selected recipients stay in Email campaigns. |
+| Register | `shared-account.email-sender` lists the new tool and its risk class is R4. `shared-account.email-send` is *Implemented, awaiting specific owner QA* with no remaining gap. |
+
+Files: `src/plugins/assistant/domains/email.ts`, `test/assistant/p13-email.ts` (API); `docs/AI_ASSISTANT_ROADMAP.html` and this record (web). No native communications code changed.
+
+### Verification (2026-12-10)
+
+- `npx tsc --noEmit` (app and `test/assistant`): no errors. `npm run build` (`APP_ENV=dev`): pass; the build's `src/gql` line-ending rewrite was restored.
+- `npm run test:assistant-p13`: **20 sections pass** (16 existing, updated for shared sending and the new tool; 4 new), on a guarded disposable database with the fake provider and fake communication provider:
+  - **14, vendor send:** two concurrent approvals confirm once and create exactly one PENDING native intent (`campaign:{id}:subscription:{subId}`); replay and a second approval are refused; native re-confirmation is idempotent.
+  - **15, market `APPLICATION_OPPORTUNITY` send:** the market is the first field; counts equal the native review; a directory contact without consent raises only *excluded without consent* and gets **zero** intents; members without `ManageOwnMarketing` are not offered the tool; other-market and workspace-switch approvals are refused.
+  - **16:** the contract limit equals `campaignRecipientLimit`; editing the campaign after preparing makes approval STALE with no intents.
+  - **17, address removal (vendor and market):** wrong or missing typed text refused; correct text leaves a null address with revision +1; replay refused; native sending then blocked; preparing again refused; the unfinished count equals an independent native count; STALE after a native address change; grant parity.
+- `npm run test:assistant-register`: only the 7 known market-payments mismatches.
+- **Not exercised:** the over-5,000 denial (impractical to seed) and send-time suppression after removal (native behaviour, covered by the communications suites).
+
+### Owner manual QA (P13-6a)
+
+The demo's P08 businesses have no email subscribers, so a real send can't be shown there; sending is covered by sections 14 to 16 above. Start `serve` and `worker` with `$env:DEMO_EMAIL_CAPTURE = 'true'` (plus the usual Assistant settings) so email is enabled and captured locally. Sign in as `assistant-p08-owner@test.invalid`, choose **P08 Market paid** and open the Assistant.
+
+| Check | Prompt and action | Expected result |
+| --- | --- | --- |
+| K. Set an address | "Set our marketing mailing address to PO Box 1302, Boerne, TX 78006, US." Approve. | Saved; `/market/email/settings` shows it. (Skip if an address is already there.) |
+| L. Remove, wrong text | "Remove our marketing mailing address." Type something other than the market name and approve. | A typed-confirmation card names **P08 Market paid**, shows the current address, says marketing email is blocked until a new address is confirmed, and shows **Confirmed campaigns not yet finished: 0**. The wrong text is refused and the address stays. |
+| M. Remove | Ask again and type `P08 Market paid` exactly. | The address is removed; `/market/email/settings` shows none. Asking again is refused because there is nothing to remove. |
+| N. Market send offered | Ask: "Draft a market announcement called P13-6 QA, subject 'Market day update', message 'Opens at 8am Saturday.', for all opted-in subscribers", approve, then "Send the P13-6 QA campaign." | The Assistant now attempts the send for a market (before 6a it pointed to the native page). With no subscribers and no mailing address the native review is blocked, so no approval card is shown and nothing is sent. |
+
+## Prerequisites and blockers
+
+**Owner result (2026-12-10):** K, L, M and N passed. `account.email.removeMarketingAddress` is owner-verified in the market workspace; `account.email.campaignSend` is owner-verified only for the market send attempt (a real send is covered by the automated sections).
 
 - **Deferred by owner decision D33 (2026-12-05):** all POS AI work, including the POS catalog import (provider snapshot binding) and POS refund (attestation and reservation before provider I/O) prerequisites. They are recorded, not pursued, until the owner reauthorizes POS.
 - **Resolved blocker:** team invitation resend/cancel (delivery fence), implemented in P13-5 (2026-12-09).
@@ -3840,13 +3888,13 @@ Owner decision (2026-12-10): leave A2 and I as they are. The `policy` and `invit
 
 ## Next batch
 
-P13-4 (vendor QuickBooks read and payment-account readiness) was reported passed by the owner on 2026-12-09. P13-5 (market team parity and invitation resend/cancel) passed owner checks B to F on 2026-12-10; check A is retested on Haiku after the P13-5b fix. P13-5b (owner-granted Assistant access) is implemented and awaiting owner QA; see [P13-5](#fifth-batch-p13-5-market-team-parity-and-invitation-resendcancel) and [P13-5b](#p13-5b-owner-granted-assistant-access-and-owner-qa-corrections).
+P13-4 passed owner QA on 2026-12-09. P13-5 and P13-5b passed owner QA on 2026-12-10 (A2 and I accepted as they are) and are merged. P13-6a (campaign sending for both workspaces, mailing-address removal) passed owner QA on 2026-12-10; see [P13-6a](#sixth-batch-p13-6a-campaign-sending-for-both-workspaces-and-mailing-address-removal).
 
-Recommended next: **P13-6, consequential email** (Priority B): template and campaign-design editing with a rendered preview, deferred campaign release and market workspace sending. P13-7 keeps custom team grants and delegation ceilings; its POS coupon pricing part is deferred (D33). P13-6 and later batches are not started.
+Next: **P13-6b**, template and campaign-design editing with a rendered preview (visual sections only, typed confirmation to publish). P13-7 keeps custom team grants and delegation ceilings and needs owner input; its POS coupon pricing part is deferred (D33).
 
 ## Prioritized gap inventory
 
-Every unresolved row with a gap record (34 rows after P13-5; the 12 deferred P09 rows and the 7 POS rows deferred by D33 are omitted). P13-5 closed the market team read, market invitation and invitation resend/cancel gaps and narrowed the team-change gap to custom grants. P13-4 closed the vendor QuickBooks read and payment-account readiness gaps. The five POS gaps (integration read, configuration, catalog import, coupon pricing on drafts, in-person refund) are deferred and keep their gap records in the register with priority D. P13-2 closed the email overview and campaign gaps and narrowed the audience and sender gaps. P13-3 closed the five layout gaps (rows removed below). Priorities follow the assignment:
+Every unresolved row with a gap record (33 rows after P13-6a, which closed the campaign-send gap and narrowed the sender gap to human-only steps; the 12 deferred P09 rows and the 7 POS rows deferred by D33 are omitted). P13-5 closed the market team read, market invitation and invitation resend/cancel gaps and narrowed the team-change gap to custom grants. P13-4 closed the vendor QuickBooks read and payment-account readiness gaps. The five POS gaps (integration read, configuration, catalog import, coupon pricing on drafts, in-person refund) are deferred and keep their gap records in the register with priority D. P13-2 closed the email overview and campaign gaps and narrowed the audience and sender gaps. P13-3 closed the five layout gaps (rows removed below). Priorities follow the assignment:
 
 - **A, safe functional parity:** supported native functionality that existing authorization and approvals can expose, preferring bounded reads, drafts and projections.
 - **B, consequential workflow completion:** communication, financial, publication or operational side effects that need accurate previews, durable idempotency and stronger qualification.
@@ -3855,13 +3903,12 @@ Every unresolved row with a gap record (34 rows after P13-5; the 12 deferred P09
 
 | Priority | Register row and feature | Route | Current AI capability | Missing behaviour | Why | Native service | Risk | Prerequisite | Complexity | Batch | Owner input |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| B | `shared-account.email-sender` View and change the business email sender and marketing mailing address | /vendor/email/settings, /market/email/settings | Partially implemented: 3 tool(s), vendor and market | Reply-to verification and test delivery (human); mailing-address removal. | Verification links and test messages require the person; removal blocks marketing email. | BusinessSenderService, MarketingPolicy | R3 | Typed R4 removal contract with a preview that marketing email becomes blocked. | Low | P13-6 Consequential email | No |
+| B | `shared-account.email-sender` View and change the business email sender and marketing mailing address | /vendor/email/settings, /market/email/settings | Partially implemented: 4 tool(s), vendor and market | Reply-to verification and test delivery (human). | Verification links and test messages require the person. | BusinessSenderService, MarketingPolicy | R3 | None: human-operated by design. | Low | P13-6 Consequential email | No |
 | B | `manager-apps.app-forms` Create, edit, clone, publish, retire, archive application forms | /market/applications | Partially implemented: 9 tool(s) | Publication that opens a new public window (opportunity notice). | Opportunity audience resolves at dispatch. | marketOperationsCommand PUBLISH_APPLICATION | R3 | Frozen audience projection. | High | P13-8 Dispatch and jobs | No |
 | B | `manager-apps.app-review` Review application (approve/decline), accept and assign | /market/application-submissions/:id | Partially implemented: 1 tool(s) | Combined accept-and-assign (ACCEPT_ASSIGN); recipient-level automatic notices. | Covered by separate review and assignment tools; notices resolve at dispatch. | marketOperationsCommand | R3 | Frozen audience projection. | Medium | P13-8 Dispatch and jobs | No |
 | B | `manager-schedule.occurrence-revise-cancel` Revise or cancel a market date | /market/occurrences/:id | Partially implemented: 2 tool(s) | Per-recipient preview of reschedule and cancellation notices. | Automation audiences resolve at dispatch. | reviseMarketOccurrence/cancelMarketOccurrence | R4 | Frozen audience projection. | High | P13-8 Dispatch and jobs | No |
 | B | `manager-schedule.occurrences-generate` Generate dates for a range (sync or queued) | /market/occurrences/generate | Partially implemented: 1 tool(s) | Queued generation beyond 30 dates. | queue.add commits outside the approval transaction; worker does not compare the approved recurrence version. | enqueueMarketOccurrenceGeneration | R3 | Atomic approval-to-job receipt and requestedRecurrenceVersion check. | Medium | P13-8 Dispatch and jobs | No |
 | B | `manager-vendors.website-messages` Read market website messages and mark read | /market/contact-submissions | Partially implemented: 2 tool(s) | Private contact details, responses and deletion. | Privacy: contact details stay in the native inbox; replies are personal. | Market contact submissions | R2 | Owner decision on contact disclosure and reply drafting. | Medium | Owner acceptance | Yes |
-| B | `shared-account.email-send` Confirm (send) or release a deferred campaign | /vendor/email/campaigns, /market/email/campaigns | Partially implemented: 1 tool(s) | Deferred (quiet-hours) release; sends above 50 recipients; market workspace sending (native editor handoff since P13-2). | Release needs an approval tied to the live eligible work. | EmailCampaignService.review/releaseDeferred | R2 | Approval bound to the deferred release token and live eligibility. | Medium | P13-6 Consequential email | No |
 | B | `shared-account.email-templates` Edit templates and campaign designs; preview; publish; reset; send test; upload image | /vendor/email/templates, /market/email/templates | Partially implemented: 2 tool(s) | Edit and publish templates and campaign designs; send test; image upload; market workspace reads (contracts remain vendor-only). | Needs a scoped rendered-content preview; test send is a communication; upload is a file. | EmailTemplateService | R3 | Rendered preview bound to draft revision; test delivery stays human. | High | P13-6 Consequential email | No |
 | B | `shared-account.team-change` Change an employee's role/permissions or revoke them | /vendor/team, /market/team | Partially implemented: 2 tool(s), vendor and market | Custom grants and owner-only delegation ceilings (vendor and market). | Preset and revoke only. | BusinessTeamService.change | R4 | Grant-level preview of each permission and delegation ceiling. | Medium | P13-7 Custom team grants | Yes |
 | C | `manager-apps.rentals` Maintain rental catalog (tables, tents, etc.) | /market/rentals | Partially implemented: 2 tool(s) | Rental image upload. | Needs user-selected file bytes. | Rental upload | R1 | Secure file handoff (accept as handoff). | Low | Owner acceptance | Yes |
