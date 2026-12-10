@@ -95,7 +95,7 @@ Phase H is the final reliability and failure-handling phase for saved-card ("Aut
 - **`packages/api/src/expense-approvals.ts:86`** The `ExpenseApprovalSettlement` type; `settlement` is nullable.
 - **`apps/admin/src/market/phase14/ExpenseApprovalRequest.tsx`**
   - `approvalSettlement()` (`:211`) and `acceptanceChargeLabel()` (`:235`).
-  - The manager's approval panel shows **Paid** ("The invoice is paid."), the latest payment, or **Outstanding** ("{amount} outstanding on this invoice."). Under it, a muted line: "Charge at acceptance: …".
+  - The manager's approval panel is invoice-first. It shows **Paid** ("The invoice is paid.") when the invoice is paid or nothing is outstanding; otherwise a payment still in progress; otherwise **Outstanding** ("{amount} outstanding on this invoice."). Finished attempts, failed or later refunded, are history, not the current status. Under it, a muted line: "Charge at acceptance: …", shown when it differs from the current status.
   - Collect payment is hidden once the invoice is paid, or while a later payment is unfinished.
   - A null, cancelled or void settlement falls back to the acceptance display.
 - **`apps/admin/src/vendor/ExpenseApprovals.tsx:184`** `SettlementOutcome`, built from the existing `Alert`, shows the same information to the vendor:
@@ -115,7 +115,9 @@ Phase H is the final reliability and failure-handling phase for saved-card ("Aut
 ### H1
 
 - The cancel and release reuse the decline path, which was already qualified.
-- The release happens only after Stripe shows the intent as canceled. Until then the reservation holds, and the sweep retries the same cancel with the same idempotency key.
+- The release happens only after Stripe shows the intent as canceled. Until then the reservation holds:
+  - If the cancel or the read fails (for example a network error), the sweep retries the same cancel with the same idempotency key.
+  - If Stripe answers with a status other than canceled, the row moves to REVIEW. It stays reserved and is not retried automatically, as for a decline today (see §7).
 - A canceled intent can no longer succeed.
 - The guard uses the stored state, not the review code, because a failed retrieve rewrites the review code.
 
@@ -184,7 +186,10 @@ Phase H is the final reliability and failure-handling phase for saved-card ("Aut
 
 - Reminders: see §4 item 1.
 - **Pecan 236** keeps waiting for authentication, as it always has, and now reads "payment pending". Resolving it is your decision, outside H.
-- **Amounts can't be tested with a manual fixture** for H2 (no stranded rows exist) or H6 (it needs a reservation that outlasts a reminder's due time). Both rest on the automated tests.
+- **No manual fixture exists** for H2 (no stranded rows) or H6 (it needs a reservation that outlasts a reminder's due time). Both rest on the automated tests.
+- **Cancel answered with an unexpected status.** If Stripe answers a cancel with something other than canceled, the collection goes to REVIEW: still reserved, but no longer retried automatically, the same as a decline today. No new resolution path was built.
+- **Pecan 236's wording.** Its vendor invoice text and its email still say the card issuer requires authentication and to contact the market, as the approved plan kept them. Only the manager history and result texts changed (O2).
+- **Tested only against the fake provider:** real Stripe's cancel after an authentication failure, and the O1 panels (typechecked; your Test 2 is their first real run). Test 2 is also the first real run of the G.5.1 acceptance fix.
 - **Production release** is a separate decision. Nothing here enables live payments.
 
 ## 8. Manual testing
@@ -301,7 +306,7 @@ Vendors act as the business owner. If a dialog asks for a recent sign-in, sign o
    - Expected in Stripe: the payment shows as **canceled**, not succeeded.
    - Expected in Mailpit: the ordinary "declined" email to Guadalupe, telling her to review the invoice and its payment options. There is nothing about authentication.
 4. **No collecting again on the same card.** Reopen the invoice as the manager.
-   - Expected: Collect payment is not available, and the reason above is shown.
+   - Expected: the collection review shows the reason above and offers nothing to confirm for this invoice.
 5. **The vendor pays normally.** As Guadalupe, open the invoice and pay it online. With the 3184 card, Stripe shows its test verification; choose **Complete**.
    - Expected: the invoice is **Paid**. Stripe shows one successful payment, plus the earlier canceled one. The manager sees it paid, and there is no duplicate.
 

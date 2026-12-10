@@ -203,8 +203,8 @@ export type ApprovalSettlementStatus =
   | { kind: 'payment'; state: AutomaticCollectionState; reason: string | null }
   | { kind: 'outstanding'; outstandingMinor: number; currency: string };
 /**
- * Paid when the invoice is paid or nothing is outstanding; otherwise the
- * latest payment on the invoice, or the outstanding balance. Null for a
+ * Paid when the invoice is paid or nothing is outstanding; otherwise a payment
+ * still in progress on the invoice, or the outstanding balance. Null for a
  * request that isn't accepted or a read without settlement, so callers fall
  * back to the acceptance charge.
  */
@@ -218,8 +218,11 @@ export function approvalSettlement(
     return null;
   if (settlement.invoiceStatus === 'PAID' || settlement.outstandingMinor <= 0)
     return { kind: 'paid' };
+  // Invoice first: only a payment still in progress is the current status. A finished attempt (failed, or a
+  // success later refunded) is history, and the invoice's own balance is what is current.
   const { state, reason } = settlement.latestPayment;
-  if (state) return { kind: 'payment', state, reason };
+  if (state && unresolvedPaymentStates.includes(state))
+    return { kind: 'payment', state, reason };
   return {
     kind: 'outstanding',
     outstandingMinor: settlement.outstandingMinor,

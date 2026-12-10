@@ -27,6 +27,11 @@ Phase G.5 replaces the legacy additional-charge approval for per-unit vendors wi
 - **Where:** manager `InvoiceDialog` (red awaiting-approval card with a primary Request approval), `AutomaticCollection`, `OccurrencePaymentCollection`, `Billing`, `MembershipInvoices` and `Assignments` (custom expenses above Save booth; Additional rentals closed by default); vendor `MarketDetail`, `MarketOccurrence`, `UpcomingMarketDates`, `booths` and `BoothInvoicePayment`.
 - **Why new components:** the legacy additional-charge components are tied to the legacy record, make the manager pick the expense and amount, and their consent text says approval charges nothing, while a G.5 acceptance charges the saved card. No existing component presented an itemized approval snapshot with its decision.
 - **Legacy unchanged:** the legacy additional-charge approval UI stays for legacy records.
+- **Phase H (O1, O2), December 9, 2026:**
+  - The accepted-approval status is now invoice-first: Paid, a payment still in progress, or the outstanding amount, with the acceptance charge as a muted "Charge at acceptance" history line.
+  - Manager side: `approvalSettlement()` and `acceptanceChargeLabel()` in `ExpenseApprovalRequest.tsx`, using the existing `Badge` and `CollectionPill`.
+  - Vendor side: a small local `SettlementOutcome` in `vendor/ExpenseApprovals.tsx`, built only from `Alert`. Why local: it is one dialog's status line, not a reusable primitive.
+  - Authentication-specific texts became "Payment pending". No new CSS.
 
 ## Labelled checkbox rows, December 6, 2026
 
