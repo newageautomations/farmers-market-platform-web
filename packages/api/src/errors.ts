@@ -524,6 +524,8 @@ const codes: Record<string, ErrorKind> = {
   CUSTOM_EXPENSE_CLAIMED: 'conflict',
   CURRENT_SETUP_UNAVAILABLE: 'unavailable',
   AUTOMATIC_COLLECTION_DISABLED: 'unavailable',
+  // Phase H: an unexpected failure confirming a bulk collection; nothing was reserved or charged.
+  AUTOMATIC_COLLECTION_FAILED: 'unavailable',
   AUTOMATIC_BATCH_SELECTION_INVALID: 'validation',
   AUTOMATIC_BATCH_CURRENCY_MISMATCH: 'validation',
   FINANCIAL_RECENT_SIGN_IN_REQUIRED: 'validation',

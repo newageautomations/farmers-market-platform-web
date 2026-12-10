@@ -29,6 +29,10 @@ import {
 } from '../market/phase14/ExpenseApprovalItems';
 import { moneyLabel } from '../market/phase14/common';
 import {
+  acceptanceChargeLabel,
+  approvalSettlement,
+} from '../market/phase14/ExpenseApprovalRequest';
+import {
   CollectionOutcomeView,
   type CollectionOutcome,
 } from '../market/phase14/AutomaticCollection';
@@ -105,7 +109,7 @@ const paymentOutcomes: Record<
   },
   AUTHENTICATION_REQUIRED: {
     severity: 'warning',
-    text: 'Your approval is recorded, but your bank asked to verify this payment, so the card was not charged. The market will contact you about completing the payment.',
+    text: 'Payment pending. This payment hasn’t completed yet. Nothing more is needed from you right now.',
   },
   FAILED: {
     severity: 'error',
@@ -139,7 +143,7 @@ const outcomeTitles: Record<
   SUCCEEDED: ['success', 'Approved and paid'],
   REQUESTED: ['pending', 'Payment still processing'],
   PROCESSING: ['pending', 'Payment still processing'],
-  AUTHENTICATION_REQUIRED: ['pending', 'Bank verification needed'],
+  AUTHENTICATION_REQUIRED: ['pending', 'Payment pending'],
   FAILED: ['declined', 'Payment didn’t go through'],
   RECONCILIATION_REQUIRED: ['pending', 'Payment being confirmed'],
 };
@@ -160,6 +164,41 @@ function PaymentOutcome({ state }: { state: AutomaticCollectionState | null }) {
   if (!state) return null;
   const outcome = paymentOutcomes[state];
   return <Alert severity={outcome.severity}>{outcome.text}</Alert>;
+}
+
+/**
+ * Phase H (O1): an accepted request's current payment status comes from its
+ * invoice's settlement, with the acceptance charge kept as a history line.
+ * Without settlement it falls back to the acceptance charge.
+ */
+function SettlementOutcome({
+  approval,
+  fallback,
+}: {
+  approval: ExpenseApproval;
+  fallback: AutomaticCollectionState | null;
+}) {
+  const current = approvalSettlement(approval);
+  const acceptanceCharge = acceptanceChargeLabel(approval);
+  if (!current) return <PaymentOutcome state={fallback} />;
+  return (
+    <>
+      {current.kind === 'paid' ? (
+        <Alert severity="success">Paid. The invoice is paid.</Alert>
+      ) : current.kind === 'payment' ? (
+        <PaymentOutcome state={current.state} />
+      ) : (
+        <Alert severity="info">
+          {`${moneyLabel(current.outstandingMinor, current.currency)} is outstanding on this invoice. You can pay it from the invoice.`}
+        </Alert>
+      )}
+      {acceptanceCharge && (
+        <p className="markets-muted">
+          Charge at acceptance: {acceptanceCharge}
+        </p>
+      )}
+    </>
+  );
 }
 
 export function VendorExpenseApprovals({
@@ -457,7 +496,7 @@ export function VendorExpenseApprovals({
               {selected.decidedBy && ` by ${selected.decidedBy}`}
             </p>
             {selected.status === 'ACCEPTED' && (
-              <PaymentOutcome state={paymentState} />
+              <SettlementOutcome approval={selected} fallback={paymentState} />
             )}
             {selected.status === 'DECLINED' && <p>{DECLINE_NOTE}</p>}
             {selected.status === 'WITHDRAWN' && (

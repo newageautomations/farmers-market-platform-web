@@ -73,10 +73,21 @@ export interface ExpenseApprovalSnapshot {
   disclosureVersion: 'market-expense-approval/v1';
 }
 
-/** Payment outcome of the charge started by acceptance (or a later manager collection). */
+/** Payment outcome of the charge started by acceptance. Later collections appear in `settlement`. */
 export interface ExpenseApprovalPayment {
   state: AutomaticCollectionState | null;
   reason: string | null;
+}
+
+/**
+ * Phase H (O1): the approval-request invoice's current settlement. `latestPayment` is the newest
+ * collection on that invoice, which may be a later manager collection rather than the acceptance charge.
+ */
+export interface ExpenseApprovalSettlement {
+  invoiceStatus: string;
+  outstandingMinor: number;
+  currency: string;
+  latestPayment: ExpenseApprovalPayment;
 }
 
 export interface ExpenseApproval {
@@ -99,7 +110,10 @@ export interface ExpenseApproval {
   decidedBy: string | null;
   /** Set when INVALIDATED: INVOICE_CHANGED | UNIT_RELEASED | INVOICE_CANCELED | INVOICE_PAID. */
   invalidatedReason: string | null;
+  /** The charge started by acceptance, kept as history. */
   payment: ExpenseApprovalPayment;
+  /** Phase H (O1): the invoice's current settlement; the current payment status comes from here. */
+  settlement: ExpenseApprovalSettlement;
   /**
    * CONTINUED only: the per-unit terms proposal accepted together with this approval. Phase G.5.1: `diff`
    * compares it with the version it replaces, whose terms are `previousTerms` (null for a first version).
@@ -121,7 +135,9 @@ export type ExpenseApprovalSummary = Pick<
   | 'decidedBy'
   | 'invalidatedReason'
   | 'payment'
-> & {
+> &
+  /** Phase H (O1): optional on the compact form, so readers fall back to `payment` without it. */
+  Partial<Pick<ExpenseApproval, 'settlement'>> & {
   approvalMinor: number;
   totalMinor: number;
   grossMinor: number;

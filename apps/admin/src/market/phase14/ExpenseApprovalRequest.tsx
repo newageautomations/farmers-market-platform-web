@@ -12,6 +12,7 @@ import {
 import { FarmstandButton } from '@market/ui/farmstand';
 import {
   safeError,
+  type AutomaticCollectionState,
   type BoothInvoice,
   type ExpenseApproval,
   type ExpenseApprovalKind,
@@ -32,6 +33,7 @@ import {
   CollectionOutcomeView,
   CollectionPill,
   collectionOutcome,
+  collectionPill,
   collectionStateText,
 } from './AutomaticCollection';
 import {
@@ -191,9 +193,54 @@ const invalidatedLabels: Record<string, string> = {
   INVOICE_CANCELED: 'the invoice was canceled',
   INVOICE_PAID: 'the invoice was paid',
 };
-/** A request's status, and its payment outcome when the read supplies it (batch rows don't). */
+/** A request's status, and its payment outcome and settlement when the read supplies them (batch rows don't). */
 type ApprovalState = Pick<ExpenseApprovalSummary, 'status'> &
-  Partial<Pick<ExpenseApprovalSummary, 'payment'>>;
+  Partial<Pick<ExpenseApprovalSummary, 'payment' | 'settlement'>>;
+
+/** Phase H (O1): the current payment status of an accepted request, from its invoice's settlement. */
+export type ApprovalSettlementStatus =
+  | { kind: 'paid' }
+  | { kind: 'payment'; state: AutomaticCollectionState; reason: string | null }
+  | { kind: 'outstanding'; outstandingMinor: number; currency: string };
+/**
+ * Paid when the invoice is paid or nothing is outstanding; otherwise the
+ * latest payment on the invoice, or the outstanding balance. Null for a
+ * request that isn't accepted or a read without settlement, so callers fall
+ * back to the acceptance charge.
+ */
+export function approvalSettlement(
+  approval?: ApprovalState | null,
+): ApprovalSettlementStatus | null {
+  const settlement = approval?.settlement;
+  if (approval?.status !== 'ACCEPTED' || !settlement) return null;
+  if (settlement.invoiceStatus === 'PAID' || settlement.outstandingMinor <= 0)
+    return { kind: 'paid' };
+  const { state, reason } = settlement.latestPayment;
+  if (state) return { kind: 'payment', state, reason };
+  return {
+    kind: 'outstanding',
+    outstandingMinor: settlement.outstandingMinor,
+    currency: settlement.currency,
+  };
+}
+/**
+ * The acceptance charge as a history label, e.g. "Declined", when it differs
+ * from the current status; null when it says nothing new.
+ */
+export function acceptanceChargeLabel(approval?: ApprovalState | null) {
+  const current = approvalSettlement(approval);
+  const state = approval?.payment?.state;
+  if (!current || !state) return null;
+  const reason = approval.payment?.reason ?? null;
+  if (current.kind === 'paid' && state === 'SUCCEEDED') return null;
+  if (
+    current.kind === 'payment' &&
+    current.state === state &&
+    current.reason === reason
+  )
+    return null;
+  return collectionPill(state, reason).label;
+}
 /** Payment states of an accepted request's charge that must finish before anyone collects again. */
 export const unresolvedPaymentStates: readonly string[] = [
   'REQUESTED',
@@ -207,7 +254,14 @@ export function approvalBlocksCollection(
 ) {
   if (!approval) return false;
   if (approval.status !== 'ACCEPTED') return true;
-  return unresolvedPaymentStates.includes(approval.payment?.state ?? '');
+  // Phase H (O1): a paid invoice offers no collection; a later unfinished payment also blocks it.
+  const current = approvalSettlement(approval);
+  if (current?.kind === 'paid') return true;
+  return (
+    unresolvedPaymentStates.includes(approval.payment?.state ?? '') ||
+    (current?.kind === 'payment' &&
+      unresolvedPaymentStates.includes(current.state))
+  );
 }
 
 /** Why an approval-request invoice can't be collected by saved card right now, or '' when it can. */
@@ -225,7 +279,11 @@ export function approvalCollectionText(
     case 'INVALIDATED':
       return 'The expenses changed, so the saved card can’t be charged. Request approval again.';
     default:
-      return 'The payment started by the vendor’s acceptance hasn’t finished. Wait for it before collecting again.';
+      if (approvalSettlement(approval)?.kind === 'paid')
+        return 'The invoice is paid.';
+      if (unresolvedPaymentStates.includes(approval!.payment?.state ?? ''))
+        return 'The payment started by the vendor’s acceptance hasn’t finished. Wait for it before collecting again.';
+      return 'A payment on this invoice hasn’t finished. Wait for it before collecting again.';
   }
 }
 
@@ -257,6 +315,8 @@ export function ExpenseApprovalStatusPanel({
   const when = (value: string | null) => date(value, timezone);
   const money = (minor: number) => moneyLabel(minor, approval.currency);
   const state = approval.payment?.state;
+  const current = approvalSettlement(approval);
+  const acceptanceCharge = acceptanceChargeLabel(approval);
   async function withdraw() {
     if (!api || lock.current) return;
     lock.current = true;
@@ -316,13 +376,48 @@ export function ExpenseApprovalStatusPanel({
           ['Card payment on acceptance', money(approval.grossMinor), 'total'],
         ]}
       />
-      {approval.status === 'ACCEPTED' && state && (
-        <p>
-          <CollectionPill state={state} reason={approval.payment.reason} />{' '}
-          {collectionStateText(state, approval.payment.reason)}
-          {unresolvedPaymentStates.includes(state) &&
-            ' Wait for this payment to finish before collecting again.'}
-        </p>
+      {current ? (
+        <>
+          {/* Phase H (O1): the invoice's current settlement, then the acceptance charge as history. */}
+          {current.kind === 'paid' ? (
+            <p>
+              <Badge tone="success" className="booth-invoice-pill">
+                Paid
+              </Badge>{' '}
+              The invoice is paid.
+            </p>
+          ) : current.kind === 'payment' ? (
+            <p>
+              <CollectionPill state={current.state} reason={current.reason} />{' '}
+              {collectionStateText(current.state, current.reason)}
+              {unresolvedPaymentStates.includes(current.state) &&
+                ' Wait for this payment to finish before collecting again.'}
+            </p>
+          ) : (
+            <p>
+              <Badge tone="warning" className="booth-invoice-pill">
+                Outstanding
+              </Badge>{' '}
+              {moneyLabel(current.outstandingMinor, current.currency)}{' '}
+              outstanding on this invoice.
+            </p>
+          )}
+          {acceptanceCharge && (
+            <p className="markets-muted">
+              Charge at acceptance: {acceptanceCharge}
+            </p>
+          )}
+        </>
+      ) : (
+        approval.status === 'ACCEPTED' &&
+        state && (
+          <p>
+            <CollectionPill state={state} reason={approval.payment.reason} />{' '}
+            {collectionStateText(state, approval.payment.reason)}
+            {unresolvedPaymentStates.includes(state) &&
+              ' Wait for this payment to finish before collecting again.'}
+          </p>
+        )
       )}
       {withdrawn && (
         <Alert severity="success" role="status">

@@ -72,7 +72,8 @@ export function invoiceHistory(
       key: `collection:${c.id}`,
       at: c.createdAt ?? '',
       message: c.automatic ? `Automatic card payment · ${c.reviewCode === 'AUTOMATIC_CARD_DECLINED' ? 'card declined'
-        : c.state === 'CARD_REQUIRED' ? 'vendor authentication required'
+        : c.reviewCode === 'AUTOMATIC_AUTHENTICATION_FAILED' ? 'not charged'
+        : c.state === 'CARD_REQUIRED' ? 'payment pending'
           : c.state === 'CANCELED' ? 'failed'
             : c.state === 'REVIEW' || c.reviewCode === 'INVOICE_RECOVERY_PENDING' ? 'awaiting reconciliation'
               : c.state === 'CAPTURED' ? 'processing' : c.state.toLowerCase()}`
