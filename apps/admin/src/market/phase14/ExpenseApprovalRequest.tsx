@@ -57,12 +57,9 @@ type ExpenseAction =
   | 'WITHDRAW_EXPENSE_APPROVAL'
   | 'ADD_CUSTOM_EXPENSE'
   | 'REMOVE_CUSTOM_EXPENSE';
-/**
- * Sends a Phase G.5 command. The actions are in the admin GraphQL enum, but
- * not yet in the hand-written `OperationsAction` union in packages/api.
- */
-export const expenseAction = (action: ExpenseAction) =>
-  action as string as OperationsCommand['action'];
+/** Phase G.5 command names (members of `OperationsAction`). */
+export const expenseAction = (action: ExpenseAction): OperationsCommand['action'] =>
+  action;
 export function expenseCommand<T>(
   api: Pick<MarketOperationsApi, 'command'>,
   action: ExpenseAction,

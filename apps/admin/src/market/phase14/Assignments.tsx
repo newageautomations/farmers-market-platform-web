@@ -1609,7 +1609,7 @@ export function AssignmentCard({
         canBill &&
         assignment?.verifiedVendorId &&
         data.paymentArrangement?.arrangement === 'AUTOMATIC_PAYMENTS' &&
-        (billed.some((i) => i.scope === 'OCCURRENCE_UNITS') ||
+        ((data.customExpenseAssignmentIds ?? []).includes(assignment.id) ||
           customExpenses(data, assignment.id).length > 0) && (
           <CustomExpenses
             key={`custom:${assignment.id}`}
@@ -1664,11 +1664,9 @@ function assignmentInvoice(
 
 /** Phase G.5: the ASSIGNMENTS read's active custom expenses for one booth assignment. */
 function customExpenses(data: MarketOperationsData, assignmentId: number) {
-  // `customExpenses` is returned by the ASSIGNMENTS read but not yet typed on MarketOperationsData.
-  return (
-    (data as MarketOperationsData & { customExpenses?: CustomExpense[] })
-      .customExpenses ?? []
-  ).filter((expense) => expense.assignmentId === assignmentId);
+  return (data.customExpenses ?? []).filter(
+    (expense) => expense.assignmentId === assignmentId,
+  );
 }
 
 /**

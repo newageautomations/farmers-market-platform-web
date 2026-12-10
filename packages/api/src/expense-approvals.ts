@@ -131,6 +131,8 @@ export interface ExpenseApprovalPreviewInput {
   kind: ExpenseApprovalKind;
   /** Decision C "wait": include the draft's covered lines in the same request. Ignored for OPEN invoices. */
   includeCovered: boolean;
+  /** At least 5 characters. Part of the snapshot, so it is part of `contentHash`. */
+  reason: string;
 }
 
 /** PREVIEW_EXPENSE_APPROVAL result. */
@@ -154,8 +156,6 @@ export interface ExpenseApprovalPreview {
 
 /** REQUEST_EXPENSE_APPROVAL data. Result: `ExpenseApproval` (its `invoiceId` is the issued request invoice). */
 export interface ExpenseApprovalRequestInput extends ExpenseApprovalPreviewInput {
-  /** At least 5 characters. */
-  reason: string;
   contentHash: string;
   confirm: true;
 }

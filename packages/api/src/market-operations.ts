@@ -1,4 +1,4 @@
-import type { ExpenseApprovalSummary } from './expense-approvals';
+import type { CustomExpense, ExpenseApprovalSummary } from './expense-approvals';
 import { createAttendanceApi, type AttendanceApi } from './attendance';
 import type {
   AdditionalChargeContext,
@@ -117,6 +117,11 @@ export type OperationsAction =
   | 'PREVIEW_ADDITIONAL_CHARGE'
   | 'SEND_ADDITIONAL_CHARGE'
   | 'WITHDRAW_ADDITIONAL_CHARGE'
+  | 'PREVIEW_EXPENSE_APPROVAL'
+  | 'REQUEST_EXPENSE_APPROVAL'
+  | 'WITHDRAW_EXPENSE_APPROVAL'
+  | 'ADD_CUSTOM_EXPENSE'
+  | 'REMOVE_CUSTOM_EXPENSE'
   | 'CONFIRM_AUTOMATIC_COLLECTION_BATCH'
   | 'DAY_UPDATE'
   | 'CLOSE_DAY';
@@ -755,6 +760,10 @@ export type PlatformEligibilityState =
   | 'PARTICIPATION_CANCELLED';
 export interface MarketOperationsData {
   paymentArrangement?: MarketPaymentArrangement;
+  /** Phase G.5 (ASSIGNMENTS read): active custom expenses of the occurrence. */
+  customExpenses?: CustomExpense[];
+  /** Phase G.5 (ASSIGNMENTS read): booth assignments of per-unit vendors under Automatic payments that can take a custom expense. */
+  customExpenseAssignmentIds?: number[];
   /**
    * Scheduled collection (Phase F): the market default with PAYMENT_ARRANGEMENT, or one occurrence with the
    * BILLING `PAYMENT_AUTOMATION` mode. Null where the server has no scheduled collection installed.
