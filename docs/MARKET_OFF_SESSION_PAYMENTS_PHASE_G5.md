@@ -79,7 +79,6 @@ Approved consent text (version `market-expense-approval/v1`): "Accepting authori
 2. **Email recipients.** Accepted and declined emails go to the market owner only, as the legacy approval emails do, not to every billing manager.
 3. **Acceptance response.** The response says the payment is `REQUESTED`, because the charge is sent after the decision commits. The vendor page re-reads every 3 seconds, at most 20 times, until it settles.
 4. **Reused pricing proposal.** A continued request reuses a vendor's open pricing-update proposal when one exists. Declining, withdrawing or invalidating the request then leaves that proposal open, because it predates the request. Only a proposal the request itself created is closed.
-5. **Decline permission.** Decline needs the owner and a recent sign-in but no saved card. Approve also needs the card. Team members see the requests read-only.
 
 ## 5. Integration and conflict resolution
 
@@ -94,6 +93,9 @@ Approved consent text (version `market-expense-approval/v1`): "Accepting authori
   - The read of approvals never fails for legacy memberships.
   - The terms proposal in the preview now includes `currency` (API `4906994`).
   - The vendor page re-reads while the charge is in progress (web `2b8ca65`).
+- **Field audit (read in code, not run together):** the backend and frontend have not yet run against each other; your manual test is the first time.
+  - Every input key the web sends is read by the API: `invoiceId`, `kind`, `includeCovered`, `reason`, `contentHash`, `confirm`, `approvalId`, `assignmentId`, `description`, `amountMinor`, `unitId`, `membershipId`, `vendorId`, `disclosureVersion`, `futureContentHash`, `acceptanceVersion`, `feesAccepted`, `termsAccepted`.
+  - The API emits every field the web reads: `approvableMinor`, `correctionMinor`, `expenseApproval`, `expenseApprovals`, `customExpenses`, `customExpenseAssignmentIds`, `canDecide`, `blockedReason`, and the vendor booth `membershipId`.
 - **Cross-repository check:** the API schema's five new actions match the web snapshot; only their order differs.
   - A full snapshot refresh also pulled in unrelated API schema changes that the web snapshot does not have yet: AI credit purchases and a SaaS plan classification. I reverted that refresh to keep G.5 in scope, and the generated web types were unchanged.
   - A schema refresh is a separate follow-up.
@@ -113,7 +115,20 @@ Set-Location -LiteralPath 'P:\coding\farmers-market-platform-web'
 npm.cmd run demo:market-operations:migrate
 ```
 
-Until it is applied, the API's G.5 commands fail, because the table does not exist yet.
+**Apply it before you start the API or worker on this code.** The merged code reads `market_expense_approval` in more places than the G.5 commands:
+- every market-operations command, because of the stale-request sweep;
+- the per-unit collection review and payment commit;
+- the billing, assignments and vendor-booth reads.
+
+Without the migration, existing G.4 pages and collections fail as well.
+
+**Order:**
+1. Stop the running API and worker.
+2. Optionally make a pre-migration copy, as for G.4: `vendure_demo_market_ops_pre_g5`, created from the database as a template.
+3. Run the migration.
+4. Start the API and worker again.
+
+The migration has only run on disposable test databases so far.
 
 ## 7. Automated verification (2026-12-09, after integration, one command at a time)
 
@@ -126,6 +141,7 @@ Until it is applied, the API's G.5 commands fail, because the table does not exi
 | API `npm run test:financial-agreements` | 27 passed, 0 failed |
 | API `npm run test:communications:g5-expense-approval-notifications` (new, stubbed) | 15 of 15 passed |
 | API `npm run test:communications:g4-invoice-notifications` | 15 of 15 passed |
+| API `npm run test:stripe-connect:invoice-lifecycle` (G.4 reservation and recovery regression) | 15 groups passed |
 | Web `npx tsc --noEmit` | 65 errors, all of them already present before G.5; none in the files G.5 changed |
 | Web vitest, one file at a time | `g4-corrections` 14/14, `occurrence-payment-collection` 10/10, `automatic-collection-per-unit` 6/6, `assignments-workspace` 25/25, `g4-membership-invoices` 6/6, `g4-invoice-deep-link` 10/10, `vendor-market-detail` 10/10, `upcoming-market-dates` 8/8, `booth-invoice-bulk` 8/8, `markets-workspace` 6/6 |
 | Web vitest, existing failures (not caused by G.5) | `invoice-adjustments-refunds` 7/8: one test still expects the "Payment method authorized" panel that was removed from Booth fees earlier today. `booth-fees-admin-phase-c` 4 failures, the same as at the pre-G.4 baseline. |
@@ -144,6 +160,7 @@ Until it is applied, the API's G.5 commands fail, because the table does not exi
 - The booth read fields, the immutability trigger, and Forbidden for other markets and memberships.
 
 **Not covered by automation:**
+- The web against the real API: the two sides were checked field by field in code (§5) but not run together.
 - A "needs correction" line in a request preview.
 - A 3-D Secure (authentication-required) acceptance charge.
 - A truly simultaneous manager collect and vendor acceptance (covered only through the lost-dispatch case).
