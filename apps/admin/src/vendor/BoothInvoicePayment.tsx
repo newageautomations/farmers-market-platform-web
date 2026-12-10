@@ -390,12 +390,12 @@ export function BoothInvoicePayment({
     setError('');
     show({ kind: 'processing' });
     let next: Outcome;
-    /** Set once the server has confirmed this attempt, before Stripe sees the card. */
-    let confirmed = false;
+    /** The server's latest answer for this attempt; set once it confirmed, before Stripe sees the card. */
+    let last: Payment | null = null;
     try {
       const p = await api.act(invoiceId, 'CONFIRM', payment.consentPolicy);
       if (!p) throw new Error('No payment');
-      confirmed = true;
+      last = p;
       setPayment(p);
       if (canEnterPayment(p)) {
         if (p.id !== payment.id || p.clientSecret !== secret)
@@ -419,6 +419,7 @@ export function BoothInvoicePayment({
       const verified = await api.act(invoiceId, 'STATUS');
       if (!verified || verified.id !== payment.id)
         throw new Error('Payment status changed');
+      last = verified;
       setPayment(verified);
       if (verified.state === 'COMPLETED') {
         await refresh();
@@ -433,9 +434,10 @@ export function BoothInvoicePayment({
       // Before the server confirmed, nothing reached Stripe: the vendor can
       // simply try again. After it, the server may still be verifying the
       // payment (a recovery sweep can hold the invoice briefly), so keep
-      // checking: the status poll above settles the result.
-      next = confirmed
-        ? { kind: 'processing' }
+      // checking: the status poll above settles the result. A payment the
+      // server already settled keeps that result.
+      next = last
+        ? (settled(last) ?? { kind: 'processing' })
         : {
             kind: 'failure',
             message:
