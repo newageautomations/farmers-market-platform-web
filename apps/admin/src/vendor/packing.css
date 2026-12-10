@@ -141,9 +141,13 @@
   width: 17px;
   height: 17px;
 }
+.packing-summary-actions {
+  display: grid;
+  gap: 8px;
+  margin-top: auto;
+}
 .packing-summary .packing-summary-action {
   width: 100%;
-  margin-top: auto;
 }
 .packing-summary-action .farmstand-icon {
   --farmstand-icon-width: 16px;
@@ -380,11 +384,104 @@
 /* Walk-up dialog: the closed product results list must not create a
    scrollbar, and on normal-height screens the open list floats over the
    dialog edge instead of being clipped. Short screens keep dialog scrolling. */
-.packing-walkup-dialog .market-select-options:not(.is-open) {
+.packing-walkup-dialog .market-select-options:not(.is-open),
+.packing-lists-dialog .market-select-options:not(.is-open) {
   display: none;
 }
 @media (min-height: 640px) {
   dialog.ui-dialog.ui-dialog.packing-walkup-dialog {
     overflow: visible;
   }
+}
+/* Saved lists dialog: layout only; rows reuse Card, .packing-row and PackingImage.
+   It keeps normal dialog scrolling because an edited list can be long. */
+.packing-saved-list h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+.packing-row > :is(.packing-saved-list-actions, .packing-list-item-controls) {
+  flex: none;
+}
+/* Quantity, then the red remove button to its right on the same line. */
+.packing-row > .packing-list-item-controls {
+  flex-wrap: nowrap;
+}
+.packing-list-item-controls > input[type='number'] {
+  flex: none;
+  width: 7rem;
+}
+/* Editor add row: product, units and Add on one grid. The two fields are
+   subgrids, so labels share row 1 and controls share row 2 regardless of the
+   differing .field / .ops-field margins; one column gap separates all three. */
+.packing-lists-dialog .packing-list-add {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 8rem max-content;
+  grid-template-rows: auto auto;
+  gap: 0.4rem 0.75rem;
+  align-items: end;
+}
+.packing-list-add > :is(.ops-field, .field) {
+  display: grid;
+  grid-row: 1 / span 2;
+  grid-template-rows: subgrid;
+  margin: 0;
+  min-width: 0;
+}
+.packing-list-add > .ops-field {
+  grid-column: 1;
+}
+.packing-list-add > .field {
+  grid-column: 2;
+}
+.packing-list-add > :is(.ops-field, .field) > label {
+  grid-row: 1;
+  margin: 0;
+}
+.packing-list-add > .ops-field > .market-search-select-control,
+.packing-list-add > .field > input {
+  grid-row: 2;
+  margin: 0;
+}
+.packing-lists-dialog .packing-list-add input[type='number'] {
+  width: 100%;
+  max-width: none;
+}
+.packing-list-add > .packing-list-add-button {
+  grid-column: 3;
+  grid-row: 2;
+  margin: 0;
+}
+.packing-list-add > .error-state {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+@media (max-width: 600px) {
+  .packing-lists-dialog .packing-list-add {
+    grid-template-columns: minmax(0, 1fr) max-content;
+    grid-template-rows: repeat(4, auto);
+  }
+  .packing-list-add > .ops-field {
+    grid-column: 1 / -1;
+  }
+  .packing-list-add > .field {
+    grid-column: 1;
+    grid-row: 3 / span 2;
+  }
+  .packing-list-add > .packing-list-add-button {
+    grid-column: 2;
+    grid-row: 4;
+  }
+}
+.packing-list-items {
+  gap: 8px;
+}
+.packing-list-items .packing-product-image {
+  width: 2.5rem;
+  height: 2.5rem;
+  flex-basis: 2.5rem;
+}
+.packing-lists-dialog .packing-forms > p,
+.packing-lists-dialog .packing-forms form > p {
+  margin: 0;
 }

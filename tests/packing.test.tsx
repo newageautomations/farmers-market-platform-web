@@ -153,6 +153,9 @@ function fixture() {
       }
       return structuredClone(data);
     }),
+    lists: vi.fn(async () => []),
+    saveList: vi.fn(async () => []),
+    deleteList: vi.fn(async () => []),
   };
   const service: VendorService = {
     ...createFixtureVendorService({

@@ -117,7 +117,7 @@
     "node_modules/@vendure/core/dist/api/schema/admin-api/tax-category.api.graphql": "19682c8a7711925f54853a952549e27a1cfc6883a1d95e08c713d6f52114fe60",
     "node_modules/@vendure/core/dist/api/schema/admin-api/tax-rate.api.graphql": "d21964c89b38222897248b10477878c2f9340a379bcc2b5e0ce8af06279407a5",
     "node_modules/@vendure/core/dist/api/schema/admin-api/zone.api.graphql": "d1a90a48ebd15af7d8ab417f59de9fb55d314d61d3a896c363ddb41e2a0ba62e",
-    "src/plugins/market-operations/packing.api.ts": "57d7d84f331d64705e3ce9fbe38002f73073adb750382892a19ecb4d2e0cdab1",
+    "src/plugins/market-operations/packing.api.ts": "692e075ce70d7a972df6d3126e785f25a735f9670e8b8baa67ac8c641cf79001",
     "src/plugins/platform-identity/api.ts": "f1c47ab165ba6115014f96640415ae7e1f462e732a010bf90e284007d9511cb7",
     "src/plugins/marketplace-commerce/vendor-categories.ts": "2447229193470c5ab5065cd26578561741af6b64a301e6cc868866cf6e798241",
     "src/plugins/farmers-market/api/storefront-appearance.ts": "4ce4f9d3f6d4a0395afcc89b76bbba2c42d523666311742b30c444a68ac98da2",

@@ -3412,6 +3412,7 @@ type Query {
   ownBusinessEmployeeInvitations(skip: Int): [BusinessEmployeeInvitation!]!
   ownPackingOccurrences: JSON!
   ownMarketPacking(occurrenceId: Int!): JSON!
+  ownPackingLists: JSON!
   ownPlatformAccountContexts: JSON!
   ownVendorIdentity(id: ID): VendorIdentity!
   ownVendorStorefront(id: ID!): VendorStorefront!
@@ -4153,6 +4154,8 @@ type Mutation {
   cancelBusinessEmployeeInvitation(id: ID!): BusinessEmployeeInvitation!
   changeBusinessEmployee(input: ChangeBusinessEmployeeInput!): Boolean!
   updateOwnMarketPacking(input: VendorPackingCommandInput!): JSON!
+  saveOwnPackingList(input: VendorPackingListInput!): JSON!
+  deleteOwnPackingList(id: Int!): JSON!
   provisionVendorIdentity(input: ProvisionVendorIdentityInput!): VendorIdentity!
   setVendorMembership(input: SetVendorMembershipInput!): VendorMembership!
   revokeOwnVendorMembership(id: ID!): VendorMembership!
@@ -8142,6 +8145,18 @@ input VendorPackingCommandInput {
   lineId: String
   checked: Boolean
   customerKey: String
+  listId: Int
+}
+
+input VendorPackingListItemInput {
+  variantId: String!
+  quantity: Int!
+}
+
+input VendorPackingListInput {
+  id: Int
+  name: String!
+  items: [VendorPackingListItemInput!]!
 }
 
 type VendorIdentity {

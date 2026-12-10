@@ -433,6 +433,15 @@ const taxMessages: Record<string, string> = {
     'Check every required item before marking this customer packed.',
   PACKING_OCCURRENCE_CANCELLED:
     'This market occurrence is cancelled. Packing cannot be changed.',
+  PACKING_LIST_NAME_INVALID: 'Enter a list name of 1 to 80 characters.',
+  PACKING_LIST_NAME_TAKEN:
+    'You already have a saved list with this name. Choose another name.',
+  PACKING_LIST_ITEMS_INVALID:
+    'Add 1 to 500 different products you sell, each once.',
+  PACKING_LIST_LIMIT:
+    'You can keep up to 50 saved lists. Delete one to add another.',
+  PACKING_LIST_NOT_FOUND:
+    'This saved list no longer exists. Refresh your saved lists.',
   ATTENDANCE_MARKET_NOT_ENDED:
     'Attendance can be finalized after the market ends in its configured time zone.',
   ATTENDANCE_WINDOW_CLOSED:
@@ -597,6 +606,11 @@ const codes: Record<string, ErrorKind> = {
   PACKING_CHECKLIST_INCOMPLETE: 'validation',
   PACKING_OCCURRENCE_CANCELLED: 'validation',
   INVALID_PACKING_ACTION: 'validation',
+  PACKING_LIST_NAME_INVALID: 'validation',
+  PACKING_LIST_NAME_TAKEN: 'validation',
+  PACKING_LIST_ITEMS_INVALID: 'validation',
+  PACKING_LIST_LIMIT: 'validation',
+  PACKING_LIST_NOT_FOUND: 'conflict',
   ATTENDANCE_MARKET_NOT_ENDED: 'validation',
   ATTENDANCE_WINDOW_CLOSED: 'validation',
   ATTENDANCE_ALREADY_RECORDED: 'conflict',
