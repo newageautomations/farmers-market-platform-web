@@ -8,6 +8,7 @@ import {
   type CSSProperties,
 } from 'react';
 import {
+  Alert,
   Badge,
   Button,
   Card,
@@ -22,6 +23,7 @@ import {
   Input,
   Tabs,
   LoadingSkeleton,
+  Spinner,
 } from '@market/ui';
 import {
   FarmstandButton,
@@ -35,6 +37,8 @@ import {
   type PackingApi,
   type PackingCommand,
   type PackingCustomer,
+  type PackingList,
+  type PackingListItem,
   type PackingProduct,
   type PackingView,
 } from '@market/api';
@@ -50,6 +54,7 @@ import './orders.css';
 import '@market/ui/workspace-menu.css';
 import './packing.css';
 import { QuantityStepper } from './QuantityStepper';
+import { useWizardDialogHeight } from '../WizardProgress';
 
 export function PackingBadge({ status }: { status: string }) {
   return (
@@ -253,7 +258,8 @@ function PackingOccurrence({
     [search, setSearch] = useState(''),
     [planSelection, setPlanSelection] = useState<string | null | undefined>(
       undefined,
-    );
+    ),
+    [listsOpen, setListsOpen] = useState(false);
   const mounted = useRef(true),
     pending = useRef(false),
     refreshGeneration = useRef(0),
@@ -360,19 +366,31 @@ function PackingOccurrence({
   };
   // Saves run through an ordered queue, so controls stay enabled (and do not
   // flicker) while one is in flight; only the modal form waits on `busy`.
+  const mayFulfill = mayCommand(service.context, 'FulfillOwnOrders');
   const disabled =
-    loading ||
-    !mayCommand(service.context, 'FulfillOwnOrders') ||
-    data?.occurrence.status === 'cancelled';
+    loading || !mayFulfill || data?.occurrence.status === 'cancelled';
+  // Saved lists open even on cancelled dates or read-only access; the dialog gates each action.
+  const savedListsButton = (
+    <FarmstandButton
+      variant="secondary"
+      className="packing-summary-action"
+      disabled={loading}
+      onClick={() => setListsOpen(true)}
+    >
+      <FarmstandIcon name="clipboard-list" />
+      Saved lists
+    </FarmstandButton>
+  );
   const product = data?.products.find((p) => p.variantId === productId),
     customer = data?.customers.find((c) => c.key === customerKey);
   const master = (
     <div className={`attendance-columns ${product ? 'has-selection' : ''}`}>
       <div className="packing-list-content">
         {!data?.products.length && (
-          <EmptyState title="Nothing planned yet">
+          <EmptyState title="Nothing planned yet" action={savedListsButton}>
             <p>
-              Add walk-up inventory. Eligible preorders appear automatically.
+              Add walk-up inventory or apply a saved list. Eligible preorders
+              appear automatically.
             </p>
           </EmptyState>
         )}
@@ -569,6 +587,25 @@ function PackingOccurrence({
           onClose={() => setPlanSelection(undefined)}
         />
       )}
+      {listsOpen && (
+        <SavedLists
+          api={api}
+          service={service}
+          data={data}
+          canEdit={mayFulfill}
+          canApply={!disabled && !!data}
+          busy={busy}
+          pageError={error}
+          run={run}
+          onApplied={() => {
+            setListsOpen(false);
+            const products = dataRef.current?.products ?? [];
+            if (!products.some((p) => p.variantId === productId))
+              selectProduct(products[0]?.variantId ?? null);
+          }}
+          onClose={() => setListsOpen(false)}
+        />
+      )}
       {data && (
         <FarmstandPanel className="packing-summary">
           <div className="packing-summary-header">
@@ -606,14 +643,17 @@ function PackingOccurrence({
               />
             </li>
           </ul>
-          <FarmstandButton
-            className="packing-summary-action"
-            disabled={disabled}
-            onClick={() => setPlanSelection(null)}
-          >
-            <FarmstandIcon name="plus" />
-            Add walk-up inventory
-          </FarmstandButton>
+          <div className="packing-summary-actions">
+            <FarmstandButton
+              className="packing-summary-action"
+              disabled={disabled}
+              onClick={() => setPlanSelection(null)}
+            >
+              <FarmstandIcon name="plus" />
+              Add walk-up inventory
+            </FarmstandButton>
+            {savedListsButton}
+          </div>
         </FarmstandPanel>
       )}
       {loading && (
@@ -904,21 +944,7 @@ function PlanProduct({
   onClose: () => void;
   run: (c: PackingCommand) => Promise<boolean>;
 }) {
-  const [query, setQuery] = useState(''),
-    [search, setSearch] = useState(''),
-    [variantId, select] = useState(editProduct?.variantId ?? ''),
-    [chosenLabel, setChosenLabel] = useState('');
-  // Typing searches the catalog; a short pause avoids a request per keystroke.
-  useEffect(() => {
-    const timer = setTimeout(() => setSearch(query), 250);
-    return () => clearTimeout(timer);
-  }, [query]);
-  const load = useCallback(() => service.catalog(search, 0), [service, search]);
-  const read = useRead(`packing-catalog:${search}:0`, load, !editProduct);
-  const options =
-    read.data?.items.flatMap((p) =>
-      p.variants.map((v) => ({ value: v.id, label: `${p.name} · ${v.name}` })),
-    ) ?? [];
+  const [variantId, select] = useState(editProduct?.variantId ?? '');
   return (
     <Dialog
       open
@@ -945,27 +971,14 @@ function PlanProduct({
         {editProduct ? (
           <p>{editProduct.name}</p>
         ) : (
-          <>
-            <SearchSelect
-              id="packing-variant"
-              label="Product"
-              placeholder="Search products"
-              value={variantId}
-              selectedLabel={chosenLabel || undefined}
-              options={options}
-              onSearch={setQuery}
-              loading={read.loading}
-              required
-              disabled={disabled}
-              onChange={(value) => {
-                select(value);
-                setChosenLabel(
-                  options.find((option) => option.value === value)?.label ?? '',
-                );
-              }}
-            />
-            {read.error && <ErrorState error={read.error} />}
-          </>
+          <PackingProductPicker
+            id="packing-variant"
+            service={service}
+            value={variantId}
+            required
+            disabled={disabled}
+            onChange={select}
+          />
         )}
         <Field id="packing-planned" label="Walk-up units">
           <Input
@@ -985,6 +998,652 @@ function PlanProduct({
         </FarmstandButton>
       </form>
     </Dialog>
+  );
+}
+/**
+ * Catalog search and variant choice shared by the walk-up dialog and the saved
+ * list editor (extracted from PlanProduct, unchanged behavior).
+ */
+function PackingProductPicker({
+  id,
+  service,
+  value,
+  required = false,
+  disabled,
+  exclude,
+  onChange,
+}: {
+  id: string;
+  service: VendorService;
+  value: string;
+  required?: boolean;
+  disabled: boolean;
+  /** Variants already chosen elsewhere; shown but not selectable. */
+  exclude?: ReadonlySet<string>;
+  onChange: (variantId: string, label: string) => void;
+}) {
+  const [query, setQuery] = useState(''),
+    [search, setSearch] = useState(''),
+    [chosenLabel, setChosenLabel] = useState('');
+  // Typing searches the catalog; a short pause avoids a request per keystroke.
+  useEffect(() => {
+    const timer = setTimeout(() => setSearch(query), 250);
+    return () => clearTimeout(timer);
+  }, [query]);
+  const load = useCallback(() => service.catalog(search, 0), [service, search]);
+  const read = useRead(`packing-catalog:${search}:0`, load);
+  const options =
+    read.data?.items.flatMap((p) =>
+      p.variants.map((v) => ({
+        value: v.id,
+        label: `${p.name} · ${v.name}`,
+        disabled: !!exclude?.has(v.id),
+      })),
+    ) ?? [];
+  return (
+    <>
+      <SearchSelect
+        id={id}
+        label="Product"
+        placeholder="Search products"
+        value={value}
+        selectedLabel={chosenLabel || undefined}
+        options={options}
+        onSearch={setQuery}
+        loading={read.loading}
+        required={required}
+        disabled={disabled}
+        onChange={(next) => {
+          const label =
+            options.find((option) => option.value === next)?.label ?? '';
+          setChosenLabel(label);
+          onChange(next, label);
+        }}
+      />
+      {read.error && <ErrorState error={read.error} />}
+    </>
+  );
+}
+type SavedListDraft = {
+  id: number | null;
+  name: string;
+  /** Quantities stay text while typing; validated before saving. */
+  items: Array<Omit<PackingListItem, 'quantity'> & { quantity: string }>;
+};
+type SavedListsView =
+  | { kind: 'lists' }
+  | { kind: 'edit'; draft: SavedListDraft }
+  | { kind: 'delete'; list: PackingList }
+  | { kind: 'apply'; list: PackingList };
+const MAX_LIST_ITEMS = 500;
+const validUnits = (text: string) =>
+  /^\d+$/.test(text) && Number(text) >= 1 && Number(text) <= 1000000;
+const plural = (n: number, one: string, many = `${one}s`) =>
+  `${n} ${n === 1 ? one : many}`;
+/**
+ * Saved lists: vendor-named walk-up plans reused on any market date. One shared
+ * Dialog switches between the list, editor and confirmation views (as the
+ * stock adjustment dialog does) instead of nesting dialogs. Applying runs
+ * through the page's ordered command queue, so revisions, stale-version reloads
+ * and save feedback behave like every other packing change.
+ */
+function SavedLists({
+  api,
+  service,
+  data,
+  canEdit,
+  canApply,
+  busy,
+  pageError,
+  run,
+  onApplied,
+  onClose,
+}: {
+  api: PackingApi;
+  service: VendorService;
+  data: PackingView | null;
+  canEdit: boolean;
+  canApply: boolean;
+  busy: boolean;
+  pageError: ReturnType<typeof safeError> | null;
+  run: (c: PackingCommand) => Promise<boolean>;
+  onApplied: () => void;
+  onClose: () => void;
+}) {
+  const load = useCallback(() => api.lists(), [api]);
+  const read = useRead(`packing-lists:${service.vendorId}`, load);
+  const [saved, setSaved] = useState<PackingList[] | null>(null),
+    [view, setView] = useState<SavedListsView>({ kind: 'lists' }),
+    [pending, setPending] = useState(false),
+    [failure, setFailure] = useState<ReturnType<typeof safeError> | null>(null),
+    [applyFailed, setApplyFailed] = useState(false),
+    [notice, setNotice] = useState('');
+  const lists = saved ?? read.data,
+    body = useRef<HTMLDivElement>(null),
+    lastView = useRef(view.kind);
+  // Eases the dialog's height (and width) between views, as other multi-step dialogs do.
+  const capture = useWizardDialogHeight(body, view.kind);
+  // The clicked control unmounts on a view change; move focus to the new title.
+  useEffect(() => {
+    if (lastView.current === view.kind) return;
+    lastView.current = view.kind;
+    body.current
+      ?.closest('dialog')
+      ?.querySelector<HTMLElement>('.ui-dialog-header h2')
+      ?.focus();
+  }, [view.kind]);
+  const go = (next: SavedListsView) => {
+    setFailure(null);
+    setNotice('');
+    setApplyFailed(false);
+    capture();
+    setView(next);
+  };
+  const when = data
+    ? date(data.occurrence.startsAt, data.occurrence.timezone)
+    : 'this market date';
+  const planned: SavedListDraft['items'] = (data?.products ?? [])
+    .filter((p) => p.planned > 0)
+    .map((p) => ({
+      variantId: p.variantId,
+      name: p.name,
+      image: p.image ?? null,
+      available: true,
+      quantity: String(p.planned),
+    }));
+  const apply = async (list: PackingList) => {
+    setFailure(null);
+    setNotice('');
+    setApplyFailed(false);
+    if (await run({ action: 'APPLY_LIST', listId: list.id })) {
+      onApplied();
+      return;
+    }
+    // The page error explains why; the list may also have changed elsewhere.
+    setApplyFailed(true);
+    capture();
+    setView({ kind: 'lists' });
+    setSaved(null);
+    read.refresh();
+  };
+  const startApply = (list: PackingList) => {
+    if (data?.products.some((p) => p.planned > 0)) go({ kind: 'apply', list });
+    else void apply(list);
+  };
+  const failed = (e: unknown) => {
+    const safe = safeError(e);
+    setFailure(safe);
+    // Deleted elsewhere: Back should show the current lists.
+    if (safe.code === 'PACKING_LIST_NOT_FOUND') {
+      setSaved(null);
+      read.refresh();
+    }
+  };
+  const save = async (draft: SavedListDraft) => {
+    setPending(true);
+    setFailure(null);
+    try {
+      const name = draft.name.trim();
+      setSaved(
+        await api.saveList({
+          id: draft.id,
+          name,
+          items: draft.items.map((item) => ({
+            variantId: item.variantId,
+            quantity: Number(item.quantity),
+          })),
+        }),
+      );
+      capture();
+      setView({ kind: 'lists' });
+      setNotice(`${name} saved.`);
+    } catch (e) {
+      failed(e);
+    } finally {
+      setPending(false);
+    }
+  };
+  const remove = async (list: PackingList) => {
+    setPending(true);
+    setFailure(null);
+    try {
+      setSaved(await api.deleteList(list.id));
+      capture();
+      setView({ kind: 'lists' });
+      setNotice(`${list.name} deleted.`);
+    } catch (e) {
+      failed(e);
+    } finally {
+      setPending(false);
+    }
+  };
+  const confirming = view.kind === 'delete' || view.kind === 'apply';
+  return (
+    <Dialog
+      open
+      title={
+        view.kind === 'edit'
+          ? view.draft.id == null
+            ? 'New saved list'
+            : 'Edit saved list'
+          : view.kind === 'delete'
+            ? 'Delete saved list?'
+            : view.kind === 'apply'
+              ? 'Replace walk-up plan?'
+              : 'Saved lists'
+      }
+      onClose={onClose}
+      busy={busy || pending}
+      size={confirming ? 'standard' : 'wide'}
+      className="packing-lists-dialog"
+    >
+      <div ref={body} className="packing-forms">
+        {view.kind === 'lists' && (
+          <>
+            <p>
+              Apply a saved list to fill the walk-up plan for {when}. Preorders
+              and packed counts are not affected.
+            </p>
+            {data?.occurrence.status === 'cancelled' && (
+              <p>This market date is cancelled, so lists cannot be applied.</p>
+            )}
+            <div className="ui-actions">
+              <FarmstandButton
+                disabled={!canEdit}
+                onClick={() =>
+                  go({
+                    kind: 'edit',
+                    draft: { id: null, name: '', items: [] },
+                  })
+                }
+              >
+                <FarmstandIcon name="plus" />
+                New list
+              </FarmstandButton>
+              <FarmstandButton
+                variant="secondary"
+                disabled={!canEdit || !planned.length}
+                onClick={() =>
+                  go({
+                    kind: 'edit',
+                    draft: { id: null, name: '', items: planned },
+                  })
+                }
+              >
+                Save current walk-up plan as a list
+              </FarmstandButton>
+            </div>
+            {notice && <Alert severity="success">{notice}</Alert>}
+            {applyFailed && <ErrorState error={pageError} />}
+            {!lists && read.loading && <Spinner label="Loading saved lists" />}
+            {!lists && read.error && <ErrorState error={read.error} />}
+            {lists && !lists.length && (
+              <EmptyState title="No saved lists yet">
+                <p>
+                  Create a list, or save the current walk-up plan as a list.
+                </p>
+              </EmptyState>
+            )}
+            {!!lists?.length && (
+              <ul className="packing-list" aria-label="Saved lists">
+                {lists.map((list) => {
+                  const units = list.items.reduce(
+                      (total, item) => total + item.quantity,
+                      0,
+                    ),
+                    unavailable = list.items.filter((i) => !i.available).length;
+                  return (
+                    <Card
+                      as="li"
+                      surface="embedded"
+                      key={list.id}
+                      className="packing-saved-list"
+                    >
+                      <div className="packing-row">
+                        <div className="packing-item-name">
+                          <h3>{list.name}</h3>
+                          <small>
+                            {plural(list.items.length, 'product')} ·{' '}
+                            {plural(units, 'unit')}
+                            {unavailable > 0 && ` · ${unavailable} unavailable`}
+                          </small>
+                        </div>
+                        <div className="packing-saved-list-actions">
+                          <FarmstandButton
+                            size="compact"
+                            disabled={
+                              !canApply ||
+                              busy ||
+                              pending ||
+                              unavailable === list.items.length
+                            }
+                            onClick={() => startApply(list)}
+                          >
+                            Apply<span className="sr-only"> {list.name}</span>
+                          </FarmstandButton>
+                          <FarmstandButton
+                            size="compact"
+                            variant="secondary"
+                            disabled={!canEdit || pending}
+                            onClick={() =>
+                              go({
+                                kind: 'edit',
+                                draft: {
+                                  id: list.id,
+                                  name: list.name,
+                                  items: list.items.map((item) => ({
+                                    ...item,
+                                    quantity: String(item.quantity),
+                                  })),
+                                },
+                              })
+                            }
+                          >
+                            Edit<span className="sr-only"> {list.name}</span>
+                          </FarmstandButton>
+                          <IconButton
+                            icon="trash"
+                            variant="destructive-outline"
+                            label={`Delete ${list.name}`}
+                            disabled={!canEdit || pending}
+                            onClick={() => go({ kind: 'delete', list })}
+                          />
+                        </div>
+                      </div>
+                    </Card>
+                  );
+                })}
+              </ul>
+            )}
+          </>
+        )}
+        {view.kind === 'edit' && (
+          <SavedListEditor
+            service={service}
+            initial={view.draft}
+            disabled={!canEdit || pending}
+            pending={pending}
+            error={failure}
+            onSave={(draft) => void save(draft)}
+            onBack={() => go({ kind: 'lists' })}
+          />
+        )}
+        {view.kind === 'delete' && (
+          <>
+            <p>
+              <strong>{view.list.name}</strong> will be deleted. Market dates
+              where you already applied it keep their walk-up plan.
+            </p>
+            {failure && <ErrorState error={failure} />}
+            <div className="ui-actions ui-modal-actions">
+              <FarmstandButton
+                variant="destructive"
+                loading={pending}
+                disabled={!canEdit}
+                onClick={() => void remove(view.list)}
+              >
+                Delete list
+              </FarmstandButton>
+              <FarmstandButton
+                variant="secondary"
+                disabled={pending}
+                onClick={() => go({ kind: 'lists' })}
+              >
+                Back
+              </FarmstandButton>
+            </div>
+          </>
+        )}
+        {view.kind === 'apply' && (
+          <>
+            <p>
+              The current walk-up plan for {when} will be replaced by{' '}
+              <strong>{view.list.name}</strong>. Preorders and packed counts are
+              not affected.
+            </p>
+            {view.list.items.some((item) => !item.available) && (
+              <p>
+                {plural(
+                  view.list.items.filter((item) => !item.available).length,
+                  'unavailable product',
+                )}{' '}
+                will be skipped.
+              </p>
+            )}
+            <div className="ui-actions ui-modal-actions">
+              <FarmstandButton
+                loading={busy}
+                disabled={!canApply}
+                onClick={() => void apply(view.list)}
+              >
+                Replace walk-up plan
+              </FarmstandButton>
+              <FarmstandButton
+                variant="secondary"
+                disabled={busy}
+                onClick={() => go({ kind: 'lists' })}
+              >
+                Back
+              </FarmstandButton>
+            </div>
+          </>
+        )}
+      </div>
+    </Dialog>
+  );
+}
+/** Name and products of one saved list; the product search reuses PackingProductPicker. */
+function SavedListEditor({
+  service,
+  initial,
+  disabled,
+  pending,
+  error,
+  onSave,
+  onBack,
+}: {
+  service: VendorService;
+  initial: SavedListDraft;
+  disabled: boolean;
+  pending: boolean;
+  error: ReturnType<typeof safeError> | null;
+  onSave: (draft: SavedListDraft) => void;
+  onBack: () => void;
+}) {
+  const formId = useId(),
+    nameId = useId(),
+    pickerId = useId(),
+    unitsId = useId();
+  const [name, setName] = useState(initial.name),
+    [items, setItems] = useState(initial.items),
+    [variantId, setVariantId] = useState(''),
+    [label, setLabel] = useState(''),
+    [units, setUnits] = useState('1'),
+    // Remounts the picker after each add so its search and label reset.
+    [pickerKey, setPickerKey] = useState(0),
+    [problem, setProblem] = useState('');
+  const chosen = new Set(items.map((item) => item.variantId));
+  const full = items.length >= MAX_LIST_ITEMS;
+  const add = () => {
+    if (!variantId || chosen.has(variantId) || full || !validUnits(units))
+      return;
+    setItems((current) => [
+      ...current,
+      {
+        variantId,
+        name: label || 'Selected product',
+        image: null,
+        available: true,
+        quantity: units,
+      },
+    ]);
+    setVariantId('');
+    setLabel('');
+    setUnits('1');
+    setPickerKey((key) => key + 1);
+    setProblem('');
+  };
+  const unavailable = items.filter((item) => !item.available).length;
+  return (
+    <>
+      <Field id={nameId} label="List name">
+        <Input
+          id={nameId}
+          name="listName"
+          form={formId}
+          required
+          maxLength={80}
+          value={name}
+          disabled={disabled}
+          onChange={(e) => setName(e.target.value)}
+        />
+      </Field>
+      {/* Outside the form, so choosing a product never submits the list. */}
+      {/* One grid row: labels share row 1, controls row 2, one column gap. */}
+      <div className="packing-list-add">
+        <PackingProductPicker
+          key={pickerKey}
+          id={pickerId}
+          service={service}
+          value={variantId}
+          disabled={disabled || full}
+          exclude={chosen}
+          onChange={(value, text) => {
+            setVariantId(value);
+            setLabel(text);
+          }}
+        />
+        <Field id={unitsId} label="Walk-up units">
+          <Input
+            id={unitsId}
+            type="number"
+            min={1}
+            max={1000000}
+            step={1}
+            value={units}
+            disabled={disabled || full}
+            onChange={(e) => setUnits(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                add();
+              }
+            }}
+          />
+        </Field>
+        <FarmstandButton
+          type="button"
+          variant="secondary"
+          className="packing-list-add-button"
+          disabled={disabled || full || !variantId || !validUnits(units)}
+          onClick={add}
+        >
+          <FarmstandIcon name="plus" />
+          Add<span className="sr-only"> product</span>
+        </FarmstandButton>
+      </div>
+      {full && <p>A list can hold up to {MAX_LIST_ITEMS} products.</p>}
+      <form
+        id={formId}
+        className="packing-forms"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!name.trim()) setProblem('Enter a list name.');
+          else if (!items.length) setProblem('Add at least one product.');
+          else if (!items.every((item) => validUnits(item.quantity)))
+            setProblem(
+              'Enter whole-number units from 1 to 1,000,000 for each product.',
+            );
+          else {
+            setProblem('');
+            onSave({ id: initial.id, name, items });
+          }
+        }}
+      >
+        {items.length ? (
+          <ul className="packing-list packing-list-items" aria-label="Products">
+            {items.map((item) => (
+              <li key={item.variantId}>
+                <div className="packing-row">
+                  <PackingImage key={item.image} image={item.image} />
+                  <div className="packing-item-name">
+                    {item.name}
+                    {!item.available && (
+                      <Badge tone="warning">Unavailable</Badge>
+                    )}
+                  </div>
+                  <div className="packing-list-item-controls">
+                    <Input
+                      type="number"
+                      aria-label={`Walk-up units for ${item.name}`}
+                      min={1}
+                      max={1000000}
+                      step={1}
+                      required
+                      value={item.quantity}
+                      disabled={disabled}
+                      onChange={(e) => {
+                        const quantity = e.target.value;
+                        setItems((current) =>
+                          current.map((row) =>
+                            row.variantId === item.variantId
+                              ? { ...row, quantity }
+                              : row,
+                          ),
+                        );
+                      }}
+                    />
+                    <IconButton
+                      type="button"
+                      icon="trash"
+                      variant="destructive-outline"
+                      label={`Remove ${item.name}`}
+                      disabled={disabled}
+                      onClick={() =>
+                        setItems((current) =>
+                          current.filter(
+                            (row) => row.variantId !== item.variantId,
+                          ),
+                        )
+                      }
+                    />
+                  </div>
+                </div>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <EmptyState title="No products yet">
+            <p>Search for a product and add its walk-up units.</p>
+          </EmptyState>
+        )}
+        {unavailable > 0 && (
+          <p>
+            Unavailable products are skipped when you apply this list. You can
+            remove them.
+          </p>
+        )}
+      </form>
+      {problem && <Alert severity="warning">{problem}</Alert>}
+      {error && <ErrorState error={error} />}
+      <div className="ui-actions ui-modal-actions">
+        <FarmstandButton
+          type="submit"
+          form={formId}
+          loading={pending}
+          disabled={disabled}
+        >
+          Save list
+        </FarmstandButton>
+        <FarmstandButton
+          variant="secondary"
+          disabled={pending}
+          onClick={onBack}
+        >
+          Back
+        </FarmstandButton>
+      </div>
+    </>
   );
 }
 function CustomerChecklist({

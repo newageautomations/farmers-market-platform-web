@@ -7,3 +7,12 @@ query VendorMarketPacking($occurrenceId: Int!) {
 mutation UpdateVendorMarketPacking($input: VendorPackingCommandInput!) {
   updateOwnMarketPacking(input: $input)
 }
+query VendorPackingLists {
+  ownPackingLists
+}
+mutation SaveVendorPackingList($input: VendorPackingListInput!) {
+  saveOwnPackingList(input: $input)
+}
+mutation DeleteVendorPackingList($id: Int!) {
+  deleteOwnPackingList(id: $id)
+}
