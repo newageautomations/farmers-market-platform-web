@@ -204,6 +204,19 @@ export function VendorExpenseApprovals({
     (selected?.status === 'ACCEPTED' && selected.payment.state) ||
     result?.collection?.state ||
     null;
+  // The charge is dispatched after the decision commits: re-read briefly until it settles.
+  const inFlight = paymentState === 'REQUESTED' || paymentState === 'PROCESSING';
+  const refresh = state.refresh;
+  useEffect(() => {
+    if (!inFlight) return;
+    let tries = 0;
+    const timer = window.setInterval(() => {
+      tries += 1;
+      refresh();
+      if (tries >= 20) window.clearInterval(timer);
+    }, 3000);
+    return () => window.clearInterval(timer);
+  }, [inFlight, refresh]);
   const pending = selected?.status === 'PENDING' && !result;
   // Owner with a recent sign-in may decide; approving also needs a usable saved card.
   const canDecide = pending && !!data?.canDecide;
