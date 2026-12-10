@@ -62,3 +62,18 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Phase G.5.1: custom expenses sit above Save booth and rental changes; Remove is right-aligned. */
+.assignment-custom-expenses {
+  display: grid;
+  gap: 10px;
+  margin: 0 0 10px;
+}
+.assignment-custom-expenses > button {
+  justify-self: start;
+}
+.assignment-custom-expenses-table :is(th, td):last-child {
+  width: 1%;
+  text-align: right;
+  white-space: nowrap;
+}

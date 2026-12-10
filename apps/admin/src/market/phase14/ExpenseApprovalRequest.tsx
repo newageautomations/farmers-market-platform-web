@@ -126,12 +126,18 @@ export function outsideTerms(
     correctionMinor:
       preview?.correctionMinor ?? sum(lines.filter(correctionLine)),
     coveredMinor: covered,
-    /** Continued approval updates per-booth terms; custom expenses are one-time only. */
-    continuedAvailable: lines.some(
-      (line) =>
-        line.coverage === 'TYPE_NOT_COVERED' ||
-        line.coverage === 'ABOVE_MAXIMUM',
-    ),
+    /**
+     * Continued approval updates per-booth terms. Custom expenses are one-time
+     * only (Phase G.5.1), so a request holding one is for this date only.
+     */
+    continuedAvailable:
+      !lines.some((line) => line.coverage === 'CUSTOM_EXPENSE') &&
+      lines.some(
+        (line) =>
+          line.coverage === 'TYPE_NOT_COVERED' ||
+          line.coverage === 'ABOVE_MAXIMUM',
+      ),
+    customExpenses: lines.some((line) => line.coverage === 'CUSTOM_EXPENSE'),
     currency: preview?.currency ?? invoice.currency,
   };
 }
@@ -363,6 +369,7 @@ export function ExpenseApprovalRequest({
   reissue = false,
   mixed = false,
   continuedAvailable,
+  customExpenses = false,
   correctionMinor = 0,
   currency,
   onBack,
@@ -379,6 +386,8 @@ export function ExpenseApprovalRequest({
   /** The draft also has covered expenses (decision C). */
   mixed?: boolean;
   continuedAvailable: boolean;
+  /** The request holds custom expenses, which are approved for this date only. */
+  customExpenses?: boolean;
   correctionMinor?: number;
   currency: string;
   onBack: () => void;
@@ -587,7 +596,9 @@ export function ExpenseApprovalRequest({
               'Also update terms for future dates',
               continuedAvailable
                 ? 'The vendor also receives updated terms from your current prices, so these booths and rentals are covered on future dates.'
-                : 'Only booth and rental expenses outside the terms can update future terms. Custom expenses are approved for this date only.',
+                : customExpenses
+                  ? 'Custom expenses are approved for this date only, so a request that includes one can’t update future terms.'
+                  : 'Only booth and rental expenses outside the terms can update future terms.',
             ],
           ] as const
         ).map(([value, label, hint]) => (

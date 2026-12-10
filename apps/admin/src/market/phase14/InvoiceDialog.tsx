@@ -411,6 +411,8 @@ export function InvoiceDialog({
                   </h3>
                   <MoneyRows
                     label="Items outside the vendor’s terms"
+                    // Phase G.5.1: uncollectable until approved, so it reads like the Outstanding balance card.
+                    tone={outside.approvableMinor > 0 ? 'owed' : undefined}
                     rows={[
                       outside.approvableMinor > 0 && [
                         'Awaiting approval',
@@ -435,7 +437,7 @@ export function InvoiceDialog({
                   {canRequest && !approval && (
                     <div className="ui-actions">
                       <FarmstandButton
-                        variant="secondary"
+                        variant="primary"
                         onClick={() => requestApproval('details')}
                       >
                         Request approval
@@ -684,6 +686,7 @@ export function InvoiceDialog({
                 // No coverage evidence on an open invoice: let the server preview decide.
                 (i.status === 'OPEN' && !i.lines.some((line) => line.coverage))
               }
+              customExpenses={outside.customExpenses}
               correctionMinor={outside.correctionMinor}
               currency={outside.currency}
               onBusy={setBusy}

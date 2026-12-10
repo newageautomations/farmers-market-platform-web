@@ -10,6 +10,7 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useRef,
   useState,
 } from 'react';
@@ -31,6 +32,7 @@ import {
   MarketMap,
   ErrorState,
   Field,
+  IconButton,
   Input,
   Textarea,
   UtilityIcon,
@@ -827,6 +829,8 @@ export function AssignmentCard({
     } | null>(null),
     [unassigning, setUnassigning] = useState(false),
     [voidDrafts, setVoidDrafts] = useState(false),
+    // Phase G.5.1: the Add custom expense dialog, rendered after the booth form.
+    [addingCustom, setAddingCustom] = useState(false),
     // The last assignment command that failed here, so its error shows in place.
     [failed, setFailed] = useState<'assign' | 'replace' | 'unassign' | null>(
       null,
@@ -891,6 +895,26 @@ export function AssignmentCard({
     issued = billed.some((i) => i.status !== 'DRAFT');
   const boothLabel = (spaceId: number) =>
     booths.find((s) => s.id === spaceId)?.details.label ?? '';
+  // Phase G.5.1: shown right above Save booth and rental changes when the booth form is open.
+  const customExpenseAssignment =
+    api &&
+    canBill &&
+    assignment?.verifiedVendorId &&
+    data.paymentArrangement?.arrangement === 'AUTOMATIC_PAYMENTS' &&
+    ((data.customExpenseAssignmentIds ?? []).includes(assignment.id) ||
+      customExpenses(data, assignment.id).length > 0)
+      ? assignment
+      : null;
+  const customExpensesPanel = customExpenseAssignment && (
+    <CustomExpenses
+      key={`custom:${customExpenseAssignment.id}`}
+      assignment={customExpenseAssignment}
+      expenses={customExpenses(data, customExpenseAssignment.id)}
+      run={run}
+      error={operations.error}
+      onAdd={() => setAddingCustom(true)}
+    />
+  );
   // What the vendor asked for on the application, shown first; every other
   // enabled rental sits in the Additional rentals disclosure.
   const requests = submission?.rentalRequests ?? [];
@@ -1311,12 +1335,8 @@ export function AssignmentCard({
             </p>
           )}
           {additionalRentals.length > 0 && (
-            <details
-              className="ui-disclosure assignment-rentals-more"
-              open={additionalRentals.some((r) =>
-                rentals.some((x) => x.optionId === r.id && x.quantity > 0),
-              )}
-            >
+            // Phase G.5.1: closed by default and left to the manager; a save never reopens it.
+            <details className="ui-disclosure assignment-rentals-more">
               <summary>Additional rentals ({additionalRentals.length})</summary>
               <div className="ui-disclosure-content assignment-rental-grid">
                 {additionalRentals.map(rentalField)}
@@ -1329,6 +1349,7 @@ export function AssignmentCard({
               the vendor’s draft invoice for this market date.
             </p>
           )}
+          {customExpensesPanel}
           {failed === 'assign' && assignmentError(operations.error) && (
             <Alert severity="error">{assignmentError(operations.error)}</Alert>
           )}
@@ -1359,6 +1380,17 @@ export function AssignmentCard({
             )}
           </div>
         </form>
+      )}
+      {customExpenseAssignment && (
+        <CustomExpenseDialog
+          key={`custom-dialog:${customExpenseAssignment.id}`}
+          assignment={customExpenseAssignment}
+          currency={pricing?.currency ?? balance.currency}
+          run={run}
+          error={operations.error}
+          open={addingCustom}
+          onClose={() => setAddingCustom(false)}
+        />
       )}
       <Dialog
         open={confirmAssignment}
@@ -1605,21 +1637,8 @@ export function AssignmentCard({
           </div>
         </details>
       )}
-      {api &&
-        canBill &&
-        assignment?.verifiedVendorId &&
-        data.paymentArrangement?.arrangement === 'AUTOMATIC_PAYMENTS' &&
-        ((data.customExpenseAssignmentIds ?? []).includes(assignment.id) ||
-          customExpenses(data, assignment.id).length > 0) && (
-          <CustomExpenses
-            key={`custom:${assignment.id}`}
-            assignment={assignment}
-            expenses={customExpenses(data, assignment.id)}
-            currency={pricing?.currency ?? balance.currency}
-            run={run}
-            error={operations.error}
-          />
-        )}
+      {/* Without the booth form (billing-only access) the custom expenses keep their own place. */}
+      {!(canAssign && plan) && customExpensesPanel}
       {api && canBill && assignment?.verifiedVendorId && (
         <ManagerAdditionalCharges
           key={`${assignment.id}:${assignment.revision}`}
@@ -1669,34 +1688,11 @@ function customExpenses(data: MarketOperationsData, assignmentId: number) {
   );
 }
 
-/**
- * Phase G.5: custom expenses on a per-unit vendor's booth assignment under
- * Automatic payments. Each is a persisted chargeable unit that appears on the
- * vendor's draft invoice and always needs the vendor's one-time approval. The
- * legacy additional-charge dialog cannot be reused: it rejects per-unit terms.
- */
-function CustomExpenses({
-  assignment,
-  expenses,
-  currency,
-  run,
-  error,
-}: {
-  assignment: SpaceAssignment;
-  expenses: CustomExpense[];
-  currency: string;
-  run: Run;
-  error?: AppError | null;
-}) {
-  const [adding, setAdding] = useState(false);
-  const [description, setDescription] = useState('');
-  const [amountMinor, setAmountMinor] = useState(0);
-  const [reason, setReason] = useState('');
-  const [invalid, setInvalid] = useState('');
+/** One custom-expense command at a time; `failed` names the command whose error shows in place. */
+function useCustomExpenseCommand(run: Run) {
   const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState<'add' | 'remove' | null>(null);
+  const [failed, setFailed] = useState(false);
   const lock = useRef(false);
-  const formId = `custom-expense-${assignment.id}`;
   async function send(
     action: 'ADD_CUSTOM_EXPENSE' | 'REMOVE_CUSTOM_EXPENSE',
     data: Record<string, unknown>,
@@ -1704,7 +1700,7 @@ function CustomExpenses({
     if (lock.current) return false;
     lock.current = true;
     setBusy(true);
-    setFailed(null);
+    setFailed(false);
     let result: unknown;
     try {
       result = await run({ action: expenseAction(action), data });
@@ -1712,9 +1708,113 @@ function CustomExpenses({
       lock.current = false;
       setBusy(false);
     }
-    if (!result) setFailed(action === 'ADD_CUSTOM_EXPENSE' ? 'add' : 'remove');
+    if (!result) setFailed(true);
     return !!result;
   }
+  return { busy, failed, setFailed, send };
+}
+
+/**
+ * Phase G.5: custom expenses on a per-unit vendor's booth assignment under
+ * Automatic payments. Each is a persisted chargeable unit that appears on the
+ * vendor's draft invoice and always needs the vendor's one-time approval. The
+ * legacy additional-charge dialog cannot be reused: it rejects per-unit terms.
+ * Phase G.5.1: the table and Add custom expense sit above Save booth and rental
+ * changes, inside the booth form; the dialog (CustomExpenseDialog) is rendered
+ * after that form, so its fields never take part in the booth form's validation.
+ */
+function CustomExpenses({
+  assignment,
+  expenses,
+  run,
+  error,
+  onAdd,
+}: {
+  assignment: SpaceAssignment;
+  expenses: CustomExpense[];
+  run: Run;
+  error?: AppError | null;
+  onAdd: () => void;
+}) {
+  const { busy, failed, setFailed, send } = useCustomExpenseCommand(run);
+  return (
+    <div className="assignment-custom-expenses">
+      {expenses.length > 0 && (
+        <FarmstandTable
+          label={`Custom expenses for booth ${assignment.spaceSnapshot.label}`}
+          headings={['Expense', 'Amount', '']}
+          className="assignment-custom-expenses-table"
+        >
+          {expenses.map((expense) => (
+            <tr key={expense.unitId}>
+              <th scope="row">{expense.description}</th>
+              <td>{moneyLabel(expense.amountMinor, expense.currency)}</td>
+              <td>
+                {/* On an issued invoice it can only change through that invoice. */}
+                {!expense.invoiceId && (
+                  <IconButton
+                    type="button"
+                    icon="trash"
+                    variant="destructive-outline"
+                    size="compact"
+                    label={`Remove ${expense.description}`}
+                    disabled={busy}
+                    onClick={() =>
+                      void send('REMOVE_CUSTOM_EXPENSE', {
+                        unitId: expense.unitId,
+                      })
+                    }
+                  />
+                )}
+              </td>
+            </tr>
+          ))}
+        </FarmstandTable>
+      )}
+      {failed && error && <Alert severity="error">{error.message}</Alert>}
+      <Button
+        type="button"
+        variant="secondary"
+        size="compact"
+        disabled={busy}
+        onClick={() => {
+          setFailed(false);
+          onAdd();
+        }}
+      >
+        Add custom expense
+      </Button>
+    </div>
+  );
+}
+
+function CustomExpenseDialog({
+  assignment,
+  currency,
+  run,
+  error,
+  open,
+  onClose,
+}: {
+  assignment: SpaceAssignment;
+  currency: string;
+  run: Run;
+  error?: AppError | null;
+  open: boolean;
+  onClose: () => void;
+}) {
+  const [description, setDescription] = useState('');
+  const [amountMinor, setAmountMinor] = useState(0);
+  const [reason, setReason] = useState('');
+  const [invalid, setInvalid] = useState('');
+  const { busy, failed, setFailed, send } = useCustomExpenseCommand(run);
+  const formId = `custom-expense-${assignment.id}`;
+  // Each opening starts without the previous attempt's messages.
+  useEffect(() => {
+    if (!open) return;
+    setInvalid('');
+    setFailed(false);
+  }, [open, setFailed]);
   async function add() {
     const text = description.trim(),
       why = reason.trim();
@@ -1732,160 +1832,90 @@ function CustomExpenses({
         reason: why,
       })
     ) {
-      setAdding(false);
+      onClose();
       setDescription('');
       setAmountMinor(0);
       setReason('');
     }
   }
-  const failure = (kind: typeof failed) =>
-    failed === kind && error ? (
-      <Alert severity="error">{error.message}</Alert>
-    ) : null;
   return (
-    <section
-      className="assignment-rentals"
-      aria-labelledby={`${formId}-title`}
+    <Dialog
+      open={open}
+      title="Add custom expense"
+      size="standard"
+      className="farmstand-controls"
+      busy={busy}
+      onClose={onClose}
+      actions={
+        <>
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={busy}
+            onClick={onClose}
+          >
+            Cancel
+          </Button>
+          <Button type="submit" form={formId} variant="primary" disabled={busy}>
+            Add custom expense
+          </Button>
+        </>
+      }
     >
-      <h3 id={`${formId}-title`}>Custom expenses</h3>
-      <p>
-        Custom expenses go on the vendor’s draft invoice for this market date.
-        Under Automatic payments they are outside the vendor’s accepted terms,
-        so the vendor owner must approve each one before their card is charged:
-        request approval from the draft invoice.
-      </p>
-      {expenses.length > 0 ? (
-        <FarmstandTable
-          label={`Custom expenses for booth ${assignment.spaceSnapshot.label}`}
-          headings={['Expense', 'Amount', 'Invoice', 'Actions']}
-        >
-          {expenses.map((expense) => (
-            <tr key={expense.unitId}>
-              <th scope="row">
-                {expense.description}
-                {expense.reason && (
-                  <span className="markets-muted"> · {expense.reason}</span>
-                )}
-              </th>
-              <td>{moneyLabel(expense.amountMinor, expense.currency)}</td>
-              <td>
-                {expense.invoiceId
-                  ? `Invoice ${expense.invoiceId}`
-                  : 'Draft invoice'}
-              </td>
-              <td>
-                {expense.invoiceId ? (
-                  <span className="markets-muted">
-                    On an issued invoice; adjust or cancel it instead
-                  </span>
-                ) : (
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="compact"
-                    disabled={busy}
-                    onClick={() =>
-                      void send('REMOVE_CUSTOM_EXPENSE', {
-                        unitId: expense.unitId,
-                      })
-                    }
-                  >
-                    Remove {expense.description}
-                  </Button>
-                )}
-              </td>
-            </tr>
-          ))}
-        </FarmstandTable>
-      ) : (
-        <p className="assignment-rentals-none">No custom expenses.</p>
-      )}
-      {failure('remove')}
-      <Button
-        type="button"
-        variant="secondary"
-        size="compact"
-        disabled={busy}
-        onClick={() => {
-          setFailed(null);
-          setInvalid('');
-          setAdding(true);
+      <form
+        id={formId}
+        onSubmit={(event) => {
+          event.preventDefault();
+          void add();
         }}
       >
-        Add custom expense
-      </Button>
-      <Dialog
-        open={adding}
-        title="Add custom expense"
-        size="standard"
-        className="farmstand-controls"
-        busy={busy}
-        onClose={() => setAdding(false)}
-        actions={
-          <>
-            <Button
-              type="button"
-              variant="secondary"
+        <p>
+          Custom expenses go on the vendor’s draft invoice for this market date.
+          Under Automatic payments they are outside the vendor’s accepted terms,
+          so the vendor owner must approve each one before their saved card is
+          charged: request approval from the draft invoice. Each custom expense
+          is approved for this date only.
+        </p>
+        <p>
+          For {assignment.businessSnapshot.businessName}, booth{' '}
+          {assignment.spaceSnapshot.label}.
+        </p>
+        <Field id={`${formId}-description`} label="Description">
+          <Input
+            id={`${formId}-description`}
+            required
+            minLength={3}
+            maxLength={120}
+            value={description}
+            disabled={busy}
+            onChange={(event) => setDescription(event.target.value)}
+          />
+        </Field>
+        <Control label="Amount">
+          {(id) => (
+            <MinorPriceInput
+              id={id}
+              currency={currency}
+              valueMinor={amountMinor}
               disabled={busy}
-              onClick={() => setAdding(false)}
-            >
-              Cancel
-            </Button>
-            <Button type="submit" form={formId} variant="primary" disabled={busy}>
-              Add custom expense
-            </Button>
-          </>
-        }
-      >
-        <form
-          id={formId}
-          onSubmit={(event) => {
-            event.preventDefault();
-            void add();
-          }}
-        >
-          <p>
-            For {assignment.businessSnapshot.businessName}, booth{' '}
-            {assignment.spaceSnapshot.label}. The vendor owner must approve it
-            before their saved card is charged.
-          </p>
-          <Field id={`${formId}-description`} label="Description">
-            <Input
-              id={`${formId}-description`}
-              required
-              minLength={3}
-              maxLength={120}
-              value={description}
-              disabled={busy}
-              onChange={(event) => setDescription(event.target.value)}
+              onMinorChange={setAmountMinor}
             />
-          </Field>
-          <Control label="Amount">
-            {(id) => (
-              <MinorPriceInput
-                id={id}
-                currency={currency}
-                valueMinor={amountMinor}
-                disabled={busy}
-                onMinorChange={setAmountMinor}
-              />
-            )}
-          </Control>
-          <Field id={`${formId}-reason`} label="Reason shown to the vendor">
-            <Textarea
-              id={`${formId}-reason`}
-              required
-              minLength={5}
-              maxLength={1000}
-              value={reason}
-              disabled={busy}
-              onChange={(event) => setReason(event.target.value)}
-            />
-          </Field>
-          {invalid && <Alert severity="error">{invalid}</Alert>}
-          {failure('add')}
-        </form>
-      </Dialog>
-    </section>
+          )}
+        </Control>
+        <Field id={`${formId}-reason`} label="Reason shown to the vendor">
+          <Textarea
+            id={`${formId}-reason`}
+            required
+            minLength={5}
+            maxLength={1000}
+            value={reason}
+            disabled={busy}
+            onChange={(event) => setReason(event.target.value)}
+          />
+        </Field>
+        {invalid && <Alert severity="error">{invalid}</Alert>}
+        {failed && error && <Alert severity="error">{error.message}</Alert>}
+      </form>
+    </Dialog>
   );
 }

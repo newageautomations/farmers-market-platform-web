@@ -100,8 +100,13 @@ export interface ExpenseApproval {
   /** Set when INVALIDATED: INVOICE_CHANGED | UNIT_RELEASED | INVOICE_CANCELED | INVOICE_PAID. */
   invalidatedReason: string | null;
   payment: ExpenseApprovalPayment;
-  /** CONTINUED only: the per-unit terms proposal accepted together with this approval. */
-  futureAgreement?: FinancialAgreementView;
+  /**
+   * CONTINUED only: the per-unit terms proposal accepted together with this approval. Phase G.5.1: `diff`
+   * compares it with the version it replaces, whose terms are `previousTerms` (null for a first version).
+   */
+  futureAgreement?: FinancialAgreementView & {
+    previousTerms?: FinancialAgreementView['terms'] | null;
+  };
 }
 
 /** Compact form on a manager invoice (`BoothInvoice.expenseApproval`): the latest request for that invoice. */

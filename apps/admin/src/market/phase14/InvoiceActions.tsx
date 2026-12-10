@@ -116,14 +116,17 @@ export function MoneyRows({
   rows,
   label,
   title,
+  tone,
 }: {
   rows: Array<[string, string, ('total' | 'muted')?] | false>;
   label: string;
   /** Visible caption above the rows; `label` names the list either way. */
   title?: string;
+  /** `owed`: the danger card of the invoice balance's Outstanding amount. */
+  tone?: 'owed';
 }) {
   const list = (
-    <dl className="booth-invoice-money" aria-label={label}>
+    <dl className="booth-invoice-money" data-tone={tone} aria-label={label}>
       {rows
         .filter((r): r is [string, string, ('total' | 'muted')?] => !!r)
         .map(([dt, dd, tone]) => (

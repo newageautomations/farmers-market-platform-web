@@ -190,6 +190,8 @@ const catalogMessages: Record<string, string> = {
     'The expenses changed since this request was reviewed. Review the current expenses before continuing.',
   EXPENSE_APPROVAL_PENDING_EXISTS:
     'This invoice already has a request awaiting the vendor’s approval.',
+  EXPENSE_APPROVAL_CUSTOM_ONE_TIME:
+    'Custom expenses can only be approved for this date. Choose This date only to request approval.',
   EXPENSE_APPROVAL_NOT_PENDING:
     'This request no longer awaits approval. Reload to see its current status.',
   EXPENSE_APPROVAL_NOT_FOUND:
@@ -513,6 +515,7 @@ const codes: Record<string, ErrorKind> = {
   EXPENSE_APPROVAL_NOTHING_TO_APPROVE: 'validation',
   EXPENSE_APPROVAL_CHANGED: 'conflict',
   EXPENSE_APPROVAL_PENDING_EXISTS: 'conflict',
+  EXPENSE_APPROVAL_CUSTOM_ONE_TIME: 'validation',
   EXPENSE_APPROVAL_NOT_PENDING: 'conflict',
   EXPENSE_APPROVAL_NOT_FOUND: 'conflict',
   EXPENSE_APPROVAL_REASON_REQUIRED: 'validation',

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import {
   safeError,
   type ApplicantApplicationsApi,
@@ -28,8 +28,14 @@ import {
   expenseApprovalStatusLabels,
 } from '../market/phase14/ExpenseApprovalItems';
 import { moneyLabel } from '../market/phase14/common';
+import {
+  CollectionOutcomeView,
+  type CollectionOutcome,
+} from '../market/phase14/AutomaticCollection';
+import { useWizardDialogHeight } from '../WizardProgress';
 import { ReadState, useRead } from './common';
 import { Panel } from './application-detail';
+import { AgreementStatusBadge } from './application-booth-fees';
 import { useRefreshBoothFeesOnFocus } from './membership-agreements';
 
 /**
@@ -125,6 +131,31 @@ const gross = (approval: ExpenseApproval) =>
     approval.snapshot.quote.currency || approval.snapshot.currency,
   );
 
+/** Phase G.5.1: the in-dialog result after approving, worded for the vendor. */
+const outcomeTitles: Record<
+  AutomaticCollectionState,
+  [CollectionOutcome['kind'], string]
+> = {
+  SUCCEEDED: ['success', 'Approved and paid'],
+  REQUESTED: ['pending', 'Payment still processing'],
+  PROCESSING: ['pending', 'Payment still processing'],
+  AUTHENTICATION_REQUIRED: ['pending', 'Bank verification needed'],
+  FAILED: ['declined', 'Payment didn’t go through'],
+  RECONCILIATION_REQUIRED: ['pending', 'Payment being confirmed'],
+};
+const PROCESSING_OUTCOME: CollectionOutcome = {
+  kind: 'processing',
+  title: 'Processing payment',
+  message:
+    'Recording your approval and charging your saved card. Keep this window open until the result appears.',
+};
+function approvalOutcome(state: AutomaticCollectionState): CollectionOutcome {
+  const [kind, title] = outcomeTitles[state];
+  return { kind, title, message: paymentOutcomes[state].text };
+}
+/** Re-reads while the charge settles: 20 tries, 3 seconds apart. */
+const POLL_LIMIT = 20;
+
 function PaymentOutcome({ state }: { state: AutomaticCollectionState | null }) {
   if (!state) return null;
   const outcome = paymentOutcomes[state];
@@ -177,6 +208,11 @@ export function VendorExpenseApprovals({
   const [busy, setBusy] = useState(false);
   const lock = useRef(false);
   const [error, setError] = useState('');
+  // Phase G.5.1: Approve moves the dialog to a processing stage, then to the result.
+  const [approving, setApproving] = useState(false);
+  const [pollExpired, setPollExpired] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  const termsId = useId();
   const data = state.data;
   const requests =
     data?.requests?.filter(
@@ -213,10 +249,20 @@ export function VendorExpenseApprovals({
     const timer = window.setInterval(() => {
       tries += 1;
       refresh();
-      if (tries >= 20) window.clearInterval(timer);
+      if (tries >= POLL_LIMIT) {
+        window.clearInterval(timer);
+        setPollExpired(true);
+      }
     }, 3000);
     return () => window.clearInterval(timer);
   }, [inFlight, refresh]);
+  // Processing until the request returns and the charge settles (or polling ends); then the result.
+  const stage = !approving
+    ? 'review'
+    : busy || (inFlight && !pollExpired) || !paymentState
+      ? 'processing'
+      : 'result';
+  const capture = useWizardDialogHeight(root, stage);
   const pending = selected?.status === 'PENDING' && !result;
   // Owner with a recent sign-in may decide; approving also needs a usable saved card.
   const canDecide = pending && !!data?.canDecide;
@@ -232,12 +278,23 @@ export function VendorExpenseApprovals({
     setFeesAccepted(false);
     setTermsAccepted(false);
     setError('');
+    setApproving(false);
+    setPollExpired(false);
+  }
+  function close() {
+    setSelectedId(undefined);
+    setApproving(false);
   }
   async function decide(accept: boolean) {
     if (!selected || lock.current) return;
     lock.current = true;
+    capture();
     setBusy(true);
     setError('');
+    if (accept) {
+      setPollExpired(false);
+      setApproving(true);
+    }
     const base = {
       membershipId: Number(membershipId),
       vendorId: Number(vendorId),
@@ -276,6 +333,9 @@ export function VendorExpenseApprovals({
         onChanged?.(approval);
       }
     } catch (failure) {
+      // Back to the review with the reason; the server re-read below shows any change.
+      capture();
+      setApproving(false);
       setError(safeError(failure).message);
     } finally {
       // A changed request is invalidated by the server: re-read either way.
@@ -339,15 +399,16 @@ export function VendorExpenseApprovals({
       {selected && (
         <Dialog
           open
-          size="wide"
+          size={stage === 'review' ? 'wide' : 'standard'}
           title={
             selected.kind === 'CONTINUED'
               ? 'Expenses and updated terms'
               : 'Expenses for approval'
           }
           busy={busy}
-          onClose={() => setSelectedId(undefined)}
+          onClose={close}
           actions={
+            stage === 'review' &&
             canDecide && (
               <>
                 <FarmstandButton
@@ -374,7 +435,18 @@ export function VendorExpenseApprovals({
             )
           }
         >
-          <div className="booth-invoice-stage">
+          <div ref={root} className="booth-invoice-stage">
+            {stage !== 'review' ? (
+              <CollectionOutcomeView
+                outcome={
+                  stage === 'processing' || !paymentState
+                    ? PROCESSING_OUTCOME
+                    : approvalOutcome(paymentState)
+                }
+                onDone={close}
+              />
+            ) : (
+              <>
             {error && <Alert severity="error">{error}</Alert>}
             <p>
               <Badge tone={statusTones[selected.status]}>
@@ -401,14 +473,29 @@ export function VendorExpenseApprovals({
             )}
             <ExpenseApprovalItems snapshot={selected.snapshot} />
             {future && (
-              <>
-                <p>
-                  <strong>Updated terms for future market dates</strong>
-                </p>
+              // Phase G.5.1: laid out like Updated financial terms in Booth fees and agreements:
+              // the changes in a table, the unchanged terms in a dropdown below it.
+              <section
+                className="booth-fees-pending"
+                aria-labelledby={`${termsId}-terms`}
+              >
+                <h3 id={`${termsId}-terms`}>
+                  {future.previousTerms || currentTerms
+                    ? 'Updated financial terms'
+                    : 'Financial terms to review'}{' '}
+                  <AgreementStatusBadge status={future.status} />
+                </h3>
+                {pending && (future.previousTerms || currentTerms) && (
+                  <p className="application-detail-note">
+                    Your current agreement stays in effect for future market
+                    dates until you approve this request. Declining leaves it
+                    unchanged.
+                  </p>
+                )}
                 {future.diff ? (
                   <FinancialTermsChanges
                     diff={future.diff}
-                    current={currentTerms}
+                    current={future.previousTerms ?? currentTerms}
                     proposed={future.terms}
                     currency={future.currency}
                     pricing="per-market"
@@ -457,7 +544,7 @@ export function VendorExpenseApprovals({
                     </FinancialAgreementDropdown>
                   </div>
                 )}
-              </>
+              </section>
             )}
             {futureMissing && pending && (
               <Alert severity="warning">
@@ -484,6 +571,8 @@ export function VendorExpenseApprovals({
                 <p>{blocked}</p>
               ))}
             {canDecide && !canAccept && <p>{DECLINE_NOTE}</p>}
+              </>
+            )}
           </div>
         </Dialog>
       )}
