@@ -234,3 +234,19 @@
   gap: 0.35rem;
   margin-block: 0.5rem;
 }
+/* P13-6: the rendered email of an email template action, in the shared sandboxed frame.
+   The frame cannot be measured (no same-origin access), so it has a fixed, scrollable height. */
+.assistant-email-preview {
+  display: grid;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+.assistant-email-preview .assistant-email-frame {
+  display: block;
+  width: 100%;
+  height: 420px;
+  max-height: 60vh;
+  border: 1px solid var(--farmstand-border);
+  border-radius: 12px;
+  background: white;
+}

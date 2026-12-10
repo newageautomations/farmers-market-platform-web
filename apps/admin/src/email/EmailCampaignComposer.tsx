@@ -32,6 +32,7 @@ import { ReadState, RouteLink, useRead } from '../vendor/common';
 import { useWizardDialogHeight, WizardProgress } from '../WizardProgress';
 import { AudienceContacts } from './AudienceContacts';
 import { emailPurposeLabels } from './EmailActivity';
+import { SandboxedEmailFrame } from './SandboxedEmailFrame';
 
 const pageSize = 20;
 const steps = ['Recipients', 'Content', 'Delivery', 'Review & send'] as const;
@@ -366,12 +367,10 @@ function CampaignReviewBody({
         <FarmstandPanel className="email-campaign-preview">
           <strong>{review.subject || 'Subject required'}</strong>
           {/* Server-rendered with the selected design and footer; isolated without scripts or same-origin access. */}
-          <iframe
+          <SandboxedEmailFrame
             className="email-campaign-html-preview"
             title="Bulk email preview"
-            sandbox=""
-            referrerPolicy="no-referrer"
-            srcDoc={review.html}
+            html={review.html}
           />
         </FarmstandPanel>
       ) : (

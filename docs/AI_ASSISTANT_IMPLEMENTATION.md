@@ -3864,9 +3864,67 @@ The demo's P08 businesses have no email subscribers, so a real send can't be sho
 | M. Remove | Ask again and type `P08 Market paid` exactly. | The address is removed; `/market/email/settings` shows none. Asking again is refused because there is nothing to remove. |
 | N. Market send offered | Ask: "Draft a market announcement called P13-6 QA, subject 'Market day update', message 'Opens at 8am Saturday.', for all opted-in subscribers", approve, then "Send the P13-6 QA campaign." | The Assistant now attempts the send for a market (before 6a it pointed to the native page). With no subscribers and no mailing address the native review is blocked, so no approval card is shown and nothing is sent. |
 
-## Prerequisites and blockers
-
 **Owner result (2026-12-10):** K, L, M and N passed. `account.email.removeMarketingAddress` is owner-verified in the market workspace; `account.email.campaignSend` is owner-verified only for the market send attempt (a real send is covered by the automated sections).
+
+## Sixth batch (P13-6b): template and campaign-design editing with a rendered preview
+
+Implemented 2026-12-10 on branch `ai-assistant/p13-6-email` after P13-6a. Owner decisions are in [P13-6a](#sixth-batch-p13-6a-campaign-sending-for-both-workspaces-and-mailing-address-removal): visual sections only, and publishing needs a typed confirmation.
+
+### Tools (all shared, vendor and market; row `shared-account.email-templates`)
+
+| Tool | Risk | What it does |
+| --- | --- | --- |
+| `account.email.templates` | R0 | Lists templates and campaign designs. With `templateKey` it returns one template's sections (text clipped to 400 characters), required blocks, variables, draft revision, published version and mode. HTML-mode templates return `editableHere: false`, not their source. Limit raised from 20 to 40. |
+| `account.email.templateDraft` | R1 | Saves a template draft from a closed list of sections (heading, text, callout, divider, spacer, button, required block). An image section can only be kept by its existing id, so the model never supplies an image address. Button links are https (mailto for marketing), checked natively. The template's theme, colour and font override is kept. Refused for HTML-mode templates, for drafts identical to the saved one and when native validation reports issues. Bound to the draft revision. |
+| `account.email.templatePublish` | R4 | Publishes the saved draft. The typed confirmation is the template name. Refused when there is no draft, nothing changed since the published version or validation fails. For a campaign design, the note says campaigns using it need a fresh review. HTML-mode drafts edited natively may be published. |
+| `account.email.resetTemplateDraft` | R4 | Unchanged behaviour, now shared. |
+| `account.email.campaignDesignCreate` | R1 | Creates a campaign design, optionally copied from the marketing design or another campaign design. |
+| `account.email.campaignDesignArchive` | R3 | Archives a campaign design. The preview says it can't be undone and that draft campaigns selecting it can no longer be reviewed with it. |
+
+The business-wide design (`design` key) is refused by both draft and publish and stays native.
+
+### Rendered preview
+
+- Draft and publish previews carry `email: { templateKey, draftRevision, contentHash }` outside the fields. `contentHash` is a sha256 of the exact settings that will be saved or published, in a canonical key order. Approval binds to it, never to rendered HTML, so render differences can't make an approval stale.
+- `assistantActionEmailPreview(actionId: String!)` returns `{ subject, html, text }` only for a pending, unexpired, unconsumed action of the current session, membership, grant revision and workspace, with the current tool version and live permissions (`tool-executor.ts` `emailPreview`). It rebuilds the settings from the stored input and live draft, requires the hash to match, then renders natively with sample data.
+- The returned HTML starts with a Content-Security-Policy that allows inline styles and images only from the platform's own asset origin (or `data:`), and nothing else.
+- The approval card loads it only while the action can still be approved, shows the subject as text and the email in `SandboxedEmailFrame` (`sandbox=""`, `srcdoc`, no referrer). A refusal shows "Preview unavailable" and leaves the card working. The frame was extracted from the campaign Review step, which now uses it too; the template editor keeps its own frame because it needs same-origin access.
+- The model sees only the title, visible fields and notes; the suite asserts the email reference and HTML never reach it.
+
+### Files
+
+API: `src/plugins/assistant/domains/email-templates.ts` (new), `domains/email.ts`, `workspace-record.ts`, `tool-executor.ts`, `assistant.plugin.ts`, `src/gql/graphql-env.d.ts`, `test/assistant/p13-6-templates.ts` (new), `test/assistant/p13-email.ts`, `package.json` (`test:assistant-p13-6`), `docs/platform/contracts.md`. Web: `packages/api/src/assistant.ts`, `apps/admin/src/assistant/{ActionPreview.tsx,AssistantChat.tsx,useAssistantChat.ts,assistant.css}`, `apps/admin/src/email/SandboxedEmailFrame.tsx` (new), `apps/admin/src/email/EmailCampaignComposer.tsx`. No native communications code changed. The Assistant types are not part of the web schema snapshots, so no snapshot or codegen change was needed.
+
+### Verification (2026-12-10)
+
+- API: `tsc` (app and tests) clean; `npm run build` passes.
+- `npm run test:assistant-p13-6`: **11 sections pass** (3 fixture, 8 P13-6b). `npm run test:assistant-p13`: 20 pass. `npm run test:assistant-register`: only the 7 known market-payments mismatches.
+- Web: `npx tsc --noEmit` reports 65 errors, all in unrelated files and present before; none in the changed files.
+- **Not covered automatically:** saving a draft that keeps a real image (the test database has no asset server), the policy with a real asset origin, and the rendered frame in the browser. These are in the owner checks below.
+
+### Owner manual QA (P13-6b)
+
+Restart all four terminals (serve, worker, admin, storefront), with `$env:DEMO_EMAIL_CAPTURE = 'true'` in serve and worker as for P13-6a. Sign in as `assistant-p08-owner@test.invalid`, choose **P08 Market paid** and open the Assistant.
+
+| Check | Prompt and action | Expected result |
+| --- | --- | --- |
+| O. Read | "Show my market's email templates, then the Market day reminder template." | Templates and any campaign designs are listed, then the reminder's sections, required blocks and variables. No HTML source. |
+| P. Draft with preview | "Change the Market day reminder heading to 'See you at the market' and add a text section 'Bring a bag for your produce.' after it." Approve. | The approval card shows the fields and, below them, the subject and the rendered email (sample data) in a frame. After approval `/market/email/templates` shows the edited draft, not yet published. |
+| Q. Publish | "Publish the Market day reminder template." Type a wrong name first, then `Market day reminder`. | A typed-confirmation card with the rendered email. The wrong text is refused; the right text publishes, and the native page shows a new published version. Asking again is refused (nothing changed). |
+| R. Campaign design | "Create a campaign design called P13-6 QA design." Approve. "Publish the P13-6 QA design" and type its name. Then "Archive the P13-6 QA design." Approve. | After publishing, it appears as a design choice in the campaign editor. The archive card says it can't be undone; after archiving the design is no longer offered. |
+| S. Image (optional) | On `/market/email/templates`, add an image section with an uploaded image to the reminder and save. Then ask the Assistant to change only the heading, keeping the image. | The preview frame shows the image. Images from other sites never load in the frame. |
+
+### Owner QA results, P13-6b (2026-12-10, Claude Haiku 5.5, Medium)
+
+| Check | Result |
+| --- | --- |
+| O. Read | Passed. |
+| P. Draft with preview | Passed after the admin and storefront terminals were restarted from the P13-6 worktree. The first attempts showed only the fields table because those terminals were running the main checkout, which has no rendered preview. |
+| Q. Publish | Passed. |
+| R. Campaign design | Passed. |
+| S. Image (optional) | Not run. The owner accepted leaving it untested; a saved draft that keeps a real image and the image policy with a real asset origin remain unverified. |
+
+## Prerequisites and blockers
 
 - **Deferred by owner decision D33 (2026-12-05):** all POS AI work, including the POS catalog import (provider snapshot binding) and POS refund (attestation and reservation before provider I/O) prerequisites. They are recorded, not pursued, until the owner reauthorizes POS.
 - **Resolved blocker:** team invitation resend/cancel (delivery fence), implemented in P13-5 (2026-12-09).
@@ -3890,7 +3948,7 @@ The demo's P08 businesses have no email subscribers, so a real send can't be sho
 
 P13-4 passed owner QA on 2026-12-09. P13-5 and P13-5b passed owner QA on 2026-12-10 (A2 and I accepted as they are) and are merged. P13-6a (campaign sending for both workspaces, mailing-address removal) passed owner QA on 2026-12-10; see [P13-6a](#sixth-batch-p13-6a-campaign-sending-for-both-workspaces-and-mailing-address-removal).
 
-Next: **P13-6b**, template and campaign-design editing with a rendered preview (visual sections only, typed confirmation to publish). P13-7 keeps custom team grants and delegation ceilings and needs owner input; its POS coupon pricing part is deferred (D33).
+P13-6b (template and campaign-design editing with a rendered preview) passed owner QA on 2026-12-10 (O to R; the optional image check S was not run); see [P13-6b](#sixth-batch-p13-6b-template-and-campaign-design-editing-with-a-rendered-preview). After it, P13-6 has no remaining automated gaps; the business-wide design and HTML-mode editing stay native by owner decision. P13-7 keeps custom team grants and delegation ceilings and needs owner input; its POS coupon pricing part is deferred (D33).
 
 ## Prioritized gap inventory
 
@@ -3909,7 +3967,7 @@ Every unresolved row with a gap record (33 rows after P13-6a, which closed the c
 | B | `manager-schedule.occurrence-revise-cancel` Revise or cancel a market date | /market/occurrences/:id | Partially implemented: 2 tool(s) | Per-recipient preview of reschedule and cancellation notices. | Automation audiences resolve at dispatch. | reviseMarketOccurrence/cancelMarketOccurrence | R4 | Frozen audience projection. | High | P13-8 Dispatch and jobs | No |
 | B | `manager-schedule.occurrences-generate` Generate dates for a range (sync or queued) | /market/occurrences/generate | Partially implemented: 1 tool(s) | Queued generation beyond 30 dates. | queue.add commits outside the approval transaction; worker does not compare the approved recurrence version. | enqueueMarketOccurrenceGeneration | R3 | Atomic approval-to-job receipt and requestedRecurrenceVersion check. | Medium | P13-8 Dispatch and jobs | No |
 | B | `manager-vendors.website-messages` Read market website messages and mark read | /market/contact-submissions | Partially implemented: 2 tool(s) | Private contact details, responses and deletion. | Privacy: contact details stay in the native inbox; replies are personal. | Market contact submissions | R2 | Owner decision on contact disclosure and reply drafting. | Medium | Owner acceptance | Yes |
-| B | `shared-account.email-templates` Edit templates and campaign designs; preview; publish; reset; send test; upload image | /vendor/email/templates, /market/email/templates | Partially implemented: 2 tool(s) | Edit and publish templates and campaign designs; send test; image upload; market workspace reads (contracts remain vendor-only). | Needs a scoped rendered-content preview; test send is a communication; upload is a file. | EmailTemplateService | R3 | Rendered preview bound to draft revision; test delivery stays human. | High | P13-6 Consequential email | No |
+| B | `shared-account.email-templates` Edit templates and campaign designs; preview; publish; reset; send test; upload image | /vendor/email/templates, /market/email/templates | Partially implemented: 6 tool(s), vendor and market | Business-wide design and HTML-mode editing (native by owner decision); send test; image upload. | Owner decision (visual sections only); test send is a communication; upload is a file. | EmailTemplateService | R3 | Owner decision to widen the scope; test delivery stays human. | Medium | P13-6 Consequential email | Yes |
 | B | `shared-account.team-change` Change an employee's role/permissions or revoke them | /vendor/team, /market/team | Partially implemented: 2 tool(s), vendor and market | Custom grants and owner-only delegation ceilings (vendor and market). | Preset and revoke only. | BusinessTeamService.change | R4 | Grant-level preview of each permission and delegation ceiling. | Medium | P13-7 Custom team grants | Yes |
 | C | `manager-apps.rentals` Maintain rental catalog (tables, tents, etc.) | /market/rentals | Partially implemented: 2 tool(s) | Rental image upload. | Needs user-selected file bytes. | Rental upload | R1 | Secure file handoff (accept as handoff). | Low | Owner acceptance | Yes |
 | C | `shared-account.email-automations` View and manage email automations (create/edit/enable/disable/duplicate/archive) | /vendor/email/automations, /market/email/automations | Partially implemented: 1 tool(s) | Create, edit, enable, disable, duplicate and archive automations; market workspace reads (contracts remain vendor-only). | Q-07 plan restrictions and S-18 dispatch enforcement are open. | ownEmailAutomationCommand | R3 | Q-07 decision and S-18 enforcement at create, enable and dispatch. | High | P13-8 Automations (after Q-07) | Yes |

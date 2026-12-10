@@ -9436,24 +9436,28 @@
       "aiExecution": "tool",
       "toolNames": [
         "account.email.templates",
-        "account.email.resetTemplateDraft"
+        "account.email.resetTemplateDraft",
+        "account.email.templateDraft",
+        "account.email.templatePublish",
+        "account.email.campaignDesignCreate",
+        "account.email.campaignDesignArchive"
       ],
       "riskClass": "R4",
-      "toolStatus": "adapter-implemented",
+      "toolStatus": "security-tested",
       "p13Outcome": "Partially implemented",
-      "p13Engineering": "Executed in disposable-database suites test:assistant-p07 for account.email.resetTemplateDraft. Contract-level checks only (strict input, identity refusal, grant parity) in test:assistant-p07 for account.email.templates. Register parity: test:assistant-register.",
-      "p13OwnerQA": "Reported passed: account.email.templates (P07.13); account.email.resetTemplateDraft (P07.13)",
-      "p13Note": "Edit and publish templates and campaign designs; send test; image upload.",
+      "p13Engineering": "Executed in disposable-database suite test:assistant-p13-6 (P13-6b, vendor and market): discovery and @Allow parity, closed section schema refusals (raw image URL, html, design key), native validation refusals, html-mode refusal, draft equal to native with draftRevision +1, STALE after native edits, R4 publish with typed name creating immutable revisions, replay refusal, campaign design create, publish and archive (archived design not selectable), rendered email preview query scope, CSP and refusal cases, and no email reference or HTML reaching the model. test:assistant-p13 covers the shared read and reset. Register parity: test:assistant-register.",
+      "p13OwnerQA": "Reported passed: account.email.templates (P07.13, P13-6b O); account.email.resetTemplateDraft (P07.13); account.email.templateDraft with the rendered preview (P13-6b P); account.email.templatePublish (P13-6b Q); account.email.campaignDesignCreate and account.email.campaignDesignArchive (P13-6b R). Image-keeping draft (S) not run.",
+      "p13Note": "P13-6b (2026-12-10, owner decisions): templates read, draft save (visual sections only; images only kept, never supplied), R4 publish (typed template name), R4 reset, campaign design create and archive are shared (vendor and market). The approval card shows the rendered email (sample data) in a sandboxed frame, bound to the exact settings, never to rendered HTML. HTML-mode templates are read-only for editing but may be published. Test send and image upload stay native.",
       "p13Gap": {
         "priority": "B",
-        "missing": "Edit and publish templates and campaign designs; send test; image upload; market workspace reads (contracts remain vendor-only).",
-        "cause": "Needs a scoped rendered-content preview; test send is a communication; upload is a file.",
+        "missing": "Business-wide design (theme, colours, fonts) and HTML-mode editing stay native by owner decision; test send (a communication) and image upload (a file) stay human.",
+        "cause": "Owner decision 2026-12-10 (visual sections only); test send and upload need the person.",
         "nativeService": "EmailTemplateService",
         "risk": "R3",
-        "prerequisite": "Rendered preview bound to draft revision; test delivery stays human.",
-        "complexity": "High",
+        "prerequisite": "Owner decision to widen the scope.",
+        "complexity": "Medium",
         "batch": "P13-6 Consequential email",
-        "ownerInput": false
+        "ownerInput": true
       }
     },
     {
@@ -12050,6 +12054,14 @@
     {
       "date": "2026-12-10",
       "change": "P13-6a owner QA (market workspace) K to N passed."
+    },
+    {
+      "date": "2026-12-10",
+      "change": "P13-6b template and campaign-design editing (owner decisions: visual sections only, typed confirmation to publish): six shared tools in the new email-templates domain, rendered email preview on the approval card through assistantActionEmailPreview in a sandboxed frame. test:assistant-p13-6 (11) and test:assistant-p13 (20) pass; register shows only the 7 known mismatches. Awaiting owner QA."
+    },
+    {
+      "date": "2026-12-10",
+      "change": "P13-6b owner QA (Claude Haiku 5.5, Medium): O, P, Q and R passed; the optional image check S was not run. P first failed only because the admin terminal ran the main checkout."
     }
   ],
   "implementationLogPath": "farmers-market-platform-web/docs/AI_ASSISTANT_IMPLEMENTATION.md",
