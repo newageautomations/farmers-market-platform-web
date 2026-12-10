@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, Dialog, Spinner, UtilityIcon } from '@market/ui';
-import { FarmstandButton, FarmstandIcon } from '@market/ui/farmstand';
+import { Alert, Badge, Dialog, Spinner, UtilityIcon } from '@market/ui';
+import {
+  FarmstandButton,
+  FarmstandIcon,
+  FarmstandLink,
+} from '@market/ui/farmstand';
 import '@market/ui/farmstand.css';
 import {
   boothInvoiceElementOptions,
@@ -24,10 +28,8 @@ import {
   paymentMethodLabel,
 } from '../market/phase14/InvoiceHistory';
 import { InvoiceTable } from '../market/phase14/InvoiceTable';
-import {
-  CardChargeRows,
-  outstanding,
-} from '../market/phase14/InvoiceActions';
+import { CardChargeRows, outstanding } from '../market/phase14/InvoiceActions';
+import { expenseApprovalStatusLabels } from '../market/phase14/ExpenseApprovalItems';
 import './booth-invoice-payment.css';
 
 const money = (n: number, currency: string) => formatMoney(n, currency);
@@ -140,6 +142,7 @@ export function BoothInvoicePayment({
   cancelled = false,
   initialOpen = false,
   onClose,
+  expenseApprovalsHref = '/vendor/markets',
 }: {
   api: BoothInvoiceApi;
   invoiceId: number;
@@ -153,6 +156,8 @@ export function BoothInvoicePayment({
   initialOpen?: boolean;
   /** Called after the vendor closes the invoice dialog. */
   onClose?: () => void;
+  /** Phase G.5: the market page's `#expense-approvals` section, when the caller knows the membership. */
+  expenseApprovalsHref?: string;
 }) {
   const [open, setOpen] = useState(initialOpen),
     [detail, setDetail] = useState<BoothInvoiceDetail | null>(null),
@@ -289,8 +294,13 @@ export function BoothInvoicePayment({
             await refresh();
             onUpdated();
           }
-          // A payment still processing after Pay settles here.
-          const next = settled(p);
+          // A payment still processing after Pay settles here. A card that
+          // still needs entry was not completed, as after Pay below.
+          const next =
+            settled(p) ??
+            (canEnterPayment(p)
+              ? { kind: 'failure' as const, message: DECLINED, retry: true }
+              : null);
           if (watching.current && next && next.kind !== 'processing') {
             watching.current = false;
             show(next);
@@ -380,9 +390,12 @@ export function BoothInvoicePayment({
     setError('');
     show({ kind: 'processing' });
     let next: Outcome;
+    /** The server's latest answer for this attempt; set once it confirmed, before Stripe sees the card. */
+    let last: Payment | null = null;
     try {
       const p = await api.act(invoiceId, 'CONFIRM', payment.consentPolicy);
       if (!p) throw new Error('No payment');
+      last = p;
       setPayment(p);
       if (canEnterPayment(p)) {
         if (p.id !== payment.id || p.clientSecret !== secret)
@@ -406,6 +419,7 @@ export function BoothInvoicePayment({
       const verified = await api.act(invoiceId, 'STATUS');
       if (!verified || verified.id !== payment.id)
         throw new Error('Payment status changed');
+      last = verified;
       setPayment(verified);
       if (verified.state === 'COMPLETED') {
         await refresh();
@@ -417,12 +431,19 @@ export function BoothInvoicePayment({
         retry: canEnterPayment(verified),
       };
     } catch {
-      next = {
-        kind: 'failure',
-        message:
-          'We are checking the payment result. This invoice remains reserved while the original payment is verified.',
-        retry: false,
-      };
+      // Before the server confirmed, nothing reached Stripe: the vendor can
+      // simply try again. After it, the server may still be verifying the
+      // payment (a recovery sweep can hold the invoice briefly), so keep
+      // checking: the status poll above settles the result. A payment the
+      // server already settled keeps that result.
+      next = last
+        ? (settled(last) ?? { kind: 'processing' })
+        : {
+            kind: 'failure',
+            message:
+              'Your payment was not submitted. Check the invoice and try again.',
+            retry: true,
+          };
     } finally {
       lock.current = false;
       setBusy(false);
@@ -455,7 +476,11 @@ export function BoothInvoicePayment({
   const quote = payment?.active ? payment.quote : detail?.paymentQuote;
   const feeQuote = due > 0 ? quote : null;
   const totalDue = feeQuote?.gross ?? due;
+  // Phase G.5: an approval-request invoice is answered in the request, not paid here, while it is pending.
+  const approval = i?.expenseApproval;
+  const awaitingApproval = approval?.status === 'PENDING';
   const canChoose =
+    !awaitingApproval &&
     !!detail?.eligible &&
     due > 0 &&
     !secret &&
@@ -639,9 +664,52 @@ export function BoothInvoicePayment({
                     </InvoiceTable>
                   </div>
                   <CardChargeRows collections={detail.collections} />
-                  {!payment && !detail.eligible && i.status === 'OPEN' && (
-                    <p className="markets-muted">{detail.unavailable}</p>
+                  {approval && !noPayment && (
+                    <Alert severity={awaitingApproval ? 'warning' : 'info'}>
+                      <span>
+                        Expense approval request:{' '}
+                        <Badge
+                          tone={
+                            awaitingApproval
+                              ? 'warning'
+                              : approval.status === 'ACCEPTED'
+                                ? 'success'
+                                : 'neutral'
+                          }
+                        >
+                          {expenseApprovalStatusLabels[approval.status]}
+                        </Badge>
+                      </span>
+                      {awaitingApproval ? (
+                        <>
+                          <span>
+                            Review these expenses and approve or decline them in
+                            Expense approvals on the market page. Approving pays
+                            this invoice with your saved card.
+                          </span>
+                          <FarmstandLink
+                            appearance="text"
+                            href={expenseApprovalsHref}
+                          >
+                            Review expense approval
+                          </FarmstandLink>
+                        </>
+                      ) : (
+                        approval.status === 'DECLINED' && (
+                          <span>
+                            You declined this request. The invoice stays open
+                            and you can pay it here.
+                          </span>
+                        )
+                      )}
+                    </Alert>
                   )}
+                  {!awaitingApproval &&
+                    !payment &&
+                    !detail.eligible &&
+                    i.status === 'OPEN' && (
+                      <p className="markets-muted">{detail.unavailable}</p>
+                    )}
                   {!noPayment && (quote || payment || canChoose) && (
                     <>
                       <div

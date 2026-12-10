@@ -27,6 +27,7 @@ import { MarketsPagination as Pagination } from './MarketsPagination';
 import { ApplicationStatusBadge } from './MarketApplications';
 import { PackingBadge } from './packing';
 import { BoothInvoicePayment } from './BoothInvoicePayment';
+import { expenseApprovalsHref } from './ExpenseApprovals';
 import {
   dateAttendance,
   dateAttendanceLabels,
@@ -677,6 +678,9 @@ export function UpcomingMarketDates({ service }: { service: VendorService }) {
                             }
                             onUpdated={query.refresh}
                             marketDate={marketDate(current.occurrence, true)}
+                            expenseApprovalsHref={expenseApprovalsHref(
+                              current.membership.id,
+                            )}
                           />
                         ),
                     )}

@@ -39,6 +39,11 @@ import {
 } from './AutomaticCollection';
 import { moneyLabel } from './common';
 import { InvoiceDialog } from './InvoiceDialog';
+import {
+  ExpenseApprovalListStatus,
+  approvalBlocksCollection,
+  approvalCollectionText,
+} from './ExpenseApprovalRequest';
 import './booth-invoices.css';
 
 /*
@@ -187,6 +192,14 @@ export function MembershipCollectionEligibility({
                         </StatusBadge>
                       </div>
                     ))}
+                    {row.expenseApproval && (
+                      <div>
+                        <ExpenseApprovalListStatus
+                          approval={row.expenseApproval}
+                          timezone={row.timezone}
+                        />
+                      </div>
+                    )}
                     {row.invoiceId
                       ? !row.invoices?.some(
                           (invoice) => invoice.id === row.invoiceId,
@@ -203,7 +216,10 @@ export function MembershipCollectionEligibility({
                         : !row.invoices?.length && 'Not invoiced yet'}
                   </td>
                   <td>
-                    {row.previewKey ? (
+                    {/* Phase G.5: a request invoice is collectable only once accepted and its payment settled. */}
+                    {approvalBlocksCollection(row.expenseApproval) ? (
+                      approvalCollectionText(row.expenseApproval)
+                    ) : row.previewKey ? (
                       <FarmstandButton
                         size="compact"
                         variant="secondary"
@@ -411,6 +427,12 @@ export function MembershipInvoices({
                           <StatusBadge>
                             {i.billingStatus ?? i.status}
                           </StatusBadge>
+                          {/* Phase G.5: an approval-request invoice also shows its request status. */}
+                          {i.expenseApproval && (
+                            <ExpenseApprovalListStatus
+                              approval={i.expenseApproval}
+                            />
+                          )}
                           <FarmstandIcon name="chevron-right" />
                         </div>
                       </td>

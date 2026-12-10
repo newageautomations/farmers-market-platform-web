@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type {
   BoothInvoice,
@@ -6,8 +6,15 @@ import type {
   MarketOperationsData,
 } from '@market/api';
 import { describe, expect, it, vi } from 'vitest';
-import { MembershipInvoices } from '../apps/admin/src/market/phase14/MembershipInvoices';
-import { MembershipBoothFees } from '../apps/admin/src/market/phase14/MembershipBoothFees';
+import {
+  MembershipCollectionEligibility,
+  MembershipInvoices,
+} from '../apps/admin/src/market/phase14/MembershipInvoices';
+import {
+  MembershipBoothFees,
+  MembershipPaymentStatusBadge,
+  useMembershipPaymentStatus,
+} from '../apps/admin/src/market/phase14/MembershipBoothFees';
 import { StatusBadge, statusTone } from '../apps/admin/src/market/presentation';
 
 const invoice = (patch: Partial<BoothInvoice>): BoothInvoice => ({
@@ -211,7 +218,7 @@ describe('Vendor membership Invoices', () => {
     ).toBeVisible();
   });
 
-  it('shows per-date saved-card collection here instead of Booth fees', async () => {
+  it('keeps per-date saved-card collection out of the Invoices and Booth fees tabs', async () => {
     const read = vi.fn(
       async (_section: string, _id?: number, input?: object) =>
         input && 'mode' in input && input.mode === 'AUTOMATIC_COLLECTION'
@@ -239,7 +246,17 @@ describe('Vendor membership Invoices', () => {
           : { ...billing, membershipPaymentStatus: 'AUTHORIZED' as const },
     );
     const service = api(read as never);
-    const { unmount } = render(
+    // The eligibility panel itself still renders the per-date table.
+    const panel = render(
+      <MembershipCollectionEligibility api={service} membershipId={116} />,
+    );
+    const table = await screen.findByRole('table', {
+      name: 'Automatic payment eligibility by market date',
+    });
+    expect(within(table).getByText(/#238/)).toBeVisible();
+    panel.unmount();
+    // The Invoices tab no longer shows the Automatic payment panel.
+    const invoices = render(
       <MembershipInvoices
         api={service}
         membership={{ id: '116', marketId: '2' }}
@@ -248,12 +265,15 @@ describe('Vendor membership Invoices', () => {
         canCollectCards
       />,
     );
-    const table = await screen.findByRole('table', {
-      name: 'Automatic payment eligibility by market date',
-    });
-    expect(within(table).getByText(/#238/)).toBeVisible();
-    unmount();
-    render(
+    await screen.findByRole('table', { name: 'Vendor invoices' });
+    expect(
+      screen.queryByRole('table', {
+        name: 'Automatic payment eligibility by market date',
+      }),
+    ).toBeNull();
+    invoices.unmount();
+    // Booth fees shows neither the eligibility table nor the payment setup status.
+    const fees = render(
       <MembershipBoothFees
         api={service}
         directory={directory}
@@ -263,12 +283,46 @@ describe('Vendor membership Invoices', () => {
         canCollectCards
       />,
     );
-    expect(await screen.findByText('Payment method authorized')).toBeVisible();
+    await waitFor(() =>
+      expect(read).toHaveBeenCalledWith('APPLICATIONS', undefined, {
+        mode: 'MEMBERSHIP_FINANCIAL',
+        membershipId: 116,
+      }),
+    );
+    expect(read).not.toHaveBeenCalledWith('APPLICATIONS', undefined, {
+      mode: 'MEMBERSHIP_PAYMENT_STATUS',
+      membershipId: 116,
+    });
     expect(
       screen.queryByRole('table', {
         name: 'Automatic payment eligibility by market date',
       }),
     ).toBeNull();
+    expect(screen.queryByText('Payment method authorized')).toBeNull();
+    fees.unmount();
+  });
+
+  it('reads the membership payment setup status for the Vendor card badge', async () => {
+    const read = vi.fn(async () => ({
+      ...directory,
+      membershipPaymentStatus: 'AUTHORIZED' as const,
+    }));
+    const service = api(read as never);
+    function Status() {
+      const status = useMembershipPaymentStatus(
+        service,
+        { id: '116', marketId: '2' },
+        true,
+      );
+      const value = status.data?.membershipPaymentStatus;
+      return value ? <MembershipPaymentStatusBadge status={value} /> : null;
+    }
+    render(<Status />);
+    expect(await screen.findByText('Payment method authorized')).toBeVisible();
+    expect(read).toHaveBeenCalledWith('APPLICATIONS', undefined, {
+      mode: 'MEMBERSHIP_PAYMENT_STATUS',
+      membershipId: 116,
+    });
   });
 });
 

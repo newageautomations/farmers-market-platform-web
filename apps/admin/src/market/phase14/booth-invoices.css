@@ -209,6 +209,18 @@
   color: var(--brand-primary);
 }
 
+/* Phase G.5.1: amounts that can't be collected yet, styled like the balance's Outstanding card. */
+.booth-invoice-money[data-tone='owed'] {
+  border-color: color-mix(in srgb, var(--status-danger-fg) 30%, transparent);
+  background: var(--status-danger-bg);
+}
+.booth-invoice-money[data-tone='owed'] > div + div {
+  border-top-color: color-mix(in srgb, var(--status-danger-fg) 20%, transparent);
+}
+.booth-invoice-money[data-tone='owed'] dd {
+  color: var(--status-danger-fg);
+}
+
 .booth-invoice-money-group {
   display: grid;
   gap: 6px;

@@ -181,6 +181,29 @@ const catalogMessages: Record<string, string> = {
     'The current balance or fee policy cannot support a card payment for this expense.',
   ADDITIONAL_CHARGE_BUNDLED_REVIEW_REQUIRED:
     'Review the current charge and future agreement together in Additional charges.',
+  // Phase G.5 expense approvals and custom expenses (manager and vendor).
+  EXPENSE_APPROVAL_UNAVAILABLE:
+    'Expense approval requests are only available for vendors whose fees are charged per booth in markets using Automatic payments.',
+  EXPENSE_APPROVAL_NOTHING_TO_APPROVE:
+    'Nothing on this invoice needs the vendor’s approval. Items needing correction must be fixed first, and covered items can be collected directly.',
+  EXPENSE_APPROVAL_CHANGED:
+    'The expenses changed since this request was reviewed. Review the current expenses before continuing.',
+  EXPENSE_APPROVAL_PENDING_EXISTS:
+    'This invoice already has a request awaiting the vendor’s approval.',
+  EXPENSE_APPROVAL_CUSTOM_ONE_TIME:
+    'Custom expenses can only be approved for this date. Choose This date only to request approval.',
+  EXPENSE_APPROVAL_NOT_PENDING:
+    'This request no longer awaits approval. Reload to see its current status.',
+  EXPENSE_APPROVAL_NOT_FOUND:
+    'This approval request could not be found. Reload to see the current requests.',
+  EXPENSE_APPROVAL_REASON_REQUIRED:
+    'Enter a reason of at least 5 characters for the vendor.',
+  EXPENSE_APPROVAL_CONFIRMATION_REQUIRED:
+    'Review the itemized expenses and confirm before continuing.',
+  CUSTOM_EXPENSE_INVALID:
+    'Enter a description of 3 to 120 characters, a positive amount and a reason of at least 5 characters, on a booth assigned to a vendor charged per booth.',
+  CUSTOM_EXPENSE_CLAIMED:
+    'This custom expense is already on an issued invoice, so it can’t be removed. Adjust or cancel that invoice instead.',
   CURRENT_SETUP_UNAVAILABLE:
     'The market’s connected payment account is currently unavailable.',
   FINANCIAL_COMMITMENT_REQUIRED:
@@ -487,8 +510,25 @@ const codes: Record<string, ErrorKind> = {
   ADDITIONAL_CHARGE_RENTAL_UNAVAILABLE: 'validation',
   ADDITIONAL_CHARGE_AMOUNT_UNAVAILABLE: 'validation',
   ADDITIONAL_CHARGE_BUNDLED_REVIEW_REQUIRED: 'validation',
+  // Phase G.5 expense approvals and custom expenses.
+  EXPENSE_APPROVAL_UNAVAILABLE: 'validation',
+  EXPENSE_APPROVAL_NOTHING_TO_APPROVE: 'validation',
+  EXPENSE_APPROVAL_CHANGED: 'conflict',
+  EXPENSE_APPROVAL_PENDING_EXISTS: 'conflict',
+  EXPENSE_APPROVAL_CUSTOM_ONE_TIME: 'validation',
+  EXPENSE_APPROVAL_NOT_PENDING: 'conflict',
+  EXPENSE_APPROVAL_NOT_FOUND: 'conflict',
+  EXPENSE_APPROVAL_REASON_REQUIRED: 'validation',
+  EXPENSE_APPROVAL_CONFIRMATION_REQUIRED: 'validation',
+  CUSTOM_EXPENSE_INVALID: 'validation',
+  CUSTOM_EXPENSE_CLAIMED: 'conflict',
   CURRENT_SETUP_UNAVAILABLE: 'unavailable',
   AUTOMATIC_COLLECTION_DISABLED: 'unavailable',
+  // Phase H: an unexpected failure confirming a bulk collection; nothing was reserved or charged.
+  AUTOMATIC_COLLECTION_FAILED: 'unavailable',
+  // Phase H: specific reasons a bulk confirmation can now report instead of "preview changed"; messages exist above.
+  INVOICE_ONLINE_PAYMENT_PENDING: 'conflict',
+  INVOICE_NOT_PAYABLE: 'validation',
   AUTOMATIC_BATCH_SELECTION_INVALID: 'validation',
   AUTOMATIC_BATCH_CURRENCY_MISMATCH: 'validation',
   FINANCIAL_RECENT_SIGN_IN_REQUIRED: 'validation',

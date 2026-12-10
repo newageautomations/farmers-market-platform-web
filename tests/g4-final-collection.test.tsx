@@ -171,7 +171,7 @@ describe('Individual saved-card collection', () => {
   it.each([
     ['REQUESTED', 'Payment still processing', 'Processing'],
     ['PROCESSING', 'Payment still processing', 'Processing'],
-    ['AUTHENTICATION_REQUIRED', 'Vendor confirmation needed', 'Pending'],
+    ['AUTHENTICATION_REQUIRED', 'Payment pending', 'Pending'],
     ['RECONCILIATION_REQUIRED', 'Payment being checked', 'Pending'],
     ['WAITING_FOR_APPROVAL', 'Nothing charged yet', 'Pending'],
   ])('never shows %s as declined', async (state, title, pill) => {

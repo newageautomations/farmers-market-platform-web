@@ -1,3 +1,4 @@
+import type { CustomExpense, ExpenseApprovalSummary } from './expense-approvals';
 import { createAttendanceApi, type AttendanceApi } from './attendance';
 import type {
   AdditionalChargeContext,
@@ -116,6 +117,11 @@ export type OperationsAction =
   | 'PREVIEW_ADDITIONAL_CHARGE'
   | 'SEND_ADDITIONAL_CHARGE'
   | 'WITHDRAW_ADDITIONAL_CHARGE'
+  | 'PREVIEW_EXPENSE_APPROVAL'
+  | 'REQUEST_EXPENSE_APPROVAL'
+  | 'WITHDRAW_EXPENSE_APPROVAL'
+  | 'ADD_CUSTOM_EXPENSE'
+  | 'REMOVE_CUSTOM_EXPENSE'
   | 'CONFIRM_AUTOMATIC_COLLECTION_BATCH'
   | 'DAY_UPDATE'
   | 'CLOSE_DAY';
@@ -558,6 +564,8 @@ export interface BoothInvoice extends OperationsRecord {
   occurrenceLabel?: string | null;
   /** Phase G.4: amount paid for units released after billing that is still refundable. */
   overchargedMinor?: number;
+  /** Phase G.5: the latest expense approval request for this invoice (approval-request invoices only). */
+  expenseApproval?: ExpenseApprovalSummary | null;
   lines: Array<{
     description: string;
     quantity: number;
@@ -590,7 +598,9 @@ export type InvoiceLineCoverage =
   | 'TYPE_NOT_COVERED'
   | 'PRICE_UNKNOWN'
   | 'CURRENCY_MISMATCH'
-  | 'ABOVE_MAXIMUM';
+  | 'ABOVE_MAXIMUM'
+  /** Phase G.5: a manager-entered custom expense; always needs a one-time approval under Automatic payments. */
+  | 'CUSTOM_EXPENSE';
 /** Phase G.4: whether an invoice bills this booth assignment, including vendor-owned per-unit invoices. */
 export function invoiceBillsAssignment(
   invoice: Pick<BoothInvoice, 'assignmentId' | 'lines'>,
@@ -623,6 +633,12 @@ export type PerUnitCollectionPreview = AutomaticCollectionPreview &
     waitPreviewKey?: string;
     /** Plain reason for INVOICE_RECONCILIATION_REQUIRED. */
     reasonMessage?: string;
+    /** Phase G.5: uncovered lines that can be approved (TYPE_NOT_COVERED, ABOVE_MAXIMUM, CUSTOM_EXPENSE). */
+    approvableMinor?: number;
+    /** Phase G.5: uncovered lines that need correction (TYPE_UNKNOWN, PRICE_UNKNOWN, CURRENCY_MISMATCH); never approvable. */
+    correctionMinor?: number;
+    /** Phase G.5: set when this invoice is an approval-request invoice. */
+    expenseApproval?: ExpenseApprovalSummary | null;
     /** Phase G.4: issued, non-void invoices for this vendor and occurrence (including legacy ones). */
     invoices?: Array<{
       id: number;
@@ -637,6 +653,11 @@ export type PerUnitBatchVendor = AutomaticBatchVendor &
   PerUnitCollectionAmounts & {
     collectableInvoiceCount?: number;
     reasonMessage?: string;
+    /** Phase G.5: approval-request invoices for this vendor and occurrence, with their latest status. */
+    expenseApprovals?: Array<{
+      invoiceId: number;
+      status: ExpenseApprovalSummary['status'];
+    }>;
   };
 export type PerUnitBatchPreview = Omit<AutomaticBatchPreview, 'rows'> & {
   /** Phase G.4: send these keys to confirm; one row per charge, grouped by `vendorObligationKey`. */
@@ -739,6 +760,10 @@ export type PlatformEligibilityState =
   | 'PARTICIPATION_CANCELLED';
 export interface MarketOperationsData {
   paymentArrangement?: MarketPaymentArrangement;
+  /** Phase G.5 (ASSIGNMENTS read): active custom expenses of the occurrence. */
+  customExpenses?: CustomExpense[];
+  /** Phase G.5 (ASSIGNMENTS read): booth assignments of per-unit vendors under Automatic payments that can take a custom expense. */
+  customExpenseAssignmentIds?: number[];
   /**
    * Scheduled collection (Phase F): the market default with PAYMENT_ARRANGEMENT, or one occurrence with the
    * BILLING `PAYMENT_AUTOMATION` mode. Null where the server has no scheduled collection installed.
@@ -998,6 +1023,8 @@ export interface VendorBoothAssignment {
   } | null;
   /** Market owning the date; absent from backends older than the booth list filters. */
   marketId?: number;
+  /** Phase G.5: the vendor's membership in that market, for links to the market page. */
+  membershipId?: number;
   marketName?: string;
   occurrenceId: number;
   occurrenceStatus?: 'scheduled' | 'cancelled';
@@ -1018,6 +1045,8 @@ export interface VendorBoothAssignment {
     currency: string;
     totalMinor: number;
     paidMinor: number;
+    /** Phase G.5: the latest expense approval request for this invoice (approval-request invoices only). */
+    expenseApproval?: ExpenseApprovalSummary | null;
   }>;
 }
 export interface OperationsCommand {

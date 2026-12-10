@@ -1,4 +1,5 @@
-import { Dropdown } from '@market/ui';
+import { Badge, Dropdown } from '@market/ui';
+import type { StatusTone } from '@market/ui/presentation';
 import type { BoothInvoice, MarketOperationsData } from '@market/api';
 import { moneyLabel } from './common';
 import './booth-invoices.css';
@@ -17,9 +18,32 @@ export type InvoiceHistoryEntry = {
   at: string;
   message: string;
   detail?: string;
+  /** A payment attempt's state, shown as a status badge beside the message. */
+  status?: { label: string; tone: StatusTone };
   /** Effect on the balance due: negative settles it (green), positive raises it (red). */
   balance: number | null;
 };
+
+/** The state of a payment attempt, for its history status badge. */
+function collectionStatus(c: Collection): { label: string; tone: StatusTone } {
+  const sentence = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+  if (c.automatic) {
+    if (c.reviewCode === 'AUTOMATIC_CARD_DECLINED') return { label: 'Card declined', tone: 'danger' };
+    if (c.reviewCode === 'AUTOMATIC_AUTHENTICATION_FAILED') return { label: 'Not charged', tone: 'danger' };
+    if (c.state === 'CARD_REQUIRED') return { label: 'Payment pending', tone: 'warning' };
+    if (c.state === 'CANCELED') return { label: 'Failed', tone: 'danger' };
+    if (c.state === 'REVIEW' || c.reviewCode === 'INVOICE_RECOVERY_PENDING')
+      return { label: 'Awaiting reconciliation', tone: 'warning' };
+    if (c.state === 'CAPTURED') return { label: 'Processing', tone: 'info' };
+    if (c.state === 'COMPLETED') return { label: 'Completed', tone: 'success' };
+    return { label: sentence(c.state.toLowerCase().replaceAll('_', ' ')), tone: 'info' };
+  }
+  if (c.reviewCode) return { label: 'Requires reconciliation', tone: 'warning' };
+  if (c.state === 'CARD_REQUIRED') return { label: 'Awaiting payment details', tone: 'warning' };
+  if (c.state === 'COMPLETED') return { label: 'Completed', tone: 'success' };
+  if (c.state === 'CANCELED') return { label: 'Canceled', tone: 'neutral' };
+  return { label: sentence(c.state.toLowerCase().replaceAll('_', ' ')), tone: 'info' };
+}
 
 export const paymentMethodLabel = (method: string) =>
   method === 'STRIPE'
@@ -71,12 +95,8 @@ export function invoiceHistory(
     ...collections.map((c) => ({
       key: `collection:${c.id}`,
       at: c.createdAt ?? '',
-      message: c.automatic ? `Automatic card payment · ${c.reviewCode === 'AUTOMATIC_CARD_DECLINED' ? 'card declined'
-        : c.state === 'CARD_REQUIRED' ? 'vendor authentication required'
-          : c.state === 'CANCELED' ? 'failed'
-            : c.state === 'REVIEW' || c.reviewCode === 'INVOICE_RECOVERY_PENDING' ? 'awaiting reconciliation'
-              : c.state === 'CAPTURED' ? 'processing' : c.state.toLowerCase()}`
-        : `Online payment · ${c.state === 'CARD_REQUIRED' ? 'awaiting payment details' : c.state.toLowerCase().replaceAll('_', ' ')}${c.reviewCode ? ' · requires reconciliation' : ''}`,
+      message: c.automatic ? 'Automatic card payment' : 'Online payment',
+      status: collectionStatus(c),
       detail: `Invoice principal ${moneyLabel(c.quote.base, c.quote.currency)} · Online charge ${moneyLabel(c.quote.gross, c.quote.currency)} · Online processing fee ${moneyLabel(c.quote.fee, c.quote.currency)}`,
       balance: null,
     })),
@@ -148,7 +168,17 @@ export function InvoiceHistory({
                   </span>
                 )}
                 <div className="booth-invoice-history-message">
-                  <strong>{e.message}</strong>
+                  <strong>
+                    {e.message}
+                    {e.status && (
+                      <>
+                        {' '}
+                        <Badge tone={e.status.tone} className="booth-invoice-pill">
+                          {e.status.label}
+                        </Badge>
+                      </>
+                    )}
+                  </strong>
                   {e.detail && <span>{e.detail}</span>}
                 </div>
                 <span className="booth-invoice-history-change">

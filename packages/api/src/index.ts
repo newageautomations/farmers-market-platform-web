@@ -120,3 +120,4 @@ export * from './business-email-audience';
 export * from './business-email-campaigns';
 export * from './business-email-templates';
 export * from './additional-charges';
+export * from './expense-approvals';

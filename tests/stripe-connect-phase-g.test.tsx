@@ -611,6 +611,59 @@ describe('Booth invoice online checkout', () => {
     ).toBeInTheDocument();
     expect(f.onUpdated).not.toHaveBeenCalled();
   });
+  it('keeps checking when the status read after Stripe fails, then settles from the server', async () => {
+    const f = setup();
+    let reads = 0;
+    vi.mocked(f.api.act).mockImplementation(async (_id, action) => {
+      if (action === 'CONFIRM')
+        return { ...payment('CARD_REQUIRED'), clientSecret: 'pi_g_secret_fixture' };
+      // The first read after Stripe meets the invoice lock held by a recovery sweep.
+      if (++reads === 1) throw new Error('INVOICE_PAYMENT_PROCESSING');
+      return payment('COMPLETED');
+    });
+    await f.checkout();
+    await f.user.click(
+      screen.getByRole('button', { name: 'Pay invoice $65.20' }),
+    );
+    expect(f.client.confirmPayment).toHaveBeenCalledOnce();
+    expect(
+      await screen.findByRole('heading', { name: 'Processing payment' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/remains reserved/)).not.toBeInTheDocument();
+    expect(
+      await screen.findByRole(
+        'heading',
+        { name: 'Payment received' },
+        { timeout: 5000 },
+      ),
+    ).toBeInTheDocument();
+    expect(f.api.prepare).toHaveBeenCalledOnce();
+    expect(f.client.confirmPayment).toHaveBeenCalledOnce();
+  }, 10000);
+  it('offers a plain retry when payment confirmation fails before Stripe', async () => {
+    const f = setup();
+    let confirms = 0;
+    vi.mocked(f.api.act).mockImplementation(async (_id, action) => {
+      if (action !== 'CONFIRM') return payment('CARD_REQUIRED');
+      // The second confirm (on Pay) meets the invoice lock held by a status poll.
+      if (++confirms === 2) throw new Error('INVOICE_PAYMENT_PROCESSING');
+      return { ...payment('CARD_REQUIRED'), clientSecret: 'pi_g_secret_fixture' };
+    });
+    await f.checkout();
+    await f.user.click(
+      screen.getByRole('button', { name: 'Pay invoice $65.20' }),
+    );
+    expect(
+      await screen.findByText(/Your payment was not submitted/),
+    ).toBeInTheDocument();
+    expect(f.client.confirmPayment).not.toHaveBeenCalled();
+    await f.user.click(screen.getByRole('button', { name: 'Try again' }));
+    await f.user.click(
+      screen.getByRole('button', { name: 'Pay invoice $65.20' }),
+    );
+    await waitFor(() => expect(f.client.confirmPayment).toHaveBeenCalledOnce());
+    expect(f.api.prepare).toHaveBeenCalledOnce();
+  });
   it('blocks duplicate submission while provider authorization is unresolved', async () => {
     const f = setup();
     let resolve!: () => void;

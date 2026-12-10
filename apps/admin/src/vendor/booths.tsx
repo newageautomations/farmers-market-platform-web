@@ -19,6 +19,8 @@ import { DetailSheet, usePhoneRecords } from '../market/mobile';
 import type { VendorService } from './service';
 import { ReadState, useRead } from './common';
 import { BoothInvoicePayment } from './BoothInvoicePayment';
+import { expenseApprovalsHref } from './ExpenseApprovals';
+import { expenseApprovalStatusLabels } from '../market/phase14/ExpenseApprovalItems';
 import { MarketsPagination as Pagination } from './MarketsPagination';
 import './booths.css';
 
@@ -42,6 +44,9 @@ const DUE_STATUSES = ['OPEN', 'PAST_DUE'];
 const CLOSED_STATUSES = ['VOID', 'CANCELED', 'CANCEL_PENDING'];
 
 type Invoice = VendorBoothAssignment['invoices'][number];
+const pendingApproval = (i: Invoice) => i.expenseApproval?.status === 'PENDING';
+const approvalsHref = (a: VendorBoothAssignment) =>
+  a.membershipId == null ? undefined : expenseApprovalsHref(a.membershipId);
 const boothKey = (a: VendorBoothAssignment) =>
   `${a.occurrenceId}:${a.elementId}`;
 const cancelledDate = (a: VendorBoothAssignment) =>
@@ -104,6 +109,7 @@ function PaymentBadge({ assignment }: { assignment: VendorBoothAssignment }) {
 function invoiceSummary(i: Invoice, cancelled: boolean) {
   if (cancelled || CLOSED_STATUSES.includes(i.status)) return 'No payment due';
   if (i.status === 'DRAFT') return 'Not issued yet';
+  if (pendingApproval(i)) return expenseApprovalStatusLabels.PENDING;
   const refunded = refundLabel(i);
   if (refunded) return `${refunded} · No payment due`;
   if (i.paidMinor >= i.totalMinor)
@@ -761,7 +767,7 @@ function BoothDetails({
                     }
                     cancelled={cancelled}
                     actionLabel={
-                      !cancelled && invoiceDue(i) > 0
+                      !cancelled && invoiceDue(i) > 0 && !pendingApproval(i)
                         ? 'Pay invoice'
                         : 'View invoice'
                     }
@@ -772,6 +778,7 @@ function BoothDetails({
                         : undefined
                     }
                     marketDate={boothDate(a, true)}
+                    expenseApprovalsHref={approvalsHref(a)}
                   />
                 )}
               </li>

@@ -38,6 +38,14 @@ import {
   refundablePayments,
   type InvoiceSubmit,
 } from './InvoiceActions';
+import {
+  ExpenseApprovalBadge,
+  ExpenseApprovalRequest,
+  ExpenseApprovalStatusPanel,
+  approvalBlocksCollection,
+  correctionInstruction,
+  outsideTerms,
+} from './ExpenseApprovalRequest';
 import './booth-invoices.css';
 
 type View =
@@ -50,7 +58,8 @@ type View =
   | 'cancel'
   | 'issue'
   | 'void'
-  | 'reminder';
+  | 'reminder'
+  | 'request';
 type Outcome = {
   ok: boolean;
   title: string;
@@ -103,6 +112,8 @@ export function InvoiceDialog({
     root = useRef<HTMLDivElement>(null),
     heading = useRef<HTMLHeadingElement>(null);
   const [reviewed, setReviewed] = useState<PerUnitCollectionPreview>();
+  // Phase G.5: where the approval request's Back returns to.
+  const [requestFrom, setRequestFrom] = useState<View>('details');
   // A saved-card collection reached the server: refresh the caller once the dialog closes.
   const collected = useRef<{ result?: AutomaticCollectionResult } | undefined>(
     undefined,
@@ -180,6 +191,45 @@ export function InvoiceDialog({
       row.occurrenceId === i.occurrenceId && row.directoryId === i.directoryId,
   )?.reasonMessage;
   const actionProps = { invoice: i, busy, submit, onBack: () => go('details') };
+  // Phase G.5: expense approvals for per-unit invoices under Automatic payments.
+  const review =
+    collection.kind === 'available' || collection.kind === 'blocked'
+      ? collection.preview
+      : undefined;
+  const approval = i.expenseApproval ?? review?.expenseApproval ?? null;
+  const awaitingDecision = !!approval && approval.status !== 'ACCEPTED';
+  const collectBlocked = approvalBlocksCollection(approval);
+  const outside = outsideTerms(i, review);
+  const perUnitAutomatic = !!review && i.scope === 'OCCURRENCE_UNITS';
+  const approvalActive =
+    !!approval && ['PENDING', 'ACCEPTED'].includes(approval.status);
+  const canRequest =
+    canManage &&
+    !!collectionApi &&
+    perUnitAutomatic &&
+    !reserved &&
+    outside.approvableMinor > 0 &&
+    (i.status === 'DRAFT' || (open && i.paidMinor === 0 && !approvalActive));
+  // A declined, withdrawn or changed request is itself the evidence for asking again; the server preview decides.
+  const canRequestAgain =
+    canManage &&
+    !!collectionApi &&
+    !!approval &&
+    !approvalActive &&
+    open &&
+    i.scope === 'OCCURRENCE_UNITS' &&
+    i.paidMinor === 0 &&
+    !reserved;
+  const showOutside =
+    perUnitAutomatic &&
+    (i.status === 'DRAFT' || open) &&
+    !approvalActive &&
+    (outside.approvableMinor > 0 || outside.correctionMinor > 0);
+  const canCollect = collection.kind === 'available' && !collectBlocked;
+  const requestApproval = (from: View) => {
+    setRequestFrom(from);
+    go('request');
+  };
   return (
     <Dialog
       open
@@ -247,6 +297,7 @@ export function InvoiceDialog({
             <>
               <div className="booth-invoice-meta">
                 <StatusBadge>{status}</StatusBadge>
+                {approval && <ExpenseApprovalBadge status={approval.status} />}
                 <span>{i.dueAt ? `Due ${date(i.dueAt)}` : 'No due date'}</span>
                 {occurrence && <span>Market date {occurrence}</span>}
                 {i.recipientSnapshot.email && (
@@ -293,6 +344,7 @@ export function InvoiceDialog({
               )}
               {collection.kind === 'blocked' &&
                 collection.reason &&
+                !awaitingDecision &&
                 !(
                   reconciliation &&
                   collection.reason === 'INVOICE_RECONCILIATION_REQUIRED'
@@ -305,7 +357,9 @@ export function InvoiceDialog({
                     )}
                   </Alert>
                 )}
-              {collection.kind === 'blocked' && !collection.reason && (
+              {collection.kind === 'blocked' &&
+                !collection.reason &&
+                !awaitingDecision && (
                 <Alert severity="info" className="booth-invoice-eligibility">
                   Saved-card payment isn't available for this invoice right now.{' '}
                   <FarmstandButton
@@ -328,6 +382,69 @@ export function InvoiceDialog({
                     Check again
                   </FarmstandButton>
                 </Alert>
+              )}
+              {approval && (
+                <ExpenseApprovalStatusPanel
+                  key={approval.id}
+                  approval={approval}
+                  api={collectionApi}
+                  canManage={canManage}
+                  onRequestAgain={
+                    canRequestAgain
+                      ? () => requestApproval('details')
+                      : undefined
+                  }
+                  // A withdrawal re-reads the invoice now, so Cancel invoice reflects it.
+                  onChanged={() => {
+                    onCollection?.();
+                    refreshCollection();
+                  }}
+                />
+              )}
+              {showOutside && (
+                <section
+                  className="booth-invoice-section"
+                  aria-labelledby={`invoice-${i.id}-outside`}
+                >
+                  <h3 id={`invoice-${i.id}-outside`}>
+                    Outside the vendor’s terms
+                  </h3>
+                  <MoneyRows
+                    label="Items outside the vendor’s terms"
+                    // Phase G.5.1: uncollectable until approved, so it reads like the Outstanding balance card.
+                    tone={outside.approvableMinor > 0 ? 'owed' : undefined}
+                    rows={[
+                      outside.approvableMinor > 0 && [
+                        'Awaiting approval',
+                        moneyLabel(outside.approvableMinor, outside.currency),
+                      ],
+                      outside.correctionMinor > 0 && [
+                        'Needs correction',
+                        moneyLabel(outside.correctionMinor, outside.currency),
+                      ],
+                    ]}
+                  />
+                  {outside.approvableMinor > 0 && (
+                    <p>
+                      The vendor’s saved card can’t be charged for items
+                      awaiting approval until the vendor owner approves them.
+                      {canRequest &&
+                        !approval &&
+                        ' Request approval to send them an itemized request; their card is charged when they accept.'}
+                    </p>
+                  )}
+                  {outside.correctionMinor > 0 && <p>{correctionInstruction}</p>}
+                  {canRequest && !approval && (
+                    <div className="ui-actions">
+                      <FarmstandButton
+                        variant="primary"
+                        onClick={() => requestApproval('details')}
+                      >
+                        Request approval
+                      </FarmstandButton>
+                    </div>
+                  )}
+                </section>
               )}
               {i.status === 'CANCEL_PENDING' && (
                 <Alert severity="info">
@@ -500,8 +617,8 @@ export function InvoiceDialog({
                   {open && !reserved && (
                     <FarmstandButton
                       variant={
-                        collection.kind === 'available' ||
-                        collection.kind === 'loading'
+                        canCollect ||
+                        (collection.kind === 'loading' && !awaitingDecision)
                           ? 'secondary'
                           : 'primary'
                       }
@@ -510,12 +627,12 @@ export function InvoiceDialog({
                       Record payment
                     </FarmstandButton>
                   )}
-                  {collection.kind === 'loading' && (
+                  {collection.kind === 'loading' && !awaitingDecision && (
                     <FarmstandButton loading disabled>
                       Checking saved card
                     </FarmstandButton>
                   )}
-                  {collection.kind === 'available' && (
+                  {collection.kind === 'available' && !collectBlocked && (
                     <FarmstandButton
                       onClick={() => {
                         setReviewed(collection.preview);
@@ -548,6 +665,38 @@ export function InvoiceDialog({
                 collected.current = { result };
               }}
               onUncertain={() => {
+                collected.current = {};
+              }}
+              onDone={close}
+              onRequestApproval={
+                canRequest || canRequestAgain
+                  ? () => requestApproval('collect')
+                  : undefined
+              }
+            />
+          )}
+          {view === 'request' && collectionApi && (
+            <ExpenseApprovalRequest
+              api={collectionApi}
+              invoiceId={i.id}
+              reissue={i.status === 'OPEN'}
+              mixed={i.status === 'DRAFT' && outside.coveredMinor > 0}
+              continuedAvailable={
+                outside.continuedAvailable ||
+                // No coverage evidence on an open invoice: let the server preview decide.
+                (i.status === 'OPEN' && !i.lines.some((line) => line.coverage))
+              }
+              customExpenses={outside.customExpenses}
+              correctionMinor={outside.correctionMinor}
+              currency={outside.currency}
+              onBusy={setBusy}
+              onStep={(stage) => {
+                capture();
+                setCollectStage(stage);
+              }}
+              onBack={() => go(requestFrom)}
+              // The draft and invoices changed: the caller refreshes once the dialog closes.
+              onSent={() => {
                 collected.current = {};
               }}
               onDone={close}
