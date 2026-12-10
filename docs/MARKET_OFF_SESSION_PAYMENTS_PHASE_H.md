@@ -343,3 +343,44 @@ As the manager, open Pecan invoice 236 from the Invoices list (occurrence 168).
 - **H6:** reminder deferral.
 
 The automated results are in §6.
+
+## 9. Manual test follow-ups (2026-12-09)
+
+Your first walkthrough: Test 2 passed, and the money outcome of Test 1 was correct. Invoice 265: the automatic attempt was cancelled and released, then your online payment succeeded once. Two fixes followed.
+
+### A.4: errors while the vendor paid online with the authentication card
+
+- **Cause.** The vendor's payment calls tried the invoice's payment lock once and failed with `INVOICE_PAYMENT_PROCESSING` whenever another holder had it. The holders were the dialog's own status poll, or the recovery sweep that every Stripe webhook triggers right after 3DS.
+  - After a failed status read, the dialog showed "We are checking the payment result…" and stopped watching, so it showed paid only after reopening.
+  - This dates from before Phase H (November 2026). H only made the path easy to reach.
+- **API fix, `6b2cf5f`.**
+  - The vendor's own `prepare` and `act` calls wait up to 2.5 seconds for the lock: `invoice.service.ts`, `locked(…, waitMs)`, `interactiveLockWaitMs`.
+  - The lock stays exclusive, and no transaction is open while waiting. Every caller re-reads the collection once it has the lock.
+  - Automatic, webhook, refund, guest and sweep callers still try once.
+- **Web fixes, `3773e69` and `0bd6edd`** (`apps/admin/src/vendor/BoothInvoicePayment.tsx`):
+  - If the call fails before the payment was submitted, the dialog says "Your payment was not submitted. Check the invoice and try again." and offers **Try again**.
+  - If it fails after submission, it shows "Processing payment" and keeps polling until the server reports the result.
+  - A failed 3DS shows the existing decline message instead of spinning.
+- **Checks.**
+  - API `build:local` passes.
+  - `test:stripe-connect:invoice-lifecycle` passes 16 of 16 groups, including a new lock-wait check.
+  - Web typecheck: 65 errors, all already present.
+  - `tests/stripe-connect-phase-g.test.tsx` 21/21 (2 new tests), `tests/upcoming-market-dates.test.tsx` 8/8.
+
+### Test C: "Payment pending" as a status
+
+- **Web, `e404637`** (`apps/admin/src/market/phase14/InvoiceHistory.tsx`):
+  - History entries for payment attempts now have a plain title, "Automatic card payment" or "Online payment".
+  - The state is a status badge beside it: **Payment pending**, **Card declined**, **Not charged**, **Failed**, **Awaiting reconciliation**, **Processing**, **Completed**, **Awaiting payment details**, **Requires reconciliation** or **Canceled**.
+
+### Retest
+
+- **Restart:** the API (`demo:market-operations:serve`), then reload the admin app. The worker restart is optional.
+1. **A.4 again.**
+   - As the manager, add one more six-foot folding table to Guadalupe's booth on occurrence 166 and save, then **issue** the new draft. Don't collect it; her saved card is now the 4242 card.
+   - As Guadalupe, open that invoice and pay it online with `4000 0027 6000 3184`, choosing **Complete** in Stripe's test window.
+   - Expected: no error. The dialog shows the payment processing, then paid, without closing and reopening.
+   - Expected: Stripe shows one successful payment.
+2. **Test C again.**
+   - Open Pecan invoice 236's history (look only).
+   - Expected: the title "Automatic card payment" with a **Payment pending** badge.
