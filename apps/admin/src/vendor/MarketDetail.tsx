@@ -66,6 +66,7 @@ import {
   VendorAdditionalCharges,
   type VendorChargeState,
 } from '../market/phase14/AdditionalCharges';
+import { VendorExpenseApprovals } from './ExpenseApprovals';
 import {
   useBoothFeesAnchor,
   useRefreshBoothFeesOnFocus,
@@ -340,6 +341,17 @@ function MembershipAgreements({
           }}
         />
       )}
+      <VendorExpenseApprovals
+        api={api}
+        membershipId={id}
+        vendorId={vendorId}
+        currentTerms={seriesFinancial?.current?.terms}
+        anchor
+        onChanged={() => {
+          series.refresh();
+          setAgreementRevision((revision) => revision + 1);
+        }}
+      />
       <ReadState
         loading={!series.data && series.loading}
         error={series.error}

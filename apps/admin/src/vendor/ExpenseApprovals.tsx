@@ -1,0 +1,453 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  safeError,
+  type ApplicantApplicationsApi,
+  type AutomaticCollectionState,
+  type ExpenseApproval,
+  type ExpenseApprovalAcceptInput,
+  type ExpenseApprovalAcceptResult,
+  type ExpenseApprovalDeclineInput,
+  type ExpenseApprovalStatus,
+  type FinancialTerms,
+  type VendorExpenseApprovals as VendorExpenseApprovalsData,
+} from '@market/api';
+import {
+  Alert,
+  Badge,
+  CheckboxOption,
+  Dialog,
+  FinancialAgreementDropdown,
+  FinancialTermsChanges,
+  FinancialTermsSummary,
+} from '@market/ui';
+import { FarmstandButton, FarmstandTable } from '@market/ui/farmstand';
+import type { AlertSeverity, StatusTone } from '@market/ui/presentation';
+import '@market/ui/financial-terms.css';
+import {
+  ExpenseApprovalItems,
+  expenseApprovalStatusLabels,
+} from '../market/phase14/ExpenseApprovalItems';
+import { moneyLabel } from '../market/phase14/common';
+import { ReadState, useRead } from './common';
+import { Panel } from './application-detail';
+import { useRefreshBoothFeesOnFocus } from './membership-agreements';
+
+/**
+ * Phase G.5 vendor view of per-unit expense approval requests (`#expense-approvals`).
+ * A new component because `VendorAdditionalCharges` is bound to the legacy
+ * additional-charge record (ChargeTerms, ADDITIONAL_CHARGE_* commands) and has no
+ * charge outcome: G.5 acceptance charges the saved card at once. It follows that
+ * component's pattern and composes Panel, FarmstandTable, Badge, Dialog, Alert,
+ * CheckboxOption, the shared ExpenseApprovalItems table and the FinancialTerms
+ * components used for membership terms acceptance. The server keeps authority.
+ */
+export const EXPENSE_APPROVALS_ANCHOR = 'expense-approvals';
+const DISCLOSURE_VERSION = 'market-expense-approval/v1' as const;
+
+const statusTones: Record<ExpenseApprovalStatus, StatusTone> = {
+  PENDING: 'warning',
+  ACCEPTED: 'success',
+  DECLINED: 'neutral',
+  WITHDRAWN: 'neutral',
+  INVALIDATED: 'neutral',
+};
+
+const blockedReasons: Record<string, string> = {
+  RECENT_SIGN_IN_REQUIRED:
+    'Sign in again to respond. Approving or declining needs a recent sign-in by the business owner.',
+  PAYMENT_METHOD_REQUIRED:
+    'Add a saved payment method in Payment method before responding. Approving charges that card right away.',
+};
+
+const invalidatedReasons: Record<string, string> = {
+  INVOICE_CHANGED: 'The invoice changed after the request was sent.',
+  INVOICE_CANCELED: 'The invoice was cancelled.',
+  INVOICE_PAID: 'The invoice was paid another way.',
+  UNIT_RELEASED: 'A booth or rental in the request was released.',
+};
+
+/** Plain result of the card payment started by approval. Never offers another attempt here. */
+const paymentOutcomes: Record<
+  AutomaticCollectionState,
+  { severity: AlertSeverity; text: string }
+> = {
+  SUCCEEDED: {
+    severity: 'success',
+    text: 'Approved and paid. Your saved card was charged and the invoice is paid.',
+  },
+  REQUESTED: {
+    severity: 'info',
+    text: 'Your approval is recorded and the card payment has started. The invoice updates when the payment completes.',
+  },
+  PROCESSING: {
+    severity: 'info',
+    text: 'Your approval is recorded and the card payment is processing. The invoice updates when your bank confirms it.',
+  },
+  AUTHENTICATION_REQUIRED: {
+    severity: 'warning',
+    text: 'Your approval is recorded, but your bank asked to verify this payment, so the card was not charged. The market will contact you about completing the payment.',
+  },
+  FAILED: {
+    severity: 'error',
+    text: 'Your approval is recorded, but the card payment did not go through. The invoice stays open and the market will follow up about payment.',
+  },
+  RECONCILIATION_REQUIRED: {
+    severity: 'warning',
+    text: 'Your approval is recorded. The payment result is not confirmed yet, so do not pay this invoice again. The market will confirm the payment.',
+  },
+};
+
+const DECLINE_NOTE =
+  'Declining does not change your market participation. The invoice stays open, and you can still pay it from the invoice.';
+
+const requestDate = (approval: ExpenseApproval) =>
+  new Date(approval.snapshot.startsAt).toLocaleDateString(undefined, {
+    dateStyle: 'medium',
+    timeZone: approval.snapshot.timezone,
+  });
+const gross = (approval: ExpenseApproval) =>
+  moneyLabel(
+    approval.snapshot.quote.gross,
+    approval.snapshot.quote.currency || approval.snapshot.currency,
+  );
+
+function PaymentOutcome({ state }: { state: AutomaticCollectionState | null }) {
+  if (!state) return null;
+  const outcome = paymentOutcomes[state];
+  return <Alert severity={outcome.severity}>{outcome.text}</Alert>;
+}
+
+export function VendorExpenseApprovals({
+  api,
+  membershipId,
+  vendorId,
+  occurrenceId,
+  currentTerms,
+  anchor = false,
+  onChanged,
+}: {
+  api: ApplicantApplicationsApi;
+  membershipId: string;
+  vendorId: string;
+  occurrenceId?: string;
+  /** The terms in effect, for the CONTINUED comparison. */
+  currentTerms?: FinancialTerms | null;
+  /** Market page only: carries `id="expense-approvals"` and scrolls to it on arrival. */
+  anchor?: boolean;
+  onChanged?: (approval: ExpenseApproval) => void;
+}) {
+  const read = useCallback(
+    () =>
+      api.command<VendorExpenseApprovalsData>('EXPENSE_APPROVAL_READ', {
+        membershipId: Number(membershipId),
+        vendorId: Number(vendorId),
+        ...(occurrenceId && { occurrenceId: Number(occurrenceId) }),
+      }),
+    [api, membershipId, vendorId, occurrenceId],
+  );
+  const state = useRead(
+    `vendor-expense-approvals:${vendorId}:${membershipId}:${occurrenceId ?? ''}`,
+    read,
+    true,
+    { retainPreviousData: true },
+  );
+  useRefreshBoothFeesOnFocus(state.refresh);
+  const [selectedId, setSelectedId] = useState<number>();
+  const [decided, setDecided] = useState<{
+    approval: ExpenseApproval;
+    collection?: ExpenseApprovalAcceptResult['collection'];
+  }>();
+  const [confirmed, setConfirmed] = useState(false);
+  const [feesAccepted, setFeesAccepted] = useState(false);
+  const [termsAccepted, setTermsAccepted] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const lock = useRef(false);
+  const [error, setError] = useState('');
+  const data = state.data;
+  const requests =
+    data?.requests?.filter(
+      (request) =>
+        !occurrenceId || request.occurrenceId === Number(occurrenceId),
+    ) ?? [];
+  const ready = !!data;
+  useEffect(() => {
+    if (
+      anchor &&
+      ready &&
+      window.location.hash === `#${EXPENSE_APPROVALS_ANCHOR}`
+    )
+      document
+        .getElementById(EXPENSE_APPROVALS_ANCHOR)
+        ?.scrollIntoView?.({ block: 'start' });
+  }, [anchor, ready]);
+
+  // Fresh data wins once it shows the decision; until then the command result does.
+  const fresh = requests.find((request) => request.id === selectedId);
+  const result = decided?.approval.id === selectedId ? decided : undefined;
+  const selected =
+    result && (!fresh || fresh.status === 'PENDING') ? result.approval : fresh;
+  const paymentState =
+    (selected?.status === 'ACCEPTED' && selected.payment.state) ||
+    result?.collection?.state ||
+    null;
+  const pending = selected?.status === 'PENDING' && !result;
+  const canDecide = pending && !!data?.canDecide;
+  const future =
+    selected?.kind === 'CONTINUED' ? selected.futureAgreement : undefined;
+  const futureMissing = selected?.kind === 'CONTINUED' && !future;
+
+  function review(approval: ExpenseApproval) {
+    setSelectedId(approval.id);
+    setDecided(undefined);
+    setConfirmed(false);
+    setFeesAccepted(false);
+    setTermsAccepted(false);
+    setError('');
+  }
+  async function decide(accept: boolean) {
+    if (!selected || lock.current) return;
+    lock.current = true;
+    setBusy(true);
+    setError('');
+    const base = {
+      membershipId: Number(membershipId),
+      vendorId: Number(vendorId),
+      approvalId: selected.id,
+      contentHash: selected.contentHash,
+    };
+    try {
+      if (accept) {
+        const input = {
+          ...base,
+          disclosureVersion: DISCLOSURE_VERSION,
+          confirm: true as const,
+          ...(future && {
+            futureContentHash: future.contentHash,
+            acceptanceVersion: future.terms.acceptance.version,
+            feesAccepted,
+            termsAccepted,
+          }),
+        } satisfies ExpenseApprovalAcceptInput;
+        const outcome = await api.command<ExpenseApprovalAcceptResult>(
+          'EXPENSE_APPROVAL_ACCEPT',
+          input,
+        );
+        setDecided({
+          approval: outcome.approval,
+          collection: outcome.collection,
+        });
+        onChanged?.(outcome.approval);
+      } else {
+        const input = base satisfies ExpenseApprovalDeclineInput;
+        const approval = await api.command<ExpenseApproval>(
+          'EXPENSE_APPROVAL_DECLINE',
+          input,
+        );
+        setDecided({ approval });
+        onChanged?.(approval);
+      }
+    } catch (failure) {
+      setError(safeError(failure).message);
+    } finally {
+      // A changed request is invalidated by the server: re-read either way.
+      state.refresh();
+      lock.current = false;
+      setBusy(false);
+    }
+  }
+
+  const blocked =
+    pending && !data?.canDecide
+      ? data?.blockedReason
+        ? (blockedReasons[data.blockedReason] ??
+          'The business owner cannot respond to this request yet.')
+        : 'The business owner can respond to this request.'
+      : '';
+
+  return (
+    <div id={anchor ? EXPENSE_APPROVALS_ANCHOR : undefined}>
+      <ReadState loading={false} error={state.error} retry={state.refresh} />
+      {!!requests.length && (
+        <Panel icon={{ farmstand: 'credit-card' }} title="Expense approvals">
+          <FarmstandTable
+            label="Expense approval requests"
+            headings={['Request', 'Market date', 'Status', 'Card payment', '']}
+          >
+            {requests.map((request) => (
+              <tr key={request.id}>
+                <th scope="row">
+                  {request.kind === 'CONTINUED'
+                    ? 'Expenses and updated terms'
+                    : 'One-time expenses'}
+                  <br />
+                  {request.reason}
+                </th>
+                <td>{requestDate(request)}</td>
+                <td>
+                  <Badge tone={statusTones[request.status]}>
+                    {expenseApprovalStatusLabels[request.status]}
+                  </Badge>
+                </td>
+                <td>
+                  {gross(request)} · Invoice #{request.invoiceId}
+                </td>
+                <td>
+                  <FarmstandButton
+                    variant="secondary"
+                    onClick={() => review(request)}
+                  >
+                    {request.status === 'PENDING' ? 'Review' : 'View'}
+                  </FarmstandButton>
+                </td>
+              </tr>
+            ))}
+          </FarmstandTable>
+        </Panel>
+      )}
+      {selected && (
+        <Dialog
+          open
+          size="wide"
+          title={
+            selected.kind === 'CONTINUED'
+              ? 'Expenses and updated terms'
+              : 'Expenses for approval'
+          }
+          busy={busy}
+          onClose={() => setSelectedId(undefined)}
+          actions={
+            canDecide && (
+              <>
+                <FarmstandButton
+                  variant="destructive-outline"
+                  disabled={busy}
+                  onClick={() => void decide(false)}
+                >
+                  Decline
+                </FarmstandButton>
+                <FarmstandButton
+                  loading={busy}
+                  disabled={
+                    busy ||
+                    !confirmed ||
+                    futureMissing ||
+                    (!!future && (!feesAccepted || !termsAccepted))
+                  }
+                  onClick={() => void decide(true)}
+                >
+                  {`Approve and pay ${gross(selected)}`}
+                </FarmstandButton>
+              </>
+            )
+          }
+        >
+          <div className="booth-invoice-stage">
+            {error && <Alert severity="error">{error}</Alert>}
+            <p>
+              <Badge tone={statusTones[selected.status]}>
+                {expenseApprovalStatusLabels[selected.status]}
+              </Badge>
+              {selected.decidedAt &&
+                ` ${new Date(selected.decidedAt).toLocaleDateString(undefined, { dateStyle: 'medium' })}`}
+              {selected.decidedBy && ` by ${selected.decidedBy}`}
+            </p>
+            {selected.status === 'ACCEPTED' && (
+              <PaymentOutcome state={paymentState} />
+            )}
+            {selected.status === 'DECLINED' && <p>{DECLINE_NOTE}</p>}
+            {selected.status === 'WITHDRAWN' && (
+              <p>The market withdrew this request. Nothing was charged.</p>
+            )}
+            {selected.status === 'INVALIDATED' && (
+              <p>
+                {(selected.invalidatedReason &&
+                  invalidatedReasons[selected.invalidatedReason]) ??
+                  'The expenses changed after the request was sent.'}{' '}
+                Nothing was charged. The market can send a new request.
+              </p>
+            )}
+            <ExpenseApprovalItems snapshot={selected.snapshot} />
+            {future && (
+              <>
+                <p>
+                  <strong>Updated terms for future market dates</strong>
+                </p>
+                {future.diff ? (
+                  <FinancialTermsChanges
+                    diff={future.diff}
+                    current={currentTerms}
+                    proposed={future.terms}
+                    currency={future.currency}
+                    pricing="per-market"
+                  />
+                ) : (
+                  <FinancialTermsSummary
+                    terms={future.terms}
+                    pricing="per-market"
+                    showScope
+                  />
+                )}
+                {canDecide && (
+                  <div className="financial-terms-agreements">
+                    <FinancialAgreementDropdown
+                      title="Fees & Taxes"
+                      label={
+                        future.terms.acceptance.feesText ??
+                        'I agree to the Fees & Taxes.'
+                      }
+                      checked={feesAccepted}
+                      disabled={busy}
+                      onChange={setFeesAccepted}
+                    >
+                      <FinancialTermsSummary
+                        terms={future.terms}
+                        pricing="per-market"
+                        sections="fees"
+                        showScope
+                      />
+                    </FinancialAgreementDropdown>
+                    <FinancialAgreementDropdown
+                      title="Terms & Conditions"
+                      label={future.terms.acceptance.text}
+                      checked={termsAccepted}
+                      disabled={busy}
+                      onChange={setTermsAccepted}
+                    >
+                      <FinancialTermsSummary
+                        terms={future.terms}
+                        pricing="per-market"
+                        sections="terms"
+                      />
+                      <p className="financial-terms-note">
+                        {future.terms.acceptance.paymentAuthorization}
+                      </p>
+                    </FinancialAgreementDropdown>
+                  </div>
+                )}
+              </>
+            )}
+            {futureMissing && pending && (
+              <Alert severity="warning">
+                The updated terms for this request are not available. Reload the
+                page before responding.
+              </Alert>
+            )}
+            {canDecide && (
+              <>
+                <CheckboxOption
+                  checked={confirmed}
+                  disabled={busy}
+                  onChange={(event) => setConfirmed(event.target.checked)}
+                >
+                  {`I approve these expenses and the card payment of ${gross(selected)}.`}
+                </CheckboxOption>
+                <p>Approving charges your saved card now. {DECLINE_NOTE}</p>
+              </>
+            )}
+            {blocked && <p>{blocked}</p>}
+          </div>
+        </Dialog>
+      )}
+    </div>
+  );
+}

@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, Dialog, Spinner, UtilityIcon } from '@market/ui';
-import { FarmstandButton, FarmstandIcon } from '@market/ui/farmstand';
+import { Alert, Badge, Dialog, Spinner, UtilityIcon } from '@market/ui';
+import {
+  FarmstandButton,
+  FarmstandIcon,
+  FarmstandLink,
+} from '@market/ui/farmstand';
 import '@market/ui/farmstand.css';
 import {
   boothInvoiceElementOptions,
@@ -24,10 +28,8 @@ import {
   paymentMethodLabel,
 } from '../market/phase14/InvoiceHistory';
 import { InvoiceTable } from '../market/phase14/InvoiceTable';
-import {
-  CardChargeRows,
-  outstanding,
-} from '../market/phase14/InvoiceActions';
+import { CardChargeRows, outstanding } from '../market/phase14/InvoiceActions';
+import { expenseApprovalStatusLabels } from '../market/phase14/ExpenseApprovalItems';
 import './booth-invoice-payment.css';
 
 const money = (n: number, currency: string) => formatMoney(n, currency);
@@ -140,6 +142,7 @@ export function BoothInvoicePayment({
   cancelled = false,
   initialOpen = false,
   onClose,
+  expenseApprovalsHref = '/vendor/markets',
 }: {
   api: BoothInvoiceApi;
   invoiceId: number;
@@ -153,6 +156,8 @@ export function BoothInvoicePayment({
   initialOpen?: boolean;
   /** Called after the vendor closes the invoice dialog. */
   onClose?: () => void;
+  /** Phase G.5: the market page's `#expense-approvals` section, when the caller knows the membership. */
+  expenseApprovalsHref?: string;
 }) {
   const [open, setOpen] = useState(initialOpen),
     [detail, setDetail] = useState<BoothInvoiceDetail | null>(null),
@@ -455,7 +460,11 @@ export function BoothInvoicePayment({
   const quote = payment?.active ? payment.quote : detail?.paymentQuote;
   const feeQuote = due > 0 ? quote : null;
   const totalDue = feeQuote?.gross ?? due;
+  // Phase G.5: an approval-request invoice is answered in the request, not paid here, while it is pending.
+  const approval = i?.expenseApproval;
+  const awaitingApproval = approval?.status === 'PENDING';
   const canChoose =
+    !awaitingApproval &&
     !!detail?.eligible &&
     due > 0 &&
     !secret &&
@@ -639,9 +648,52 @@ export function BoothInvoicePayment({
                     </InvoiceTable>
                   </div>
                   <CardChargeRows collections={detail.collections} />
-                  {!payment && !detail.eligible && i.status === 'OPEN' && (
-                    <p className="markets-muted">{detail.unavailable}</p>
+                  {approval && !noPayment && (
+                    <Alert severity={awaitingApproval ? 'warning' : 'info'}>
+                      <span>
+                        Expense approval request:{' '}
+                        <Badge
+                          tone={
+                            awaitingApproval
+                              ? 'warning'
+                              : approval.status === 'ACCEPTED'
+                                ? 'success'
+                                : 'neutral'
+                          }
+                        >
+                          {expenseApprovalStatusLabels[approval.status]}
+                        </Badge>
+                      </span>
+                      {awaitingApproval ? (
+                        <>
+                          <span>
+                            Review these expenses and approve or decline them in
+                            Expense approvals on the market page. Approving pays
+                            this invoice with your saved card.
+                          </span>
+                          <FarmstandLink
+                            appearance="text"
+                            href={expenseApprovalsHref}
+                          >
+                            Review expense approval
+                          </FarmstandLink>
+                        </>
+                      ) : (
+                        approval.status === 'DECLINED' && (
+                          <span>
+                            You declined this request. The invoice stays open
+                            and you can pay it here.
+                          </span>
+                        )
+                      )}
+                    </Alert>
                   )}
+                  {!awaitingApproval &&
+                    !payment &&
+                    !detail.eligible &&
+                    i.status === 'OPEN' && (
+                      <p className="markets-muted">{detail.unavailable}</p>
+                    )}
                   {!noPayment && (quote || payment || canChoose) && (
                     <>
                       <div

@@ -1,5 +1,8 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import type { VendorBoothAssignment } from '@market/api';
+import type {
+  ExpenseApprovalSummary,
+  VendorBoothAssignment,
+} from '@market/api';
 import { formatMoney } from '@market/config';
 import { Alert, Badge, EmptyState, Field, MarketMap } from '@market/ui';
 import {
@@ -19,6 +22,8 @@ import { DetailSheet, usePhoneRecords } from '../market/mobile';
 import type { VendorService } from './service';
 import { ReadState, useRead } from './common';
 import { BoothInvoicePayment } from './BoothInvoicePayment';
+import { EXPENSE_APPROVALS_ANCHOR } from './ExpenseApprovals';
+import { expenseApprovalStatusLabels } from '../market/phase14/ExpenseApprovalItems';
 import { MarketsPagination as Pagination } from './MarketsPagination';
 import './booths.css';
 
@@ -41,7 +46,18 @@ const paymentTones = {
 const DUE_STATUSES = ['OPEN', 'PAST_DUE'];
 const CLOSED_STATUSES = ['VOID', 'CANCELED', 'CANCEL_PENDING'];
 
-type Invoice = VendorBoothAssignment['invoices'][number];
+/** Phase G.5: `expenseApproval` and `membershipId` are read when the booth list carries them
+ * (not yet in the `VendorBoothAssignment` contract). */
+type Invoice = VendorBoothAssignment['invoices'][number] & {
+  expenseApproval?: Pick<ExpenseApprovalSummary, 'status'> | null;
+};
+const pendingApproval = (i: Invoice) => i.expenseApproval?.status === 'PENDING';
+const approvalsHref = (a: VendorBoothAssignment) => {
+  const membershipId = (a as { membershipId?: number | string }).membershipId;
+  return membershipId == null
+    ? undefined
+    : `/vendor/markets/${encodeURIComponent(String(membershipId))}#${EXPENSE_APPROVALS_ANCHOR}`;
+};
 const boothKey = (a: VendorBoothAssignment) =>
   `${a.occurrenceId}:${a.elementId}`;
 const cancelledDate = (a: VendorBoothAssignment) =>
@@ -104,6 +120,7 @@ function PaymentBadge({ assignment }: { assignment: VendorBoothAssignment }) {
 function invoiceSummary(i: Invoice, cancelled: boolean) {
   if (cancelled || CLOSED_STATUSES.includes(i.status)) return 'No payment due';
   if (i.status === 'DRAFT') return 'Not issued yet';
+  if (pendingApproval(i)) return expenseApprovalStatusLabels.PENDING;
   const refunded = refundLabel(i);
   if (refunded) return `${refunded} · No payment due`;
   if (i.paidMinor >= i.totalMinor)
@@ -761,7 +778,7 @@ function BoothDetails({
                     }
                     cancelled={cancelled}
                     actionLabel={
-                      !cancelled && invoiceDue(i) > 0
+                      !cancelled && invoiceDue(i) > 0 && !pendingApproval(i)
                         ? 'Pay invoice'
                         : 'View invoice'
                     }
@@ -772,6 +789,7 @@ function BoothDetails({
                         : undefined
                     }
                     marketDate={boothDate(a, true)}
+                    expenseApprovalsHref={approvalsHref(a)}
                   />
                 )}
               </li>
