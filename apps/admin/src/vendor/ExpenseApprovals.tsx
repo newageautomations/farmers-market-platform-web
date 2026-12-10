@@ -42,6 +42,20 @@ import { useRefreshBoothFeesOnFocus } from './membership-agreements';
  * components used for membership terms acceptance. The server keeps authority.
  */
 export const EXPENSE_APPROVALS_ANCHOR = 'expense-approvals';
+/** Link to a market page's approvals section. Carries the `channel` and `account`
+ * selection of the current URL, as vendor email links do, when present. */
+export function expenseApprovalsHref(membershipId: number | string) {
+  const current = new URLSearchParams(
+    typeof window === 'undefined' ? '' : window.location.search,
+  );
+  const params = new URLSearchParams();
+  for (const key of ['channel', 'account']) {
+    const value = current.get(key);
+    if (value) params.set(key, value);
+  }
+  const query = params.toString() ? `?${params}` : '';
+  return `/vendor/markets/${encodeURIComponent(String(membershipId))}${query}#${EXPENSE_APPROVALS_ANCHOR}`;
+}
 const DISCLOSURE_VERSION = 'market-expense-approval/v1' as const;
 
 const statusTones: Record<ExpenseApprovalStatus, StatusTone> = {
@@ -56,7 +70,7 @@ const blockedReasons: Record<string, string> = {
   RECENT_SIGN_IN_REQUIRED:
     'Sign in again to respond. Approving or declining needs a recent sign-in by the business owner.',
   PAYMENT_METHOD_REQUIRED:
-    'Add a saved payment method in Payment method before responding. Approving charges that card right away.',
+    'A saved card is needed to approve and pay. Add one in Payment method, then approve. You can still decline without one.',
 };
 
 const invalidatedReasons: Record<string, string> = {
@@ -191,7 +205,10 @@ export function VendorExpenseApprovals({
     result?.collection?.state ||
     null;
   const pending = selected?.status === 'PENDING' && !result;
+  // Owner with a recent sign-in may decide; approving also needs a usable saved card.
   const canDecide = pending && !!data?.canDecide;
+  const canAccept =
+    canDecide && data?.blockedReason !== 'PAYMENT_METHOD_REQUIRED';
   const future =
     selected?.kind === 'CONTINUED' ? selected.futureAgreement : undefined;
   const futureMissing = selected?.kind === 'CONTINUED' && !future;
@@ -255,13 +272,16 @@ export function VendorExpenseApprovals({
     }
   }
 
-  const blocked =
-    pending && !data?.canDecide
-      ? data?.blockedReason
+  const blocked = !pending
+    ? ''
+    : data?.canDecide
+      ? data.blockedReason
+        ? (blockedReasons[data.blockedReason] ?? '')
+        : ''
+      : data?.blockedReason
         ? (blockedReasons[data.blockedReason] ??
           'The business owner cannot respond to this request yet.')
-        : 'The business owner can respond to this request.'
-      : '';
+        : 'The business owner can respond to this request.';
 
   return (
     <div id={anchor ? EXPENSE_APPROVALS_ANCHOR : undefined}>
@@ -328,6 +348,7 @@ export function VendorExpenseApprovals({
                   loading={busy}
                   disabled={
                     busy ||
+                    !canAccept ||
                     !confirmed ||
                     futureMissing ||
                     (!!future && (!feesAccepted || !termsAccepted))
@@ -386,7 +407,7 @@ export function VendorExpenseApprovals({
                     showScope
                   />
                 )}
-                {canDecide && (
+                {canAccept && (
                   <div className="financial-terms-agreements">
                     <FinancialAgreementDropdown
                       title="Fees & Taxes"
@@ -431,7 +452,7 @@ export function VendorExpenseApprovals({
                 page before responding.
               </Alert>
             )}
-            {canDecide && (
+            {canAccept && (
               <>
                 <CheckboxOption
                   checked={confirmed}
@@ -443,7 +464,13 @@ export function VendorExpenseApprovals({
                 <p>Approving charges your saved card now. {DECLINE_NOTE}</p>
               </>
             )}
-            {blocked && <p>{blocked}</p>}
+            {blocked &&
+              (canDecide ? (
+                <Alert severity="warning">{blocked}</Alert>
+              ) : (
+                <p>{blocked}</p>
+              ))}
+            {canDecide && !canAccept && <p>{DECLINE_NOTE}</p>}
           </div>
         </Dialog>
       )}

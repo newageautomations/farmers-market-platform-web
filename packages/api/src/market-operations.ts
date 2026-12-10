@@ -649,7 +649,10 @@ export type PerUnitBatchVendor = AutomaticBatchVendor &
     collectableInvoiceCount?: number;
     reasonMessage?: string;
     /** Phase G.5: approval-request invoices for this vendor and occurrence, with their latest status. */
-    expenseApprovals?: Array<{ invoiceId: number; status: ExpenseApprovalSummary['status'] }>;
+    expenseApprovals?: Array<{
+      invoiceId: number;
+      status: ExpenseApprovalSummary['status'];
+    }>;
   };
 export type PerUnitBatchPreview = Omit<AutomaticBatchPreview, 'rows'> & {
   /** Phase G.4: send these keys to confirm; one row per charge, grouped by `vendorObligationKey`. */
@@ -1011,6 +1014,8 @@ export interface VendorBoothAssignment {
   } | null;
   /** Market owning the date; absent from backends older than the booth list filters. */
   marketId?: number;
+  /** Phase G.5: the vendor's membership in that market, for links to the market page. */
+  membershipId?: number;
   marketName?: string;
   occurrenceId: number;
   occurrenceStatus?: 'scheduled' | 'cancelled';
@@ -1031,6 +1036,8 @@ export interface VendorBoothAssignment {
     currency: string;
     totalMinor: number;
     paidMinor: number;
+    /** Phase G.5: the latest expense approval request for this invoice (approval-request invoices only). */
+    expenseApproval?: ExpenseApprovalSummary | null;
   }>;
 }
 export interface OperationsCommand {

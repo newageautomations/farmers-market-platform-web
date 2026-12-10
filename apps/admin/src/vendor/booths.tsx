@@ -1,8 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import type {
-  ExpenseApprovalSummary,
-  VendorBoothAssignment,
-} from '@market/api';
+import type { VendorBoothAssignment } from '@market/api';
 import { formatMoney } from '@market/config';
 import { Alert, Badge, EmptyState, Field, MarketMap } from '@market/ui';
 import {
@@ -22,7 +19,7 @@ import { DetailSheet, usePhoneRecords } from '../market/mobile';
 import type { VendorService } from './service';
 import { ReadState, useRead } from './common';
 import { BoothInvoicePayment } from './BoothInvoicePayment';
-import { EXPENSE_APPROVALS_ANCHOR } from './ExpenseApprovals';
+import { expenseApprovalsHref } from './ExpenseApprovals';
 import { expenseApprovalStatusLabels } from '../market/phase14/ExpenseApprovalItems';
 import { MarketsPagination as Pagination } from './MarketsPagination';
 import './booths.css';
@@ -46,18 +43,10 @@ const paymentTones = {
 const DUE_STATUSES = ['OPEN', 'PAST_DUE'];
 const CLOSED_STATUSES = ['VOID', 'CANCELED', 'CANCEL_PENDING'];
 
-/** Phase G.5: `expenseApproval` and `membershipId` are read when the booth list carries them
- * (not yet in the `VendorBoothAssignment` contract). */
-type Invoice = VendorBoothAssignment['invoices'][number] & {
-  expenseApproval?: Pick<ExpenseApprovalSummary, 'status'> | null;
-};
+type Invoice = VendorBoothAssignment['invoices'][number];
 const pendingApproval = (i: Invoice) => i.expenseApproval?.status === 'PENDING';
-const approvalsHref = (a: VendorBoothAssignment) => {
-  const membershipId = (a as { membershipId?: number | string }).membershipId;
-  return membershipId == null
-    ? undefined
-    : `/vendor/markets/${encodeURIComponent(String(membershipId))}#${EXPENSE_APPROVALS_ANCHOR}`;
-};
+const approvalsHref = (a: VendorBoothAssignment) =>
+  a.membershipId == null ? undefined : expenseApprovalsHref(a.membershipId);
 const boothKey = (a: VendorBoothAssignment) =>
   `${a.occurrenceId}:${a.elementId}`;
 const cancelledDate = (a: VendorBoothAssignment) =>
