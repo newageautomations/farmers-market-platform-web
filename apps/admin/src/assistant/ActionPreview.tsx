@@ -1,7 +1,8 @@
-import type { AssistantAction } from '@market/api';
-import { useId, useState } from 'react';
-import { Alert, Badge, Input } from '@market/ui';
+import type { AssistantAction, AssistantRenderedEmail } from '@market/api';
+import { useEffect, useId, useRef, useState } from 'react';
+import { Alert, Badge, Input, Spinner } from '@market/ui';
 import { FarmstandButton } from '@market/ui/farmstand';
+import { SandboxedEmailFrame } from '../email/SandboxedEmailFrame';
 import { RouteLink } from '../vendor/common';
 import { routeId } from './links';
 import { when } from './when';
@@ -69,12 +70,74 @@ function draftProduct(action: AssistantAction) {
   };
 }
 
+/** Loads the rendered email of a pending email template action (`assistantActionEmailPreview`). */
+export type EmailPreviewLoader = (
+  actionId: string,
+) => Promise<AssistantRenderedEmail>;
+
+/**
+ * P13-6: the email an email template action would save or publish, rendered by the server with
+ * sample data. It reuses the campaign Review step's `SandboxedEmailFrame` (sandbox="", srcdoc), so
+ * the HTML never reaches this document. Mounted per action only while it can still be approved;
+ * any refusal shows "Preview unavailable" once, with no retry, and leaves the card working.
+ */
+function EmailPreview({
+  actionId,
+  contentHash,
+  load,
+}: {
+  actionId: string;
+  contentHash: string;
+  load: EmailPreviewLoader;
+}) {
+  // Callers may pass a new loader on each render; only a different action or revision reloads.
+  const loadRef = useRef(load);
+  useEffect(() => {
+    loadRef.current = load;
+  });
+  const key = `${actionId}:${contentHash}`;
+  const [loaded, setLoaded] = useState<{
+    key: string;
+    email: AssistantRenderedEmail | null;
+  } | null>(null);
+  useEffect(() => {
+    let live = true;
+    loadRef.current(actionId).then(
+      (email) => live && setLoaded({ key, email }),
+      () => live && setLoaded({ key, email: null }),
+    );
+    return () => {
+      live = false;
+    };
+  }, [actionId, key]);
+  const current = loaded?.key === key ? loaded : null;
+  if (!current)
+    return (
+      <div className="assistant-email-preview">
+        <Spinner label="Loading email preview" />
+      </div>
+    );
+  if (!current.email)
+    return <p className="assistant-muted">Preview unavailable.</p>;
+  return (
+    <div className="assistant-email-preview">
+      <strong>{current.email.subject}</strong>
+      <SandboxedEmailFrame
+        className="assistant-email-frame"
+        title={`Email preview: ${current.email.subject}`}
+        html={current.email.html}
+      />
+    </div>
+  );
+}
+
 export function ActionPreview({
   action,
   deciding,
   confirmation,
   onDecide,
   onCheck,
+  loadEmailPreview,
 }: {
   action: AssistantAction;
   deciding: string | null;
@@ -85,6 +148,8 @@ export function ActionPreview({
     confirmation?: string,
   ) => void;
   onCheck: (action: AssistantAction) => void;
+  /** P13-6: required to show the rendered email of email template actions. */
+  loadEmailPreview?: EmailPreviewLoader;
 }) {
   const preview = action.preview!;
   const state = states[action.status] ?? {
@@ -103,6 +168,11 @@ export function ActionPreview({
     open && !!action.previewHash && !unchecked && !layoutProposal;
   const closed = unchecked ? null : outcome(action);
   const product = draftProduct(action);
+  // Only while this session can still approve it: decided, expired or consumed actions never load.
+  const email =
+    preview.email && open && !!action.previewHash && !unchecked
+      ? preview.email
+      : null;
   // R4: the server compares the typed text; this check only keeps Approve disabled until it matches.
   const [typed, setTyped] = useState('');
   const confirmId = useId();
@@ -139,6 +209,14 @@ export function ActionPreview({
           </div>
         ))}
       </dl>
+      {email && loadEmailPreview && (
+        <EmailPreview
+          key={action.id}
+          actionId={action.id}
+          contentHash={email.contentHash}
+          load={loadEmailPreview}
+        />
+      )}
       {(unchecked || checking) && (
         <>
           <Alert severity="warning">

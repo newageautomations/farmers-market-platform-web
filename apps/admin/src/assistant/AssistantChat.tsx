@@ -33,7 +33,7 @@ import {
   purchaseStatus,
 } from '../email/EmailCreditPurchases';
 import { RouteLink, useRead } from '../vendor/common';
-import { ActionPreview, type Confirmation } from './ActionPreview';
+import { ActionPreview, type Confirmation, type EmailPreviewLoader } from './ActionPreview';
 import { InvoiceResults, invoiceResults } from './InvoiceResults';
 import { ResultTable, resultTable } from './ResultTable';
 import { guidanceSources } from './links';
@@ -426,6 +426,7 @@ export function ConversationView({
               confirmations={chat.confirmations}
               onDecide={chat.decide}
               onCheck={chat.check}
+              loadEmailPreview={chat.actionEmailPreview}
             />
           ))}
           {sending && (
@@ -674,6 +675,7 @@ function Message({
   confirmations,
   onDecide,
   onCheck,
+  loadEmailPreview,
 }: {
   message: AssistantChatMessage;
   allowed: PageAllowed;
@@ -685,6 +687,7 @@ function Message({
     confirmation?: string,
   ) => void;
   onCheck: (action: AssistantAction) => void;
+  loadEmailPreview?: EmailPreviewLoader;
 }) {
   if (message.role === 'tool') {
     const invoices =
@@ -747,6 +750,7 @@ function Message({
             confirmation={confirmations[message.action.id]}
             onDecide={onDecide}
             onCheck={onCheck}
+            loadEmailPreview={loadEmailPreview}
           />
         )}
       </li>

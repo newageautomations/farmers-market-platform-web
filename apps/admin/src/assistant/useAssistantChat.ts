@@ -476,6 +476,7 @@ export function useAssistantChat(
   };
 
   return {
+    actionEmailPreview: api.actionEmailPreview,
     balance,
     loadBalance,
     needsCredits,

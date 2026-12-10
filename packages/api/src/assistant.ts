@@ -20,6 +20,25 @@ export interface AssistantPreview {
   confirmText?: string | null;
   /** P10/P11: the server-validated layout design plan, applied by the layout editor after approval. */
   layoutPlan?: AssistantLayoutPlan | null;
+  /**
+   * P13-6: present only for email template draft/publish actions. Identifies the template revision
+   * the preview was prepared for; the card loads the rendered email with `actionEmailPreview`.
+   */
+  email?: AssistantPreviewEmail | null;
+}
+export interface AssistantPreviewEmail {
+  templateKey: string;
+  draftRevision: number;
+  contentHash: string;
+}
+/**
+ * A server-rendered email with sample data. `html` starts with its own Content-Security-Policy and
+ * must be shown only in a frame with `sandbox=""` (no scripts, no same-origin access) via srcdoc.
+ */
+export interface AssistantRenderedEmail {
+  subject: string;
+  html: string;
+  text: string;
 }
 /**
  * One editor step of a layout design proposal. Positions and sizes are in feet; the layout editor
@@ -255,7 +274,7 @@ export interface AssistantUsageRecord {
 
 const document = <R, V>(s: string) => parse(s) as TypedDocumentNode<R, V>;
 const action =
-  'id tool status previewHash expiresAt outcomeCode result preview { title effect risk notes confirmText layoutPlan fields { label value } }';
+  'id tool status previewHash expiresAt outcomeCode result preview { title effect risk notes confirmText layoutPlan fields { label value } email { templateKey draftRevision contentHash } }';
 const message = `id seq role text createdAt toolName toolOutcome data action { ${action} }`;
 /** A turn may wait for the model provider; the backend bounds it well below this. */
 const turnTimeoutMs = 150_000;
@@ -443,6 +462,17 @@ export function createAssistantApi(options: TransportOptions) {
           { id },
         )
       ).assistantLayoutReference,
+    /** P13-6: the rendered email of a pending email template action; FORBIDDEN once it is decided. */
+    actionEmailPreview: async (actionId: string) =>
+      (
+        await run<
+          { assistantActionEmailPreview: AssistantRenderedEmail },
+          { actionId: string }
+        >(
+          'query AssistantActionEmailPreview($actionId: String!) { assistantActionEmailPreview(actionId: $actionId) { subject html text } }',
+          { actionId },
+        )
+      ).assistantActionEmailPreview,
     usage: async (conversationId?: string | null) =>
       (
         await run<
