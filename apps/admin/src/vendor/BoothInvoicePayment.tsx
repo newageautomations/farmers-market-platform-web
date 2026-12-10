@@ -294,8 +294,13 @@ export function BoothInvoicePayment({
             await refresh();
             onUpdated();
           }
-          // A payment still processing after Pay settles here.
-          const next = settled(p);
+          // A payment still processing after Pay settles here. A card that
+          // still needs entry was not completed, as after Pay below.
+          const next =
+            settled(p) ??
+            (canEnterPayment(p)
+              ? { kind: 'failure' as const, message: DECLINED, retry: true }
+              : null);
           if (watching.current && next && next.kind !== 'processing') {
             watching.current = false;
             show(next);
@@ -385,9 +390,12 @@ export function BoothInvoicePayment({
     setError('');
     show({ kind: 'processing' });
     let next: Outcome;
+    /** Set once the server has confirmed this attempt, before Stripe sees the card. */
+    let confirmed = false;
     try {
       const p = await api.act(invoiceId, 'CONFIRM', payment.consentPolicy);
       if (!p) throw new Error('No payment');
+      confirmed = true;
       setPayment(p);
       if (canEnterPayment(p)) {
         if (p.id !== payment.id || p.clientSecret !== secret)
@@ -422,12 +430,18 @@ export function BoothInvoicePayment({
         retry: canEnterPayment(verified),
       };
     } catch {
-      next = {
-        kind: 'failure',
-        message:
-          'We are checking the payment result. This invoice remains reserved while the original payment is verified.',
-        retry: false,
-      };
+      // Before the server confirmed, nothing reached Stripe: the vendor can
+      // simply try again. After it, the server may still be verifying the
+      // payment (a recovery sweep can hold the invoice briefly), so keep
+      // checking: the status poll above settles the result.
+      next = confirmed
+        ? { kind: 'processing' }
+        : {
+            kind: 'failure',
+            message:
+              'Your payment was not submitted. Check the invoice and try again.',
+            retry: true,
+          };
     } finally {
       lock.current = false;
       setBusy(false);
