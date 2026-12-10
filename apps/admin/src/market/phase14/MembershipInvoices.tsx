@@ -40,7 +40,7 @@ import {
 import { moneyLabel } from './common';
 import { InvoiceDialog } from './InvoiceDialog';
 import {
-  ExpenseApprovalBadge,
+  ExpenseApprovalListStatus,
   approvalBlocksCollection,
   approvalCollectionText,
 } from './ExpenseApprovalRequest';
@@ -194,8 +194,9 @@ export function MembershipCollectionEligibility({
                     ))}
                     {row.expenseApproval && (
                       <div>
-                        <ExpenseApprovalBadge
-                          status={row.expenseApproval.status}
+                        <ExpenseApprovalListStatus
+                          approval={row.expenseApproval}
+                          timezone={row.timezone}
                         />
                       </div>
                     )}
@@ -428,8 +429,8 @@ export function MembershipInvoices({
                           </StatusBadge>
                           {/* Phase G.5: an approval-request invoice also shows its request status. */}
                           {i.expenseApproval && (
-                            <ExpenseApprovalBadge
-                              status={i.expenseApproval.status}
+                            <ExpenseApprovalListStatus
+                              approval={i.expenseApproval}
                             />
                           )}
                           <FarmstandIcon name="chevron-right" />

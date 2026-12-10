@@ -208,12 +208,16 @@ function CollectionDialog({
   const chosen = ready.filter((row) => selected.has(row.obligationKey));
   const max = overview.data?.maxBatchSize ?? 0;
   // Phase G.5: every approval-request invoice for this date, one row each.
-  const requests = rows.flatMap((row) =>
-    (row.expenseApprovals ?? []).map((request) => ({
-      vendor: row.vendor,
-      request,
-    })),
-  );
+  const requests = [
+    ...new Map(
+      rows.flatMap((row) =>
+        (row.expenseApprovals ?? []).map(
+          (request) =>
+            [request.invoiceId, { vendor: row.vendor, request }] as const,
+        ),
+      ),
+    ).values(),
+  ];
   const occurrenceLabel = `${marketDate(occurrence, true)} · ${marketTime(occurrence)} · Occurrence ${occurrence.id}`;
 
   function toggle(key: string, checked: boolean) {

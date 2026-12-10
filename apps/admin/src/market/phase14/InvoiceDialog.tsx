@@ -210,6 +210,16 @@ export function InvoiceDialog({
     !reserved &&
     outside.approvableMinor > 0 &&
     (i.status === 'DRAFT' || (open && i.paidMinor === 0 && !approvalActive));
+  // A declined, withdrawn or changed request is itself the evidence for asking again; the server preview decides.
+  const canRequestAgain =
+    canManage &&
+    !!collectionApi &&
+    !!approval &&
+    !approvalActive &&
+    open &&
+    i.scope === 'OCCURRENCE_UNITS' &&
+    i.paidMinor === 0 &&
+    !reserved;
   const showOutside =
     perUnitAutomatic &&
     (i.status === 'DRAFT' || open) &&
@@ -379,6 +389,11 @@ export function InvoiceDialog({
                   approval={approval}
                   api={collectionApi}
                   canManage={canManage}
+                  onRequestAgain={
+                    canRequestAgain
+                      ? () => requestApproval('details')
+                      : undefined
+                  }
                   // A withdrawal re-reads the invoice now, so Cancel invoice reflects it.
                   onChanged={() => {
                     onCollection?.();
@@ -412,17 +427,18 @@ export function InvoiceDialog({
                       The vendor’s saved card can’t be charged for items
                       awaiting approval until the vendor owner approves them.
                       {canRequest &&
+                        !approval &&
                         ' Request approval to send them an itemized request; their card is charged when they accept.'}
                     </p>
                   )}
                   {outside.correctionMinor > 0 && <p>{correctionInstruction}</p>}
-                  {canRequest && (
+                  {canRequest && !approval && (
                     <div className="ui-actions">
                       <FarmstandButton
                         variant="secondary"
                         onClick={() => requestApproval('details')}
                       >
-                        {approval ? 'Request approval again' : 'Request approval'}
+                        Request approval
                       </FarmstandButton>
                     </div>
                   )}
@@ -651,7 +667,9 @@ export function InvoiceDialog({
               }}
               onDone={close}
               onRequestApproval={
-                canRequest ? () => requestApproval('collect') : undefined
+                canRequest || canRequestAgain
+                  ? () => requestApproval('collect')
+                  : undefined
               }
             />
           )}
@@ -661,7 +679,11 @@ export function InvoiceDialog({
               invoiceId={i.id}
               reissue={i.status === 'OPEN'}
               mixed={i.status === 'DRAFT' && outside.coveredMinor > 0}
-              continuedAvailable={outside.continuedAvailable}
+              continuedAvailable={
+                outside.continuedAvailable ||
+                // No coverage evidence on an open invoice: let the server preview decide.
+                (i.status === 'OPEN' && !i.lines.some((line) => line.coverage))
+              }
               correctionMinor={outside.correctionMinor}
               currency={outside.currency}
               onBusy={setBusy}

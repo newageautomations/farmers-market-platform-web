@@ -158,6 +158,30 @@ export function ExpenseApprovalBadge({
   );
 }
 
+/**
+ * The request status in invoice lists. A declined request also shows when and
+ * by whom, so the manager knows the vendor saw it.
+ */
+export function ExpenseApprovalListStatus({
+  approval,
+  timezone,
+}: {
+  approval: Pick<ExpenseApprovalSummary, 'status' | 'decidedAt' | 'decidedBy'>;
+  timezone?: string;
+}) {
+  return (
+    <>
+      <ExpenseApprovalBadge status={approval.status} />
+      {approval.status === 'DECLINED' && approval.decidedAt && (
+        <span className="markets-muted">
+          {date(approval.decidedAt, timezone)}
+          {approval.decidedBy ? ` · ${approval.decidedBy}` : ''}
+        </span>
+      )}
+    </>
+  );
+}
+
 const invalidatedLabels: Record<string, string> = {
   INVOICE_CHANGED: 'the invoice was changed',
   UNIT_RELEASED: 'a booth or rental on it was released',
@@ -212,11 +236,14 @@ export function ExpenseApprovalStatusPanel({
   canManage,
   timezone,
   onChanged,
+  onRequestAgain,
 }: {
   approval: ExpenseApprovalSummary;
   api?: MarketOperationsApi;
   canManage: boolean;
   timezone?: string;
+  /** Offered after a declined, withdrawn or changed request; the server preview decides what it covers. */
+  onRequestAgain?: () => void;
   /** Called after a withdrawal reached the server, so the caller re-reads the invoice. */
   onChanged?: () => void;
 }) {
@@ -308,6 +335,13 @@ export function ExpenseApprovalStatusPanel({
             onClick={() => void withdraw()}
           >
             Withdraw request
+          </FarmstandButton>
+        </div>
+      )}
+      {canManage && onRequestAgain && (
+        <div className="ui-actions">
+          <FarmstandButton variant="secondary" onClick={onRequestAgain}>
+            Request approval again
           </FarmstandButton>
         </div>
       )}
@@ -448,7 +482,7 @@ export function ExpenseApprovalRequest({
         outcome={{
           kind: 'success',
           title: 'Approval requested',
-          message: `Invoice ${stage.approval.invoiceId} was issued for these expenses and the vendor owner was asked to approve it. Their saved card is charged ${moneyLabel(stage.approval.snapshot.quote.gross, stage.approval.snapshot.currency)} only when they accept.`,
+          message: `${reissue ? `The vendor owner was asked again to approve invoice ${stage.approval.invoiceId}.` : `Invoice ${stage.approval.invoiceId} was issued for these expenses and the vendor owner was asked to approve it.`} Their saved card is charged ${moneyLabel(stage.approval.snapshot.quote.gross, stage.approval.snapshot.currency)} only when they accept.`,
         }}
         onDone={onDone}
       />
@@ -556,7 +590,7 @@ export function ExpenseApprovalRequest({
               'Also update terms for future dates',
               continuedAvailable
                 ? 'The vendor also receives updated terms from your current prices, so these booths and rentals are covered on future dates.'
-                : 'Custom expenses can only be approved for this date.',
+                : 'Only booth and rental expenses outside the terms can update future terms. Custom expenses are approved for this date only.',
             ],
           ] as const
         ).map(([value, label, hint]) => (
