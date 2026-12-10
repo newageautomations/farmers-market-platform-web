@@ -4,7 +4,7 @@
 
 **Awaiting your manual verification:** everything in §9.
 
-**Not yet done:** migration `1803200000000-ExpenseApprovals` is **not applied** to `vendure_demo_market_ops`. It needs your approval (§6).
+**Migration applied (2026-12-09, with your approval):** `1803200000000-ExpenseApprovals` is applied to `vendure_demo_market_ops`, with no reset or seed. Before it ran, a copy was saved as `vendure_demo_market_ops_pre_g5`. Afterwards the database still has 241 invoices, 91 payments, 35 chargeable units and 67 vendors, the same as before; the new approval table is empty, and drafts 245 and 250 are unchanged.
 
 Spec: [MARKET_OFF_SESSION_PAYMENTS_PHASE_G5_PLAN.md](MARKET_OFF_SESSION_PAYMENTS_PHASE_G5_PLAN.md), approved 2026-12-09 together with your answers and two corrections.
 
