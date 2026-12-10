@@ -526,6 +526,9 @@ const codes: Record<string, ErrorKind> = {
   AUTOMATIC_COLLECTION_DISABLED: 'unavailable',
   // Phase H: an unexpected failure confirming a bulk collection; nothing was reserved or charged.
   AUTOMATIC_COLLECTION_FAILED: 'unavailable',
+  // Phase H: specific reasons a bulk confirmation can now report instead of "preview changed"; messages exist above.
+  INVOICE_ONLINE_PAYMENT_PENDING: 'conflict',
+  INVOICE_NOT_PAYABLE: 'validation',
   AUTOMATIC_BATCH_SELECTION_INVALID: 'validation',
   AUTOMATIC_BATCH_CURRENCY_MISMATCH: 'validation',
   FINANCIAL_RECENT_SIGN_IN_REQUIRED: 'validation',
