@@ -744,7 +744,8 @@ export type Permission =
   /** Grants permission to update TaxRate */
   | 'UpdateTaxRate'
   /** Grants permission to update Zone */
-  | 'UpdateZone';
+  | 'UpdateZone'
+  | 'UseOwnAssistant';
 
 export type ProductFilterParameter = {
   readonly _and?: ReadonlyArray<ProductFilterParameter> | null | undefined;

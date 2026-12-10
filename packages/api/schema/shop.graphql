@@ -539,6 +539,7 @@ enum Permission {
   CancelOwnOrders
   ReadOwnMarketOrders
   ManageOwnMarketTeam
+  UseOwnAssistant
   ReadOwnBilling
   ManageOwnBilling
   ManageBillingCatalog
