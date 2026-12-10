@@ -17,6 +17,11 @@ import type {
 import { useRead } from '../../vendor/common';
 import { MoneyRows } from './InvoiceActions';
 import { moneyLabel } from './common';
+import {
+  approvableLine,
+  correctionInstruction,
+  correctionLine,
+} from './ExpenseApprovalRequest';
 import '../../vendor/loyalty-reward-wizard.css';
 import './booth-invoices.css';
 
@@ -630,6 +635,7 @@ export function AutomaticCollectionReview({
   onDone,
   onUncertain,
   onStep,
+  onRequestApproval,
 }: {
   api: MarketOperationsApi;
   target: AutomaticCollectionTarget;
@@ -647,6 +653,8 @@ export function AutomaticCollectionReview({
   onUncertain?: () => void;
   /** Called with the next stage before it changes, so the dialog can animate its height. */
   onStep?: (stage: string) => void;
+  /** Phase G.5: opens the host's approval request for the draft's items awaiting approval. */
+  onRequestApproval?: () => void;
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
@@ -665,6 +673,18 @@ export function AutomaticCollectionReview({
   const { quote, previewKey } = preview;
   const money = (value: number) => moneyLabel(value, quote.currency);
   const uncovered = preview.uncoveredLines ?? [];
+  // Phase G.5: items needing correction are never approvable; lines without a coverage keep the G.4 grouping.
+  const awaiting = uncovered.filter((line) => !correctionLine(line));
+  const corrections = uncovered.filter(correctionLine);
+  const requestable =
+    !!onRequestApproval &&
+    !!preview.perUnit &&
+    !!preview.invoiceId &&
+    !preview.expenseApproval &&
+    (preview.approvableMinor ??
+      uncovered
+        .filter(approvableLine)
+        .reduce((n, line) => n + line.lineMinor, 0)) > 0;
   const mixed = !!preview.requiresChoice;
 
   async function collect(choice?: AutomaticCollectionChoice) {
@@ -771,12 +791,12 @@ export function AutomaticCollectionReview({
                 ],
               )}
             />
-            {uncovered.length > 0 && (
+            {awaiting.length > 0 && (
               <>
                 <MoneyRows
                   label="Items awaiting approval"
                   title="Awaiting the vendor’s approval"
-                  rows={uncovered.map((line): [string, string] => [
+                  rows={awaiting.map((line): [string, string] => [
                     lineLabel(line),
                     money(line.lineMinor),
                   ])}
@@ -785,7 +805,22 @@ export function AutomaticCollectionReview({
                   These items are outside the vendor’s accepted terms. They are
                   not charged to the card and stay on the vendor’s draft
                   invoice.
+                  {requestable &&
+                    ' Request approval to ask the vendor to approve them; their card is charged when they accept.'}
                 </p>
+              </>
+            )}
+            {corrections.length > 0 && (
+              <>
+                <MoneyRows
+                  label="Items needing correction"
+                  title="Needs correction"
+                  rows={corrections.map((line): [string, string] => [
+                    lineLabel(line),
+                    money(line.lineMinor),
+                  ])}
+                />
+                <p>{correctionInstruction}</p>
               </>
             )}
           </>
@@ -833,6 +868,15 @@ export function AutomaticCollectionReview({
           <FarmstandButton variant="tertiary" disabled={busy} onClick={onBack}>
             Back
           </FarmstandButton>
+          {requestable && (
+            <FarmstandButton
+              variant="secondary"
+              disabled={busy || waiting}
+              onClick={onRequestApproval}
+            >
+              Request approval
+            </FarmstandButton>
+          )}
           {mixed && !!preview.waitPreviewKey && (
             <FarmstandButton
               variant="secondary"

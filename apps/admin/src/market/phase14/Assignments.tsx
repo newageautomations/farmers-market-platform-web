@@ -3,6 +3,7 @@ import {
   layoutSpaceInputs,
   type AppError,
   type BoothInvoice,
+  type CustomExpense,
 } from '@market/api';
 import { MarketDialog as Dialog } from '../presentation';
 import {
@@ -29,6 +30,9 @@ import {
   Card,
   MarketMap,
   ErrorState,
+  Field,
+  Input,
+  Textarea,
   UtilityIcon,
 } from '@market/ui';
 import { boothRateLabel, Control, Entry, moneyLabel } from './common';
@@ -41,7 +45,8 @@ import './booth-dialog.css';
 import { BoothDetailsFields } from './BoothDetailsFields';
 import { useWizardDialogHeight } from '../../WizardProgress';
 import { MinorPriceInput } from '../../PriceInput';
-import { FarmstandIcon } from '@market/ui/farmstand';
+import { FarmstandIcon, FarmstandTable } from '@market/ui/farmstand';
+import { expenseAction } from './ExpenseApprovalRequest';
 import { useRead } from '../../vendor/common';
 import {
   amenityText,
@@ -1600,6 +1605,21 @@ export function AssignmentCard({
           </div>
         </details>
       )}
+      {api &&
+        canBill &&
+        assignment?.verifiedVendorId &&
+        data.paymentArrangement?.arrangement === 'AUTOMATIC_PAYMENTS' &&
+        (billed.some((i) => i.scope === 'OCCURRENCE_UNITS') ||
+          customExpenses(data, assignment.id).length > 0) && (
+          <CustomExpenses
+            key={`custom:${assignment.id}`}
+            assignment={assignment}
+            expenses={customExpenses(data, assignment.id)}
+            currency={pricing?.currency ?? balance.currency}
+            run={run}
+            error={operations.error}
+          />
+        )}
       {api && canBill && assignment?.verifiedVendorId && (
         <ManagerAdditionalCharges
           key={`${assignment.id}:${assignment.revision}`}
@@ -1640,4 +1660,234 @@ function assignmentInvoice(
         (invoicePriority[a.status] ?? 2) - (invoicePriority[b.status] ?? 2) ||
         b.id - a.id,
     )[0];
+}
+
+/** Phase G.5: the ASSIGNMENTS read's active custom expenses for one booth assignment. */
+function customExpenses(data: MarketOperationsData, assignmentId: number) {
+  // `customExpenses` is returned by the ASSIGNMENTS read but not yet typed on MarketOperationsData.
+  return (
+    (data as MarketOperationsData & { customExpenses?: CustomExpense[] })
+      .customExpenses ?? []
+  ).filter((expense) => expense.assignmentId === assignmentId);
+}
+
+/**
+ * Phase G.5: custom expenses on a per-unit vendor's booth assignment under
+ * Automatic payments. Each is a persisted chargeable unit that appears on the
+ * vendor's draft invoice and always needs the vendor's one-time approval. The
+ * legacy additional-charge dialog cannot be reused: it rejects per-unit terms.
+ */
+function CustomExpenses({
+  assignment,
+  expenses,
+  currency,
+  run,
+  error,
+}: {
+  assignment: SpaceAssignment;
+  expenses: CustomExpense[];
+  currency: string;
+  run: Run;
+  error?: AppError | null;
+}) {
+  const [adding, setAdding] = useState(false);
+  const [description, setDescription] = useState('');
+  const [amountMinor, setAmountMinor] = useState(0);
+  const [reason, setReason] = useState('');
+  const [invalid, setInvalid] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState<'add' | 'remove' | null>(null);
+  const lock = useRef(false);
+  const formId = `custom-expense-${assignment.id}`;
+  async function send(
+    action: 'ADD_CUSTOM_EXPENSE' | 'REMOVE_CUSTOM_EXPENSE',
+    data: Record<string, unknown>,
+  ) {
+    if (lock.current) return false;
+    lock.current = true;
+    setBusy(true);
+    setFailed(null);
+    let result: unknown;
+    try {
+      result = await run({ action: expenseAction(action), data });
+    } finally {
+      lock.current = false;
+      setBusy(false);
+    }
+    if (!result) setFailed(action === 'ADD_CUSTOM_EXPENSE' ? 'add' : 'remove');
+    return !!result;
+  }
+  async function add() {
+    const text = description.trim(),
+      why = reason.trim();
+    if (text.length < 3 || text.length > 120)
+      return setInvalid('Enter a description of 3 to 120 characters.');
+    if (!(amountMinor > 0)) return setInvalid('Enter an amount above zero.');
+    if (why.length < 5)
+      return setInvalid('Enter a reason of at least 5 characters.');
+    setInvalid('');
+    if (
+      await send('ADD_CUSTOM_EXPENSE', {
+        assignmentId: assignment.id,
+        description: text,
+        amountMinor,
+        reason: why,
+      })
+    ) {
+      setAdding(false);
+      setDescription('');
+      setAmountMinor(0);
+      setReason('');
+    }
+  }
+  const failure = (kind: typeof failed) =>
+    failed === kind && error ? (
+      <Alert severity="error">{error.message}</Alert>
+    ) : null;
+  return (
+    <section
+      className="assignment-rentals"
+      aria-labelledby={`${formId}-title`}
+    >
+      <h3 id={`${formId}-title`}>Custom expenses</h3>
+      <p>
+        Custom expenses go on the vendor’s draft invoice for this market date.
+        Under Automatic payments they are outside the vendor’s accepted terms,
+        so the vendor owner must approve each one before their card is charged:
+        request approval from the draft invoice.
+      </p>
+      {expenses.length > 0 ? (
+        <FarmstandTable
+          label={`Custom expenses for booth ${assignment.spaceSnapshot.label}`}
+          headings={['Expense', 'Amount', 'Invoice', 'Actions']}
+        >
+          {expenses.map((expense) => (
+            <tr key={expense.unitId}>
+              <th scope="row">
+                {expense.description}
+                {expense.reason && (
+                  <span className="markets-muted"> · {expense.reason}</span>
+                )}
+              </th>
+              <td>{moneyLabel(expense.amountMinor, expense.currency)}</td>
+              <td>
+                {expense.invoiceId
+                  ? `Invoice ${expense.invoiceId}`
+                  : 'Draft invoice'}
+              </td>
+              <td>
+                {expense.invoiceId ? (
+                  <span className="markets-muted">
+                    On an issued invoice; adjust or cancel it instead
+                  </span>
+                ) : (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="compact"
+                    disabled={busy}
+                    onClick={() =>
+                      void send('REMOVE_CUSTOM_EXPENSE', {
+                        unitId: expense.unitId,
+                      })
+                    }
+                  >
+                    Remove {expense.description}
+                  </Button>
+                )}
+              </td>
+            </tr>
+          ))}
+        </FarmstandTable>
+      ) : (
+        <p className="assignment-rentals-none">No custom expenses.</p>
+      )}
+      {failure('remove')}
+      <Button
+        type="button"
+        variant="secondary"
+        size="compact"
+        disabled={busy}
+        onClick={() => {
+          setFailed(null);
+          setInvalid('');
+          setAdding(true);
+        }}
+      >
+        Add custom expense
+      </Button>
+      <Dialog
+        open={adding}
+        title="Add custom expense"
+        size="standard"
+        className="farmstand-controls"
+        busy={busy}
+        onClose={() => setAdding(false)}
+        actions={
+          <>
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={busy}
+              onClick={() => setAdding(false)}
+            >
+              Cancel
+            </Button>
+            <Button type="submit" form={formId} variant="primary" disabled={busy}>
+              Add custom expense
+            </Button>
+          </>
+        }
+      >
+        <form
+          id={formId}
+          onSubmit={(event) => {
+            event.preventDefault();
+            void add();
+          }}
+        >
+          <p>
+            For {assignment.businessSnapshot.businessName}, booth{' '}
+            {assignment.spaceSnapshot.label}. The vendor owner must approve it
+            before their saved card is charged.
+          </p>
+          <Field id={`${formId}-description`} label="Description">
+            <Input
+              id={`${formId}-description`}
+              required
+              minLength={3}
+              maxLength={120}
+              value={description}
+              disabled={busy}
+              onChange={(event) => setDescription(event.target.value)}
+            />
+          </Field>
+          <Control label="Amount">
+            {(id) => (
+              <MinorPriceInput
+                id={id}
+                currency={currency}
+                valueMinor={amountMinor}
+                disabled={busy}
+                onMinorChange={setAmountMinor}
+              />
+            )}
+          </Control>
+          <Field id={`${formId}-reason`} label="Reason shown to the vendor">
+            <Textarea
+              id={`${formId}-reason`}
+              required
+              minLength={5}
+              maxLength={1000}
+              value={reason}
+              disabled={busy}
+              onChange={(event) => setReason(event.target.value)}
+            />
+          </Field>
+          {invalid && <Alert severity="error">{invalid}</Alert>}
+          {failure('add')}
+        </form>
+      </Dialog>
+    </section>
+  );
 }
