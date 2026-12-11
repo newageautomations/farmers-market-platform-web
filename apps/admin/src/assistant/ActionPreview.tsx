@@ -23,6 +23,7 @@ const states: Record<
 > = {
   pending: { label: 'Waiting for approval', tone: 'info' },
   executing: { label: 'Processing', tone: 'info' },
+  queued: { label: 'Queued', tone: 'info' },
   uncertain: { label: 'Needs reconciliation', tone: 'warning' },
   expired: { label: 'Expired', tone: 'neutral' },
   succeeded: { label: 'Approved', tone: 'success' },
