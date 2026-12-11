@@ -25,6 +25,31 @@ export interface AssistantPreview {
    * the preview was prepared for; the card loads the rendered email with `actionEmailPreview`.
    */
   email?: AssistantPreviewEmail | null;
+  /**
+   * P13-7: present for team grant, preset and ceiling changes (not revoke). Raw permission codes,
+   * sorted; the card labels and groups them like the Team page. Part of the hashed preview.
+   */
+  teamChange?: AssistantPreviewTeamChange | null;
+}
+/** P13-7: the structured diff of one team member change. */
+export interface AssistantPreviewTeamChange {
+  /** Display name, the same text as `confirmText`. */
+  employee: string;
+  roleBefore: string;
+  roleAfter: string;
+  added: string[];
+  removed: string[];
+  /** Number of grants kept. */
+  unchanged: number;
+  /** 'none' | 'kept' | 'cleared' | 'set'. */
+  ceilingEffect: string;
+  /** 'set' only. */
+  ceilingAdded: string[];
+  ceilingRemoved: string[];
+  /** Owner only: the ceiling after the change for 'kept' and 'set'; empty with 'set' delegates nothing. */
+  ceilingAfter: string[];
+  /** 'granted' | 'removed', or null when UseOwnAssistant does not change. */
+  assistantAccess?: string | null;
 }
 export interface AssistantPreviewEmail {
   templateKey: string;
@@ -274,7 +299,7 @@ export interface AssistantUsageRecord {
 
 const document = <R, V>(s: string) => parse(s) as TypedDocumentNode<R, V>;
 const action =
-  'id tool status previewHash expiresAt outcomeCode result preview { title effect risk notes confirmText layoutPlan fields { label value } email { templateKey draftRevision contentHash } }';
+  'id tool status previewHash expiresAt outcomeCode result preview { title effect risk notes confirmText layoutPlan fields { label value } email { templateKey draftRevision contentHash } teamChange { employee roleBefore roleAfter added removed unchanged ceilingEffect ceilingAdded ceilingRemoved ceilingAfter assistantAccess } }';
 const message = `id seq role text createdAt toolName toolOutcome data action { ${action} }`;
 /** A turn may wait for the model provider; the backend bounds it well below this. */
 const turnTimeoutMs = 150_000;

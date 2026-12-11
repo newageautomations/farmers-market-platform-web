@@ -33,6 +33,7 @@ The developer asked for a modern chat look in the AI assistant (`apps/admin/src/
   - The status is one `role="status"` line; the visual layers are `aria-hidden`.
 
   Why new: `packages/ui` has `Spinner` (a `.progress` line) and `Badge`, and the admin app has `CollectionPill` (a `Badge` for collection states). None has a phase/elapsed layout or a processing-to-complete morph.
+- **Team-change card (P13-7, `team-change.tsx`).** When a preview carries `teamChange`, `ActionPreview` shows the employee, role, added and removed permissions, the unchanged count and the delegation ceiling in place of its generic fields; its title, notes, typed confirmation and buttons are unchanged. It extends `ActionPreview` like `layout-proposal.tsx` and reuses the Team page's permission labels and sections from `apps/admin/src/team/permission-labels.ts`, the `.assistant-facts` rows, `Badge` and the `.assistant-records` disclosure. It adds no new primitive.
 
 ## Market expense approvals (Phase G.5 and G.5.1), December 9, 2026
 

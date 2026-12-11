@@ -31,35 +31,12 @@ import {
 } from '@market/ui/farmstand';
 import { replayCheck } from '../notifications/NotificationPreferences';
 import { canReadTeam } from './service';
+import { assistantAccess, group, label, roleLabel } from './permission-labels';
 import '@market/ui/farmstand.css';
 import '../vendor/order-detail.css';
 import '../notifications/notification-preferences.css';
 import './team.css';
 
-const label = (value: string) =>
-  value
-    .replace(
-      /^(ReadOwn|ManageOwn|ConfigureOwn|RequestOwn|OperateOwn|Manage)/,
-      '$1 ',
-    )
-    .replace(/([a-z])([A-Z])/g, '$1 $2')
-    .replace(/Own /g, '')
-    .replace(/\bCRM\b/g, 'customer relationships')
-    .replace(/\bPos\b/g, 'point of sale');
-/** Owner-only grant (owner decision 2026-12-10); never part of a delegation ceiling. */
-const assistantAccess = 'UseOwnAssistant';
-const roleLabel = (value: string) =>
-  value.charAt(0).toUpperCase() + value.slice(1);
-const group = (value: string) =>
-  /Billing|Finance|Refund|Payment|Coupon/.test(value)
-    ? 'Payments and billing'
-    : /Catalog|Inventory|Orders|Pos/.test(value)
-      ? 'Products and orders'
-      : /Documents|Communications|Marketing|CRM|Analytics/.test(value)
-        ? 'Documents and relationships'
-        : /Team|Membership|Identity|Storefront|Assistant/.test(value)
-          ? 'Business and team'
-          : 'Market operations';
 const date = (value: string) => new Date(value).toLocaleString();
 function expiresIn(value: string) {
   const minutes = Math.floor((new Date(value).getTime() - Date.now()) / 60000);

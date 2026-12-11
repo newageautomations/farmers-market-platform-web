@@ -11,6 +11,12 @@ import {
   layoutPlan,
   layoutProposalTool,
 } from './layout-proposal';
+import {
+  TeamChangeFacts,
+  teamChangeOf,
+  teamPage,
+  teamTool,
+} from './team-change';
 
 /**
  * Server-generated preview of one prepared action. New composition: no existing
@@ -169,6 +175,8 @@ export function ActionPreview({
     open && !!action.previewHash && !unchecked && !layoutProposal;
   const closed = unchecked ? null : outcome(action);
   const product = draftProduct(action);
+  const teamChange = teamChangeOf(action);
+  const team = teamTool(action.tool) ? teamPage() : null;
   // Only while this session can still approve it: decided, expired or consumed actions never load.
   const email =
     preview.email && open && !!action.previewHash && !unchecked
@@ -202,14 +210,18 @@ export function ActionPreview({
           {preview.notes.join(' ')}
         </Alert>
       )}
-      <dl className="assistant-facts">
-        {preview.fields.map((field) => (
-          <div key={field.label}>
-            <dt>{field.label}</dt>
-            <dd>{field.value || '—'}</dd>
-          </div>
-        ))}
-      </dl>
+      {teamChange ? (
+        <TeamChangeFacts change={teamChange} />
+      ) : (
+        <dl className="assistant-facts">
+          {preview.fields.map((field) => (
+            <div key={field.label}>
+              <dt>{field.label}</dt>
+              <dd>{field.value || '—'}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
       {email && loadEmailPreview && (
         <EmailPreview
           key={action.id}
@@ -232,6 +244,8 @@ export function ActionPreview({
               </RouteLink>
             ) : action.tool === 'vendor.product.createDraft' ? (
               <RouteLink to="/vendor/products">Open Products</RouteLink>
+            ) : team ? (
+              <RouteLink to={team}>Open Team</RouteLink>
             ) : null}
             <FarmstandButton
               variant="primary"
@@ -328,6 +342,11 @@ export function ActionPreview({
           <RouteLink to="/market/finances/invoices">
             Open Booth invoices
           </RouteLink>
+        </div>
+      )}
+      {action.status === 'succeeded' && team && (
+        <div className="assistant-link-row">
+          <RouteLink to={team}>Open Team</RouteLink>
         </div>
       )}
       {product && (
