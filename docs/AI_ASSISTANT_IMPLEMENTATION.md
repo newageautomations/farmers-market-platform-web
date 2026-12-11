@@ -3924,12 +3924,83 @@ Restart all four terminals (serve, worker, admin, storefront), with `$env:DEMO_E
 | R. Campaign design | Passed. |
 | S. Image (optional) | Not run. The owner accepted leaving it untested; a saved draft that keeps a real image and the image policy with a real asset origin remain unverified. |
 
+## Seventh batch (P13-8a): queued market-date generation
+
+Implemented 2026-12-10 on branch `ai-assistant/p13-8-dispatch` (API, plus one web label), from `main` after P13-6 merged. P13-8 is split: 8a (this section) and 8b (notice previews for revising, cancelling and publishing, plus the native vendor cancellation email fix; not started).
+
+### Owner decisions (2026-12-10)
+
+| Decision | Result |
+| --- | --- |
+| Where the schedule check applies | Only to jobs the Assistant queues. Native Generate keeps today's behaviour (the job uses the schedule current when it runs). |
+| Notices for revise and cancel (8b) | Show the notice, its timing and current counts, marked as resolved at send time. No change to native communications code. |
+| Public publication that sends the opportunity email (8b) | Allowed, with the same preview. |
+| Native vendor cancellation email | Fix it in P13-8 (8b), and correct the native cancel dialog that says no one is notified. Verified cause: `OccurrenceService.cancel` sets every participation to `cancelled` before the event is consumed, and the vendor audience (`src/communication-operational-projections.ts:441`) requires `confirmed`. The in-app `vendor.market.cancelled` notice is not affected (`inbox-projector.ts:745`). |
+| Combined accept and assign (`ACCEPT_ASSIGN`) | Not applicable. The native review screen sends the decision and the date decisions as separate commands (`ApplicationReview.tsx`), the Assistant has both tools, and the review card already names the applicant who gets the notice. |
+
+Design choices recorded with the decisions: no new table or migration (the Assistant action record carries the reservation, as refunds do); the range is capped by the native generation horizon (`MARKET_GENERATION_HORIZON_DAYS`, default 90).
+
+### Tools and behaviour
+
+| Tool | Risk | Behaviour |
+| --- | --- | --- |
+| `market.occurrences.queueGeneration` | R3 | Same permission as the native `enqueueMarketOccurrenceGeneration` (`ManageOwnMarketSchedule`). Input `from`, `through`, optional `scheduleIds`. The preview shows the market, range, matching dates (new and kept), first and last date and a count per schedule; no per-date list. The approval binds the market version, the schedule version and a hash of every matching generation key. Refuses 0 dates, unknown schedules and the native range errors; range errors name today's date and the last allowed date. The tool is chosen by the number of matching dates (more than 30), not by wording; for 30 or fewer it is used only when the person asks for the work to run in the background. |
+| `market.occurrences.generate` | R3 | Direct generation of up to 30 dates in the approval transaction. Since the first QA pass it refuses more than 30 dates with the count and names `queueGeneration` (instead of asking the model to split the range), and range errors name today's date and the last allowed date. |
+| `market.settings.read` | R0 | Since the first QA pass it also returns `generation`: today's date in the market time zone, the last date dates can be created through, and the horizon in days. |
+| `market.occurrenceGeneration.read` | R0 | `jobId` is now optional. Without it, lists the person's five most recent Assistant-queued requests in this market with job IDs and status, because the model does not see the approval result. |
+
+- **Approval to job.** The approval commits the action record as `JOB_RESERVED` with the job payload (kept server-side). After commit, one claim transaction locks the record (`FOR UPDATE SKIP LOCKED`), queues the job with `ctx: tx` (the SQL job queue writes the job row in that transaction) and marks it `JOB_QUEUED` with the job ID. A per-minute task, `assistant-queued-job-recovery`, claims reservations older than 30 seconds and settles queued records from the job outcome (`SUCCEEDED`, `STALE`, `JOB_FAILED`, `JOB_UNAVAILABLE`). Double execution creates no duplicate dates (market lock and unique generation key).
+- **Worker.** Assistant payloads carry `assistantActionId`, `enforceRecurrenceVersion`, `requestedMarketVersion` and `scheduleIds`. Under the market lock and after re-authorizing the approving person, the worker compares the schedule version and the market version. The market version changes on any market settings save (name, status, time zone, venue, pickup instructions, policies), which is stricter than the owner's schedule-only decision; it was added so a job never creates dates with a different time zone, venue or pickup instructions than the card showed. A change completes the job with no dates and no retry; status reads `FAILED` with `SCHEDULE_CHANGED`. Native payloads, processing and failure-event keys are unchanged.
+- **Card.** `JOB_RESERVED` shows as Processing and `JOB_QUEUED` as **Queued** (new label in `ActionPreview.tsx`); the approval message reads "Approved and queued: ... Job N."
+- **Demo worker.** The persistent demo worker runs only listed queues (`scripts/market-operations-demo/run.ts`). The list now always includes `farmers-market-occurrence-generation`. Nothing queues generation automatically and no native screen uses the native enqueue mutation, so the queue holds only generation a manager approved.
+- **Known limits.** The sweep has no user session, so it relies on the worker's re-authorization of the approving person. It pauses while the Assistant is switched off. The executor selects the mode by tool name; the contract's transaction union is unchanged.
+
+### Files
+
+- API: `src/plugins/farmers-market/services/occurrence-generation.service.ts` (expected versions, `OccurrenceGenerationScheduleChanged`), `occurrence-generation-worker.service.ts` (`enqueueApproved`, `approvedOutcome`, stale status, Assistant branch in `execute`), `src/plugins/assistant/domains/manager-scheduling.ts` (new tool, read listing), `tool-executor.ts` (reservation, claim, `recoverQueuedJobs`), `runtime.ts` (status, reconcile, message), `assistant.plugin.ts` (scheduled task), new `test/assistant/p13-8-generation.ts`, `package.json` (`test:assistant-p13-8`), `scripts/market-operations-demo/run.ts` (demo worker queue). `occurrence-generation.service.ts` also gains `generationWindow`.
+- Web: `apps/admin/src/assistant/ActionPreview.tsx` (Queued label); this record and the roadmap row `manager-schedule.occurrences-generate`.
+
+### Verification (2026-12-10)
+
+- API: `tsc` (app and `test/assistant`) clean; `npm run build:local` passes (the build's `src/gql` line-ending rewrite was restored).
+- `npm run test:assistant-p13-8`: **8 sections pass** on a guarded disposable database: contract and native `@Allow` parity through GraphQL (owner, schedule employee, occurrences-only employee, reader) and Assistant-access refusal; bounded preview of more than 30 dates and the 0-date, horizon and unknown-schedule refusals; schedule edit before approval is STALE with no job; reserve then exactly one job, replay refused, job ID found through the read tool; lost enqueue rolls back with no job row and two concurrent sweeps queue it once; post-commit step and sweep with one owner; schedule edit after approval ends the job STALE with zero dates and one attempt, while the queued and `scheduleIds` jobs create exactly the previewed keys and a native enqueue keeps its payload and completes; sweep settles SUCCEEDED and STALE, the card shows STALE, duplicate execution creates nothing, and a market-settings change alone stops an Assistant job.
+- `npm run test:assistant-register`: only the 7 known market-payments mismatches (after adding the new tool to the roadmap row).
+- After the first QA pass (tool choice by count, date window, demo worker queue): `tsc` clean, `npm run build:local` passes, `test:assistant-p13-8` passes 8 sections, register shows the same 7 mismatches. No new tests were added for the refusal wording.
+- **Not covered automatically:** the scheduled task firing in a running server or worker (its registration is asserted and the sweep is tested directly), and a non-SQL job queue.
+
+### Owner QA results, first pass (2026-12-10)
+
+- **T.** The queue card appeared and was approved.
+- **U. Blocked.** The card stayed Queued. The job (289685) sat pending with no attempts because the persistent demo worker runs only listed queues and generation was not listed. The recovery task ran every minute and correctly left the record queued. Fixed in the demo runner; not a product defect.
+- **V. Passed.**
+- **W. Not as intended.** The Assistant did not know today's date, invented a one-year limit and offered to split the range. Fixed: `market.settings.read` returns today's date and the last allowed date, and range refusals name both.
+- **Owner feedback.** People say "create market dates through X", not "background generation". Fixed: the tool is chosen by the number of matching dates.
+
+### Owner manual QA (P13-8a, second pass)
+
+Restart `serve` and `worker` from the P13-8 worktree (`P:\coding\worktrees\ai-assistant\farmers-market-platform-web`, same commands as before). Reload the admin page. Sign in as `assistant-p08-owner@test.invalid`, choose **P08 Market paid** and open the Assistant. First set the Saturday schedule's end time back to 12:00 on the native schedule page (V left it at 12:01). Within about a minute of the worker restart, the first-pass card settles as not run because the schedule changed after its approval; that is expected.
+
+| Check | Prompt and action | Expected result |
+| --- | --- | --- |
+| U. Queued run | "Create market dates from January 21 through February 20, 2027, in the background." Approve, wait about a minute, then ask "How is my date generation going?" and reload the page. | A queue card with 5 dates (first 2027-01-23, last 2027-02-20). After approval the card shows **Queued**. The reply says the job completed. `/market/occurrences` shows the new Saturdays. After the reload the card shows **Approved**. |
+| W. Too far ahead | "Create market dates through December 31, 2027." | The Assistant says dates can be created only through 2027-03-10 (90 days from today, 2026-12-10, in market time) and offers that range. No card for 2027-12-31. |
+| X. Plain wording, 30 or fewer | "Add market dates through March 10." | A direct card listing each Saturday through 2027-03-06, with dates that already exist marked kept. Reject it or approve it. |
+| Y. Plain wording, more than 30 (optional) | Add two more weekly days to the market (for example Wednesday and Sunday) on the native schedule page. Ask "Create market dates through March 10." Reject the card, then delete the two schedules. | A queue card (not a per-date list) with more than 30 dates and three schedule lines. Rejecting creates nothing. |
+
+### Owner QA results, second pass (2026-12-10)
+
+- **X passed** with the owner's own wording ("Create market dates from Jan 21 to Feb 20"): the direct card, 5 dates created on approval.
+- **U passed** on the range 2027-02-21 to 2027-03-10 (the first-pass range already had its dates): Queued after approval, the job completed, the card settled to Approved.
+- **W passed:** the Assistant named the last allowed date and offered that range; no card.
+- **Y** (optional) was not run.
+- **Owner note.** The queued path is a rare edge case: with the 90-day horizon, more than 30 dates needs three or more market days a week. The owner chose to keep it because it was nearly finished.
+
 ## Prerequisites and blockers
 
 - **Deferred by owner decision D33 (2026-12-05):** all POS AI work, including the POS catalog import (provider snapshot binding) and POS refund (attestation and reservation before provider I/O) prerequisites. They are recorded, not pursued, until the owner reauthorizes POS.
 - **Resolved blocker:** team invitation resend/cancel (delivery fence), implemented in P13-5 (2026-12-09).
+- **Resolved prerequisite:** queued occurrence generation (atomic approval-to-job receipt and schedule-version check), implemented in P13-8a (2026-12-10).
 - **Further prerequisites:**
-  - Queued occurrence generation: atomic approval-to-job receipt.
   - Reschedule, cancellation and opportunity notices: frozen audience projection.
   - Market actions on vendor-owned configuration: vendor authority.
   - Payment-account OAuth and CSV export download: provider and file handoffs.
@@ -3948,11 +4019,13 @@ Restart all four terminals (serve, worker, admin, storefront), with `$env:DEMO_E
 
 P13-4 passed owner QA on 2026-12-09. P13-5 and P13-5b passed owner QA on 2026-12-10 (A2 and I accepted as they are) and are merged. P13-6a (campaign sending for both workspaces, mailing-address removal) passed owner QA on 2026-12-10; see [P13-6a](#sixth-batch-p13-6a-campaign-sending-for-both-workspaces-and-mailing-address-removal).
 
-P13-6b (template and campaign-design editing with a rendered preview) passed owner QA on 2026-12-10 (O to R; the optional image check S was not run); see [P13-6b](#sixth-batch-p13-6b-template-and-campaign-design-editing-with-a-rendered-preview). After it, P13-6 has no remaining automated gaps; the business-wide design and HTML-mode editing stay native by owner decision. P13-7 keeps custom team grants and delegation ceilings and needs owner input; its POS coupon pricing part is deferred (D33).
+P13-6b (template and campaign-design editing with a rendered preview) passed owner QA on 2026-12-10 (O to R; the optional image check S was not run), and P13-6 is merged to `main`. The business-wide design and HTML-mode editing stay native by owner decision.
+
+P13-8a (queued market-date generation) passed owner QA on 2026-12-10 (U, W and X; Y not run); see [P13-8a](#seventh-batch-p13-8a-queued-market-date-generation). Next is P13-8b: notice previews for revising, cancelling and publishing, plus the native vendor cancellation email fix. P13-7 keeps custom team grants and delegation ceilings and needs owner input; its POS coupon pricing part is deferred (D33).
 
 ## Prioritized gap inventory
 
-Every unresolved row with a gap record (33 rows after P13-6a, which closed the campaign-send gap and narrowed the sender gap to human-only steps; the 12 deferred P09 rows and the 7 POS rows deferred by D33 are omitted). P13-5 closed the market team read, market invitation and invitation resend/cancel gaps and narrowed the team-change gap to custom grants. P13-4 closed the vendor QuickBooks read and payment-account readiness gaps. The five POS gaps (integration read, configuration, catalog import, coupon pricing on drafts, in-person refund) are deferred and keep their gap records in the register with priority D. P13-2 closed the email overview and campaign gaps and narrowed the audience and sender gaps. P13-3 closed the five layout gaps (rows removed below). Priorities follow the assignment:
+Every unresolved row with a gap record (32 rows after P13-8a, which closed the queued-generation gap; P13-6a closed the campaign-send gap and narrowed the sender gap to human-only steps; the 12 deferred P09 rows and the 7 POS rows deferred by D33 are omitted). P13-5 closed the market team read, market invitation and invitation resend/cancel gaps and narrowed the team-change gap to custom grants. P13-4 closed the vendor QuickBooks read and payment-account readiness gaps. The five POS gaps (integration read, configuration, catalog import, coupon pricing on drafts, in-person refund) are deferred and keep their gap records in the register with priority D. P13-2 closed the email overview and campaign gaps and narrowed the audience and sender gaps. P13-3 closed the five layout gaps (rows removed below). Priorities follow the assignment:
 
 - **A, safe functional parity:** supported native functionality that existing authorization and approvals can expose, preferring bounded reads, drafts and projections.
 - **B, consequential workflow completion:** communication, financial, publication or operational side effects that need accurate previews, durable idempotency and stronger qualification.
@@ -3965,7 +4038,6 @@ Every unresolved row with a gap record (33 rows after P13-6a, which closed the c
 | B | `manager-apps.app-forms` Create, edit, clone, publish, retire, archive application forms | /market/applications | Partially implemented: 9 tool(s) | Publication that opens a new public window (opportunity notice). | Opportunity audience resolves at dispatch. | marketOperationsCommand PUBLISH_APPLICATION | R3 | Frozen audience projection. | High | P13-8 Dispatch and jobs | No |
 | B | `manager-apps.app-review` Review application (approve/decline), accept and assign | /market/application-submissions/:id | Partially implemented: 1 tool(s) | Combined accept-and-assign (ACCEPT_ASSIGN); recipient-level automatic notices. | Covered by separate review and assignment tools; notices resolve at dispatch. | marketOperationsCommand | R3 | Frozen audience projection. | Medium | P13-8 Dispatch and jobs | No |
 | B | `manager-schedule.occurrence-revise-cancel` Revise or cancel a market date | /market/occurrences/:id | Partially implemented: 2 tool(s) | Per-recipient preview of reschedule and cancellation notices. | Automation audiences resolve at dispatch. | reviseMarketOccurrence/cancelMarketOccurrence | R4 | Frozen audience projection. | High | P13-8 Dispatch and jobs | No |
-| B | `manager-schedule.occurrences-generate` Generate dates for a range (sync or queued) | /market/occurrences/generate | Partially implemented: 1 tool(s) | Queued generation beyond 30 dates. | queue.add commits outside the approval transaction; worker does not compare the approved recurrence version. | enqueueMarketOccurrenceGeneration | R3 | Atomic approval-to-job receipt and requestedRecurrenceVersion check. | Medium | P13-8 Dispatch and jobs | No |
 | B | `manager-vendors.website-messages` Read market website messages and mark read | /market/contact-submissions | Partially implemented: 2 tool(s) | Private contact details, responses and deletion. | Privacy: contact details stay in the native inbox; replies are personal. | Market contact submissions | R2 | Owner decision on contact disclosure and reply drafting. | Medium | Owner acceptance | Yes |
 | B | `shared-account.email-templates` Edit templates and campaign designs; preview; publish; reset; send test; upload image | /vendor/email/templates, /market/email/templates | Partially implemented: 6 tool(s), vendor and market | Business-wide design and HTML-mode editing (native by owner decision); send test; image upload. | Owner decision (visual sections only); test send is a communication; upload is a file. | EmailTemplateService | R3 | Owner decision to widen the scope; test delivery stays human. | Medium | P13-6 Consequential email | Yes |
 | B | `shared-account.team-change` Change an employee's role/permissions or revoke them | /vendor/team, /market/team | Partially implemented: 2 tool(s), vendor and market | Custom grants and owner-only delegation ceilings (vendor and market). | Preset and revoke only. | BusinessTeamService.change | R4 | Grant-level preview of each permission and delegation ceiling. | Medium | P13-7 Custom team grants | Yes |
