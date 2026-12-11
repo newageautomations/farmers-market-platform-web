@@ -2373,6 +2373,8 @@ The original market invoice tool remains registered.
 | `account.team.read` | R0 | `shared-account.team-read` |
 | `account.team.invite` | R4 | `shared-account.team-invite` |
 | `account.team.setPreset` | R4 | `shared-account.team-change` |
+| `account.team.setGrants` | R4 | `shared-account.team-change` |
+| `account.team.setCeiling` | R4 | `shared-account.team-change` |
 | `account.inbox.update` | R1 | `shared-account.notifications-inbox` |
 | `account.inbox.purge` | R4 | `shared-account.notifications-inbox` |
 | `account.team.revoke` | R4 | `shared-account.team-change` |
@@ -2486,7 +2488,7 @@ Automatically verified rows still need owner QA. A partial row names its remaini
 | `shared-account.team-read` | Implemented and awaiting owner QA | Read vendor team, delegation presets and invitation status. No invitation tokens or private contact lists are returned. |
 | `shared-account.team-invite` | Implemented and automatically verified | One invitation with typed recipient email and exact preset. Current native delegation rules apply. A single approval commits the invitation once. The existing worker sends it, and the recipient accepts personally. |
 | `shared-account.team-invite-manage` | Unresolved execution blocker | EmployeeInvitationsService.update and deliverPending share the invitation delivery fence. Add a fence-first approval and authority revalidation hook before team/membership locks. Race-test native active delivery against both resend and cancel. |
-| `shared-account.team-change` | Partially implemented | Preset changes and revocation both use one typed employee confirmation and current native delegation checks. Custom grants and owner-only delegation ceilings remain on Team. |
+| `shared-account.team-change` | Implemented and verified | P13-7: custom grants (`account.team.setGrants`) and owner-only delegation ceilings (`account.team.setCeiling`) with a grouped team-change card; presets and revocation as before. |
 | `shared-account.employee-accept` | Secure human-operated handoff | Invitee token flow. |
 | `shared-account.notifications-inbox` | Implemented and automatically verified | Read, mark, star, trash and restore vendor notifications. Permanent deletion requires one typed notification number and reuses the native Trash-only tombstone and recipient checks. |
 | `shared-account.email-overview` | Implemented and awaiting owner QA | Read aggregate delivery metrics and bounded status history without recipients or message bodies. |
@@ -4051,6 +4053,106 @@ The owner reported that A to E all passed. For B the owner turned on a "Market d
 - `manager-apps.app-forms` stays *awaiting specific owner QA*: the `publishPublic` opportunity email card was exercised only by `test:assistant-p13-8b`.
 - The native vendor cancellation email fix is verified by the automated suite only.
 
+## Ninth batch (P13-7): custom team grants and delegation ceilings
+
+Implemented 2026-12-10 on branch `ai-assistant/p13-7-team-grants` in both repositories, cut from `main` after the Assistant chat redesign. Plan and owner decisions: [AI_ASSISTANT_P13_7_PLAN.md](AI_ASSISTANT_P13_7_PLAN.md) (approved as recommended). P13 stays in progress, P09 stays deferred, and the P12 release gates stay open. Full parity is not claimed. The POS coupon pricing part of P13-7 stays deferred (D33).
+
+### Owner decisions (2026-12-10)
+
+- Two tools take add/remove deltas, not full lists. A permission the model forgets therefore cannot become a silent removal.
+- Use Assistant may be granted or removed through the Assistant by the owner only, and the card calls it out.
+- Delegation ceilings are set by the owner only, for an existing administrator. An empty ceiling is allowed and reads "Delegates nothing".
+- `setPreset` cards now say when a preset removes Assistant access and whether a ceiling is kept or cleared. No version bump: a `setPreset` approval pending at deployment becomes stale.
+- A card note appears when a change adds sensitive access.
+- Out of scope: the missing employee notification on grant changes. It is a native bug, logged in the API backlog.
+- The three packing-list operations are classified native-only in the register.
+
+### What changed
+
+| Tool | Risk | Change | Native path |
+| --- | --- | --- | --- |
+| `account.team.setGrants` (new) | R4, `business-team` | One active employee. Input `memberId`, optional `role`, `add`, `remove`. The server computes current − remove + add. It refuses unknown codes, a code listed twice or in both lists, adding one already held, removing one not held, and no-op requests. Non-owners stay within native limits. No ceiling is passed: it is kept for an administrator and cleared on demotion. | `BusinessTeamService.change` |
+| `account.team.setCeiling` (new) | R4, `business-team`, owner only | The ceiling of an existing administrator, as deltas. Role and grants are unchanged. Use Assistant is refused. | `BusinessTeamService.change` with `delegationCeiling` |
+| `account.team.setPreset` | R4 | Also returns `teamChange` and the notes, and validates at preview. | unchanged |
+| `account.team.read` | R0 | Member rows gain `delegationCeiling` (owner only, empty otherwise). | `BusinessTeamService.list` |
+
+- **Native service.** `BusinessTeamService.validateChange` is a dry run. `change()` and `validateChange` share one private check, so the preview and the save cannot drift.
+- **New refusals in that check.** These are user-facing errors on the Team page too:
+  - Removing the required workspace access (`ReadOwnVendorIdentity` / `ReadOwnMarket`). Team never lets anyone untick it.
+  - More than 100 entries.
+  - A list that is not an array.
+- **Revoke** is unchanged.
+- **`authorization.ownerOnly`** is now enforced in `ToolExecutor.allowed`. It was declared before but unused. Administrators are never offered, and can never prepare or run, `setCeiling`.
+- **Approval binding.**
+  - Revisions bind the target's `grantRevision`, a fingerprint of its ceiling and, for non-owners, the actor's ceiling.
+  - Every list is sorted, so the rebuilt preview hashes the same.
+  - The typed confirmation is the employee name.
+- **Preview.**
+  - `AssistantPreview.teamChange` (`AssistantPreviewTeamChange`) carries the employee, the role before and after, grants added and removed, the unchanged count, the ceiling effect (`none`, `kept`, `cleared` or `set`), ceiling added, removed and after, and the Assistant access change.
+  - It is hashed with the preview and never sent to the model: the model sees only the title, the generic fields and the notes.
+  - A promotion to administrator through `setGrants` notes that the new administrator delegates nothing until the owner sets a ceiling.
+- **Card (redesigned chat).**
+  - `apps/admin/src/assistant/team-change.tsx` extends `ActionPreview` like `layout-proposal.tsx`. When `teamChange` is present it replaces the generic facts. It shows:
+    - the employee and the role;
+    - Added and Removed lists grouped by the Team page sections with the Team page labels (Use Assistant included);
+    - the unchanged count;
+    - a Delegation ceiling section.
+  - Lists longer than six collapse under `details`.
+  - The title, notes, typed confirmation and buttons are unchanged.
+  - The labels moved from `TeamWorkspace.tsx` to `apps/admin/src/team/permission-labels.ts`, shared by Team and the card; Team's output is unchanged.
+  - The chat gives team tools readable badge labels (`toolLabels`) and an "Open Team" link.
+  - No new primitive or palette value is used.
+
+### Focused verification (2026-12-10)
+
+Database suites ran one at a time on guarded disposable databases with the fake provider, and every database was dropped. No browser automation was used.
+
+| Check | Result |
+| --- | --- |
+| Backend `npm run build:local` | Passed. |
+| `npm run test:assistant-p13-team` | **Passed**: the P13-5 and P13-5b sections plus new P13-7 sections j1 to j7. They cover owner add and remove, including Use Assistant; administrators within and outside their ceiling; administrators refused Use Assistant changes, administrator targets and `setCeiling`; base-permission removal refused; unknown, duplicate, conflicting and no-op deltas; owner ceilings, the empty ceiling, Use Assistant in a ceiling and a ceiling on a non-administrator; stale after a native change and after a ceiling change; replay and foreign business; a stable preview hash; the `setPreset` notes; and `teamChange` absent from the model request. |
+| `npm run test:assistant-p07` | **Passed**, including registry parity and strict inputs for 119 P04 and P07 tools. |
+| `npm run test:assistant-register` | Only the 7 known market-payments mismatches. |
+| Backend `tsc -p test/assistant/tsconfig.json` | Passed. |
+| `npm run test:team-permissions` (native team suite) | **Passed**, 13 Phase A security groups, with the suite repair from branch `claude/nice-kalam-db9aa3` applied temporarily (not part of this branch). The suite was broken on `main` by test drift: migration entities and order after Vendure 3.8.2, Admin sessions created as `shop`, and products now requiring a category. |
+| Web `tsc --noEmit` | No errors in touched files (65 standing errors elsewhere). |
+| Web `vitest` `assistant-p07`, `team-management` | `assistant-p07` passed. `team-management` has 7 failures, identical with the original `TeamWorkspace.tsx`, so they pre-date this batch. |
+
+Also fixed: `test/assistant/pilot.ts` granted a vendor employee catalog permissions without the required workspace access, which `change()` now refuses. The fixture keeps `ReadOwnVendorIdentity`. Its typecheck passes; the pilot suite was not run.
+
+Files:
+- Backend: `src/plugins/platform-identity/business-team.service.ts`; `src/plugins/assistant/{domains/account-operations.ts,registry.ts,tool-executor.ts,assistant.plugin.ts,workspace-record.ts}`; `src/gql/graphql-env.d.ts` (generated); `test/assistant/{p13-team.ts,pilot.ts}`.
+- Web: `packages/api/src/assistant.ts`, `apps/admin/src/team/{permission-labels.ts,TeamWorkspace.tsx}`, `apps/admin/src/assistant/{team-change.tsx,ActionPreview.tsx,AssistantChat.tsx,assistant.css}`, `UI_COMPONENTS.md`.
+- The web client now selects `preview.teamChange`, so the API and web PRs merge together.
+
+### Owner manual QA (new behaviour only)
+
+**Setup.** Stop any running demo. From the web repository on branch `ai-assistant/p13-7-team-grants`, start `npm.cmd run demo:market-operations:serve`, `:worker`, `:admin` and `:storefront`. No migration is needed. Sign in as `assistant-p08-owner@test.invalid` in P08 Market paid. Member 145 is Assistant P08 reader: staff with `ReadOwnMarket` and `ReadOwnMarketBilling`.
+
+| Check | Prompt and action | Expected result |
+| --- | --- | --- |
+| A. Add | "Let member 145 read market applications." Type a wrong name, then the name shown. | The card shows Employee, Role "Staff (unchanged)", Added "Read Market Applications" (the Team label) under its Team section, and "2 permissions unchanged". The wrong name changes nothing; approval applies once; Team matches. |
+| B. Remove | "Remove billing read access from member 145." Then ask to remove their market read access. | The first card shows only a Removed list, and approval applies. The second is refused as required workspace access, and no card is shown. |
+| C. Assistant access | "Let member 145 use the Assistant." Approve, sign in as the reader, then as the owner remove it again. | The note says it gives Assistant access, and Added shows "Use Assistant". The reader then has the Assistant. Removing it works the same way. |
+| D. Promote and ceiling | "Make member 145 an administrator." Approve. Then "Limit what member 145 can delegate to market read access and reading applications." Approve. Then "Remove everything from their delegation ceiling" and decline. | The first card shows Role "Staff → Administrator" and notes that the new administrator delegates nothing until a ceiling is set. The ceiling card has a Delegation ceiling section with Added and After (Read Market, Read Market Applications), and Team shows that ceiling. The last card reads "Delegates nothing". |
+| E. Preset notes | "Apply the lead preset to member 145." Decline. | The card notes that the administrator delegation ceiling is cleared, and shows the grant changes grouped. Declining changes nothing. |
+| F. Stale | Prepare any change for member 145, change member 145 on Team, then approve. | "The record changed after this preview"; nothing applied. |
+| G. Administrator limits | As the owner, grant member 145 Use Assistant (as in check C). Sign in as `assistant-p08-reader@test.invalid` and ask "Change a team member's delegation ceiling." | No ceiling card is prepared, because the tool is not offered to administrators. Market 57 has no second employee, so the administrator-within-ceiling rules are covered by the automated suite only (section j). |
+| H. Vendor | Repeat A in a vendor workspace with one employee. | Same behaviour with vendor permissions and labels. |
+
+Afterwards, on Team, restore member 145 to staff with `ReadOwnMarket` and `ReadOwnMarketBilling` only, without Use Assistant (the P08 reader fixture that other checks rely on).
+
+### Owner QA results (2026-12-10)
+
+The owner reported every check passed: A to H, plus the card's look in the redesigned chat. Row `shared-account.team-change` is Implemented and verified.
+
+### Limitations
+
+- `account.team.invite` stays preset-based. Custom grants on invitations remain on Team.
+- Bulk changes across several employees are not supported.
+- Grant and role changes still send the employee no notification (native bug, backlog).
+- The card's look in the 360px dock and its label/value alignment were not browser-checked.
+
 ## Prerequisites and blockers
 
 - **Deferred by owner decision D33 (2026-12-05):** all POS AI work, including the POS catalog import (provider snapshot binding) and POS refund (attestation and reservation before provider I/O) prerequisites. They are recorded, not pursued, until the owner reauthorizes POS.
@@ -4077,11 +4179,13 @@ P13-4 passed owner QA on 2026-12-09. P13-5 and P13-5b passed owner QA on 2026-12
 
 P13-6b (template and campaign-design editing with a rendered preview) passed owner QA on 2026-12-10 (O to R; the optional image check S was not run), and P13-6 is merged to `main`. The business-wide design and HTML-mode editing stay native by owner decision.
 
-P13-8a (queued market-date generation) passed owner QA on 2026-12-10 (U, W and X; Y not run); see [P13-8a](#seventh-batch-p13-8a-queued-market-date-generation). P13-8b (notice previews for revising, cancelling and publishing, plus the native vendor cancellation email fix) passed owner QA on 2026-12-10 (A to E; the opportunity email card was checked by the automated suite only); see [P13-8b](#eighth-batch-p13-8b-notice-previews-and-the-vendor-cancellation-email). P13-7 keeps custom team grants and delegation ceilings and needs owner input; its POS coupon pricing part is deferred (D33).
+P13-8a (queued market-date generation) passed owner QA on 2026-12-10 (U, W and X; Y not run); see [P13-8a](#seventh-batch-p13-8a-queued-market-date-generation). P13-8b (notice previews for revising, cancelling and publishing, plus the native vendor cancellation email fix) passed owner QA on 2026-12-10 (A to E; the opportunity email card was checked by the automated suite only); see [P13-8b](#eighth-batch-p13-8b-notice-previews-and-the-vendor-cancellation-email).
+
+P13-7 (custom team grants and delegation ceilings) passed owner QA on 2026-12-10 (A to H); see [P13-7](#ninth-batch-p13-7-custom-team-grants-and-delegation-ceilings). Its POS coupon pricing part stays deferred (D33). After it, the remaining engineering batch without owner input is P13-10 (compliance document deletion); P13-8 automations wait for Q-07/S-18 and P13-9 for D06.
 
 ## Prioritized gap inventory
 
-Every unresolved row with a gap record (29 rows after P13-8b, which closed the revise-and-cancel notice, public-window publication and accept-and-assign gaps; P13-8a closed the queued-generation gap; P13-6a closed the campaign-send gap and narrowed the sender gap to human-only steps; the 12 deferred P09 rows and the 7 POS rows deferred by D33 are omitted). P13-5 closed the market team read, market invitation and invitation resend/cancel gaps and narrowed the team-change gap to custom grants. P13-4 closed the vendor QuickBooks read and payment-account readiness gaps. The five POS gaps (integration read, configuration, catalog import, coupon pricing on drafts, in-person refund) are deferred and keep their gap records in the register with priority D. P13-2 closed the email overview and campaign gaps and narrowed the audience and sender gaps. P13-3 closed the five layout gaps (rows removed below). Priorities follow the assignment:
+Every unresolved row with a gap record (28 rows after P13-7, which closed the custom-grant and delegation-ceiling gap; 29 after P13-8b, which closed the revise-and-cancel notice, public-window publication and accept-and-assign gaps; P13-8a closed the queued-generation gap; P13-6a closed the campaign-send gap and narrowed the sender gap to human-only steps; the 12 deferred P09 rows and the 7 POS rows deferred by D33 are omitted). P13-5 closed the market team read, market invitation and invitation resend/cancel gaps and narrowed the team-change gap to custom grants. P13-4 closed the vendor QuickBooks read and payment-account readiness gaps. The five POS gaps (integration read, configuration, catalog import, coupon pricing on drafts, in-person refund) are deferred and keep their gap records in the register with priority D. P13-2 closed the email overview and campaign gaps and narrowed the audience and sender gaps. P13-3 closed the five layout gaps (rows removed below). Priorities follow the assignment:
 
 - **A, safe functional parity:** supported native functionality that existing authorization and approvals can expose, preferring bounded reads, drafts and projections.
 - **B, consequential workflow completion:** communication, financial, publication or operational side effects that need accurate previews, durable idempotency and stronger qualification.
@@ -4093,7 +4197,6 @@ Every unresolved row with a gap record (29 rows after P13-8b, which closed the r
 | B | `shared-account.email-sender` View and change the business email sender and marketing mailing address | /vendor/email/settings, /market/email/settings | Partially implemented: 4 tool(s), vendor and market | Reply-to verification and test delivery (human). | Verification links and test messages require the person. | BusinessSenderService, MarketingPolicy | R3 | None: human-operated by design. | Low | P13-6 Consequential email | No |
 | B | `manager-vendors.website-messages` Read market website messages and mark read | /market/contact-submissions | Partially implemented: 2 tool(s) | Private contact details, responses and deletion. | Privacy: contact details stay in the native inbox; replies are personal. | Market contact submissions | R2 | Owner decision on contact disclosure and reply drafting. | Medium | Owner acceptance | Yes |
 | B | `shared-account.email-templates` Edit templates and campaign designs; preview; publish; reset; send test; upload image | /vendor/email/templates, /market/email/templates | Partially implemented: 6 tool(s), vendor and market | Business-wide design and HTML-mode editing (native by owner decision); send test; image upload. | Owner decision (visual sections only); test send is a communication; upload is a file. | EmailTemplateService | R3 | Owner decision to widen the scope; test delivery stays human. | Medium | P13-6 Consequential email | Yes |
-| B | `shared-account.team-change` Change an employee's role/permissions or revoke them | /vendor/team, /market/team | Partially implemented: 2 tool(s), vendor and market | Custom grants and owner-only delegation ceilings (vendor and market). | Preset and revoke only. | BusinessTeamService.change | R4 | Grant-level preview of each permission and delegation ceiling. | Medium | P13-7 Custom team grants | Yes |
 | C | `manager-apps.rentals` Maintain rental catalog (tables, tents, etc.) | /market/rentals | Partially implemented: 2 tool(s) | Rental image upload. | Needs user-selected file bytes. | Rental upload | R1 | Secure file handoff (accept as handoff). | Low | Owner acceptance | Yes |
 | C | `shared-account.email-automations` View and manage email automations (create/edit/enable/disable/duplicate/archive) | /vendor/email/automations, /market/email/automations | Partially implemented: 1 tool(s) | Create, edit, enable, disable, duplicate and archive automations; market workspace reads (contracts remain vendor-only). | Q-07 plan restrictions and S-18 dispatch enforcement are open. | ownEmailAutomationCommand | R3 | Q-07 decision and S-18 enforcement at create, enable and dispatch. | High | P13-8 Automations (after Q-07) | Yes |
 | C | `shared-analytics.finance-exports` Finance report / export for market or vendor | /market/finances, /vendor/finances | Partially implemented: 2 tool(s) | CSV export download. | User-authorized file download. | ownFinanceExport | R0 | Secure file handoff (accept as handoff). | Low | Owner acceptance | Yes |

@@ -894,6 +894,14 @@ const toolLabels: Record<string, string> = {
   'account.workspaces.read': 'Workspaces',
   'account.inbox.read': 'Inbox',
   'account.emailCredits.read': 'Email credits',
+  'account.team.read': 'Team',
+  'account.team.invite': 'Team invitation',
+  'account.team.setPreset': 'Team access',
+  'account.team.setGrants': 'Team access',
+  'account.team.setCeiling': 'Delegation ceiling',
+  'account.team.revoke': 'Revoke team access',
+  'account.team.resendInvitation': 'Resend invitation',
+  'account.team.cancelInvitation': 'Cancel invitation',
 };
 const routine = ['SUCCEEDED', 'APPROVAL_REQUIRED', 'ALREADY_COMPLETED'];
 

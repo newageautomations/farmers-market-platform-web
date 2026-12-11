@@ -328,6 +328,12 @@
   .assistant-tool-card {
     padding: 10px;
   }
+  /* Narrower labels leave the grouped permission lists room in the 360px dock. */
+  .assistant-facts.assistant-team-change > div {
+    grid-template-columns: minmax(5rem, 6rem) minmax(0, 1fr);
+    gap: 8px;
+    padding: 8px 10px;
+  }
 }
 .assistant-tool-line {
   display: flex;
@@ -417,6 +423,32 @@
   color: var(--brand-foreground);
   font-size: 14px;
   overflow-wrap: anywhere;
+}
+/* P13-7 team-change card: Team page sections and labels inside the .assistant-facts rows. */
+.assistant-team-groups {
+  display: grid;
+  gap: 6px;
+}
+.assistant-team-groups .assistant-muted {
+  font-size: 12px;
+}
+.assistant-team-groups ul {
+  margin: 0;
+  padding-left: 1.1em;
+}
+.assistant-facts dd .assistant-records {
+  margin-top: 0;
+}
+.assistant-facts dd .assistant-records .assistant-team-groups {
+  margin-top: 6px;
+}
+.assistant-team-ceiling {
+  display: grid;
+  gap: 6px;
+}
+.assistant-team-ceiling h4 {
+  margin: 0;
+  font-size: 14px;
 }
 .assistant-sources {
   display: grid;

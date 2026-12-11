@@ -8612,7 +8612,7 @@
       "name": "Change an employee's role/permissions or revoke them",
       "actor": "Shared",
       "targetPhase": "P07",
-      "status": "mapped",
+      "status": "verified",
       "notes": "P13 (2026-12-04): Partially implemented. Consequential · confirm: explicit approval · Needs security investigation · complexity High · confidence High. Route: /vendor/team, /market/team. Gate: Authenticated. Permission-sensitive: expectedRevision, delegation ceiling, revoke. Must never be assistant-automated without explicit human approval.",
       "areaId": "shared-account",
       "entry": "action",
@@ -8640,25 +8640,16 @@
       "aiExecution": "tool",
       "toolNames": [
         "account.team.setPreset",
+        "account.team.setGrants",
+        "account.team.setCeiling",
         "account.team.revoke"
       ],
       "riskClass": "R4",
-      "toolStatus": "adapter-implemented",
-      "p13Outcome": "Partially implemented",
-      "p13Engineering": "Executed in disposable-database suite test:assistant-p13-team (8 sections, fake provider, fake invitation email). Market preset change and revoke: protected owner refused, stale grant revision refused, non-owner administrator limited by the delegation ceiling; vendor preset/revoke regression in the same suite. Earlier vendor execution: test:assistant-p07. Register parity: test:assistant-register.",
-      "p13OwnerQA": "Reported passed: account.team.setPreset in the vendor workspace (P07.13). Market preset change not yet exercised (P13-5 check E).",
-      "p13Note": "P13-5 (2026-12-09): preset changes and revocation (account.team.setPreset, account.team.revoke) also work in market workspaces; the market owner may assign the administrator preset. Custom grants and owner-only delegation ceilings remain on Team (vendor and market) for P13-7.",
-      "p13Gap": {
-        "priority": "B",
-        "missing": "Custom grants and owner-only delegation ceilings (vendor and market).",
-        "cause": "Preset and revoke only.",
-        "nativeService": "BusinessTeamService.change",
-        "risk": "R4",
-        "prerequisite": "Grant-level preview of each permission and delegation ceiling.",
-        "complexity": "Medium",
-        "batch": "P13-7 Custom team grants",
-        "ownerInput": true
-      }
+      "toolStatus": "owner-verified",
+      "p13Outcome": "Implemented and verified",
+      "p13Engineering": "Executed in disposable-database suite test:assistant-p13-team (P13-5, P13-5b and P13-7 sections j1-j7: owner and administrator grant rules, Use Assistant owner-only, base permission, delta refusals, ceilings, stale after native and ceiling changes, replay, foreign business, stable preview hash, setPreset notes, teamChange absent from the model request) and test:assistant-p07 (registry parity and strict inputs). Register parity: test:assistant-register.",
+      "p13OwnerQA": "Reported passed: account.team.setGrants and account.team.setCeiling (P13-7 checks A to H, 2026-12-10, including the team-change card in the redesigned chat); account.team.setPreset in the vendor workspace (P07.13) and the market workspace (P13-5 check E).",
+      "p13Note": "P13-7 (2026-12-10): custom grants (account.team.setGrants, add/remove deltas, role optional) and owner-only administrator delegation ceilings (account.team.setCeiling, ownerOnly) in vendor and market workspaces. The approval card shows the change grouped with the Team page labels (preview.teamChange); account.team.setPreset now also shows it and notes Assistant access and ceiling effects. P13-5 (2026-12-09): preset changes and revocation also work in market workspaces."
     },
     {
       "id": "shared-account.employee-accept",
@@ -12039,6 +12030,14 @@
     {
       "date": "2026-12-10",
       "change": "P13-8b passed owner QA (A to E: cancel card with and without a cancellation email, venue-only and time-change revise cards, native cancel dialog wording). Row manager-schedule.occurrence-revise-cancel is Implemented and verified. manager-apps.app-forms stays awaiting owner QA for the publishPublic opportunity email card, which only the automated suite exercised."
+    },
+    {
+      "date": "2026-12-10",
+      "change": "P13-7 custom team grants (plan approved as recommended): account.team.setGrants (add/remove deltas, optional role) and owner-only account.team.setCeiling (authorization.ownerOnly now enforced in ToolExecutor.allowed); preview.teamChange renders as a grouped team-change card in the redesigned chat with the Team page labels; setPreset shows the same change and notes Assistant access and ceiling effects; account.team.read returns delegation ceilings to the owner. Native BusinessTeamService.change shares one check with a new validateChange and now refuses removing the base permission, more than 100 entries and non-array lists. Packing-list operations classified vendor-native-only. Row shared-account.team-change is Implemented, awaiting owner QA (P13-7 checks A to H)."
+    },
+    {
+      "date": "2026-12-10",
+      "change": "P13-7 passed owner QA (A to H: add, remove, Use Assistant, promotion and delegation ceiling, preset notes, stale approval, administrator limits, vendor workspace). Row shared-account.team-change is Implemented and verified."
     }
   ],
   "implementationLogPath": "farmers-market-platform-web/docs/AI_ASSISTANT_IMPLEMENTATION.md",
@@ -12237,6 +12236,11 @@
       "other": [
         "platformSignOut(a)",
         "exchangePlatformAdminHandoff(a)"
+      ],
+      "vendor-native-only": [
+        "ownPackingLists(a)",
+        "saveOwnPackingList(a)",
+        "deleteOwnPackingList(a)"
       ]
     },
     "operationsWithoutClientReference": [
