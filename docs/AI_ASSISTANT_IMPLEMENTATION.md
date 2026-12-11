@@ -3995,13 +3995,69 @@ Restart `serve` and `worker` from the P13-8 worktree (`P:\coding\worktrees\ai-as
 - **Y** (optional) was not run.
 - **Owner note.** The queued path is a rare edge case: with the 90-day horizon, more than 30 dates needs three or more market days a week. The owner chose to keep it because it was nearly finished.
 
+## Eighth batch (P13-8b): notice previews and the vendor cancellation email
+
+Implemented 2026-12-10 on branch `ai-assistant/p13-8b-notices` (API and web), from `main` after P13-8a merged. Owner decisions are in [P13-8a](#seventh-batch-p13-8a-queued-market-date-generation): counts now and recipients resolved at send time, public publication with its opportunity email allowed with a preview, the native vendor cancellation email fixed here, and `ACCEPT_ASSIGN` closed as not applicable.
+
+### What the cards show
+
+| Tool | Notice lines on the card |
+| --- | --- |
+| `market.occurrence.cancel` (R4) | In-app notice to customers with orders for the date and to vendors taking part (always sent; counted with the inbox projector's own conditions). One line per enabled `market-cancelled` email: its recipient group, when it sends ("right away", "N hours after the cancellation") and "up to N" recipients, or that none is turned on. One line per enabled `invoice-cancelled` email: each cancelled issued invoice is emailed to its recipient (no count). |
+| `market.occurrence.revise` (R3) | Uses the native comparison. A start or end time change: in-app lines plus the enabled `market-rescheduled` emails. A venue or pickup-only change: in-app lines and "date change emails are sent only when the start or end time changes". No change: "No notices are sent for this change." |
+| `market.applicationForm.publishPublic` (R3) | No longer refuses a publication that opens a new public window. It shows whether an `application-opportunity` email is turned on, "up to N subscribed vendors", the send time (right away, or when applications open) and that it uses the market's email credits. Effects now include `sendsNotification`. |
+
+- **Counts only.** No names or addresses. Email counts come from `OperationalCommunicationProjections.recipients()` (read-only, capped at 500, shown as "500 or more"); opportunity counts from subscribed `communication_subscription` rows. A note says counts are as of now and recipients are worked out again at send time.
+- **Stale approvals.** Counts are part of the hashed preview, so a count that changes before approval makes the approval stale (tested). This is intended: the card never approves numbers that are no longer true.
+- **Automations** are read directly (enabled rows in id order, at most 20, first action's timing), as the worker selects them. `AutomationReader` was not used because it requires a communications permission that an occurrences-only employee lacks. If communications is off, the card shows the in-app lines and "Email notices: could not be checked".
+- **Not covered:** the private-market date tools (`vendor.privateMarket.date.*`): they were not P13-8 gaps and private markets never send these emails.
+
+### Native fixes
+
+- **Vendor cancellation email (bug).** `OccurrenceService.cancel` cancelled every participation before the fact, and the vendor audience requires confirmed participation, so the vendor email always had no recipients. The cancel now stores the confirmed vendor ids in the `OccurrenceCancelled` fact (`confirmedVendorIds`, at most 500 ids and 3,500 characters, inside the 4,096-byte metadata limit), and `recipients()` uses them for vendors, still checking approved membership and an active vendor. A fact without the ids (older cancellations) and the pre-cancel count fall back to the live query. Customer, reminder and reschedule audiences are unchanged.
+- **Native cancel wording.** The cancel dialog and the cancelled banner on `OccurrenceDetail.tsx` said customers are not notified. They now say customers with orders and vendors get an in-app notice, and an email if the market's cancellation email is turned on. Two web tests that checked the old sentence were updated.
+- **`ACCEPT_ASSIGN`** is closed as not applicable (owner decision); the `app-review` row has no remaining gap.
+
+### Files
+
+- API: `src/plugins/farmers-market/services/occurrence.service.ts` and `src/communication-operational-projections.ts` (native fix); new `src/plugins/assistant/domains/notice-preview.ts`; `manager-scheduling.ts` (revise and cancel cards); `manager-applications.ts` (`publishPublic`); new `test/assistant/p13-8b-notices.ts`; `test/assistant/p08.ts` (the refusal assertion now expects the allowed card); `package.json` (`test:assistant-p13-8b`).
+- Web: `apps/admin/src/market/OccurrenceDetail.tsx`, `tests/market.test.tsx`, `tests/e2e/market.spec.ts`; this record and the roadmap rows `occurrence-revise-cancel`, `app-forms`, `app-review`.
+
+### Verification (2026-12-10)
+
+- API (agent run, reviewed): `tsc` (app and `test/assistant`) clean; `npm run build:local` passes; `npm run test:assistant-p13-8b` passes 7 sections (cancel card lines and counts, not-checked and none-turned-on wording, an occurrences-only employee can prepare it, stale approval when a vendor is confirmed in between, the native fix after Assistant and native cancels with the old-fact fallback, the three revise cases, `publishPublic` allowed with subscriber count, send time and credits line); `npm run test:assistant-p08` passes 16 sections. Five test databases left by failed fixture runs were dropped.
+- Web: the cancel tests in `tests/market.test.tsx` pass (2 tests).
+- **Not tested:** the "500 or more" wording and the 3,500-character id bound (both need hundreds of vendors), a blocked automation, and the e2e spec (not run).
+
+### Owner manual QA (P13-8b)
+
+Restart `serve` and `worker` from the P13-8 worktree (same commands as before; the worktree's demo settings already turn email capture on). No email is sent in these checks, because every card is rejected. Reload the admin page. Sign in as `assistant-p08-owner@test.invalid` and choose **P08 Market paid**. Its 2027-01-01 date has one confirmed vendor and no orders. Reject the cards in this section: the P08 fixtures use that date.
+
+| Check | Prompt and action | Expected result |
+| --- | --- | --- |
+| A. Cancel card, no email | "Cancel the January 1, 2027 market date." Reject. | In-app lines: 0 customers with orders, 1 vendor taking part. Email line: no market date cancellation email is turned on. The count note. |
+| B. Cancel card, with email | On the market's email automations page, turn on a "Market date cancelled" email to confirmed vendors, sent right away. Ask A again. Reject. Turn the email off afterwards if you like. | The email line names your automation: "Sent right away to up to 1 confirmed vendor." |
+| C. Venue only | "Change the venue of the January 1, 2027 market date to Main Street Pavilion." Reject. | In-app lines (vendors confirmed for this date), and "date change emails are sent only when the start or end time changes". |
+| D. Time change | "Move the January 1, 2027 market date to start at 10:00." Reject. | In-app lines plus the reschedule email line (or that none is turned on). |
+| E. Native wording | Open that date on `/market/occurrences`, click **Cancel occurrence**, read the dialog, then close it without cancelling. | It says customers with orders and vendors get an in-app notice, and an email if the cancellation email is turned on. |
+
+The native vendor-email fix and the opportunity email card are covered by the automated suites; checking them by hand needs a date you are willing to cancel and a draft application with subscribers.
+
+### Owner QA results, P13-8b (2026-12-10)
+
+The owner reported that A to E all passed. For B the owner turned on a "Market date cancelled" email for P08 Market paid in `vendure_demo_market_ops`; it may still be on. Every card was rejected, so nothing was cancelled or revised and no email was sent.
+
+- `manager-schedule.occurrence-revise-cancel` is **Implemented and verified**.
+- `manager-apps.app-forms` stays *awaiting specific owner QA*: the `publishPublic` opportunity email card was exercised only by `test:assistant-p13-8b`.
+- The native vendor cancellation email fix is verified by the automated suite only.
+
 ## Prerequisites and blockers
 
 - **Deferred by owner decision D33 (2026-12-05):** all POS AI work, including the POS catalog import (provider snapshot binding) and POS refund (attestation and reservation before provider I/O) prerequisites. They are recorded, not pursued, until the owner reauthorizes POS.
 - **Resolved blocker:** team invitation resend/cancel (delivery fence), implemented in P13-5 (2026-12-09).
 - **Resolved prerequisite:** queued occurrence generation (atomic approval-to-job receipt and schedule-version check), implemented in P13-8a (2026-12-10).
 - **Further prerequisites:**
-  - Reschedule, cancellation and opportunity notices: frozen audience projection.
+  - Reschedule, cancellation and opportunity notices: resolved by owner decision in P13-8b (2026-12-10). Cards show current counts; recipients are worked out again at send time.
   - Market actions on vendor-owned configuration: vendor authority.
   - Payment-account OAuth and CSV export download: provider and file handoffs.
   - Unified search: no native service.
@@ -4021,11 +4077,11 @@ P13-4 passed owner QA on 2026-12-09. P13-5 and P13-5b passed owner QA on 2026-12
 
 P13-6b (template and campaign-design editing with a rendered preview) passed owner QA on 2026-12-10 (O to R; the optional image check S was not run), and P13-6 is merged to `main`. The business-wide design and HTML-mode editing stay native by owner decision.
 
-P13-8a (queued market-date generation) passed owner QA on 2026-12-10 (U, W and X; Y not run); see [P13-8a](#seventh-batch-p13-8a-queued-market-date-generation). Next is P13-8b: notice previews for revising, cancelling and publishing, plus the native vendor cancellation email fix. P13-7 keeps custom team grants and delegation ceilings and needs owner input; its POS coupon pricing part is deferred (D33).
+P13-8a (queued market-date generation) passed owner QA on 2026-12-10 (U, W and X; Y not run); see [P13-8a](#seventh-batch-p13-8a-queued-market-date-generation). P13-8b (notice previews for revising, cancelling and publishing, plus the native vendor cancellation email fix) passed owner QA on 2026-12-10 (A to E; the opportunity email card was checked by the automated suite only); see [P13-8b](#eighth-batch-p13-8b-notice-previews-and-the-vendor-cancellation-email). P13-7 keeps custom team grants and delegation ceilings and needs owner input; its POS coupon pricing part is deferred (D33).
 
 ## Prioritized gap inventory
 
-Every unresolved row with a gap record (32 rows after P13-8a, which closed the queued-generation gap; P13-6a closed the campaign-send gap and narrowed the sender gap to human-only steps; the 12 deferred P09 rows and the 7 POS rows deferred by D33 are omitted). P13-5 closed the market team read, market invitation and invitation resend/cancel gaps and narrowed the team-change gap to custom grants. P13-4 closed the vendor QuickBooks read and payment-account readiness gaps. The five POS gaps (integration read, configuration, catalog import, coupon pricing on drafts, in-person refund) are deferred and keep their gap records in the register with priority D. P13-2 closed the email overview and campaign gaps and narrowed the audience and sender gaps. P13-3 closed the five layout gaps (rows removed below). Priorities follow the assignment:
+Every unresolved row with a gap record (29 rows after P13-8b, which closed the revise-and-cancel notice, public-window publication and accept-and-assign gaps; P13-8a closed the queued-generation gap; P13-6a closed the campaign-send gap and narrowed the sender gap to human-only steps; the 12 deferred P09 rows and the 7 POS rows deferred by D33 are omitted). P13-5 closed the market team read, market invitation and invitation resend/cancel gaps and narrowed the team-change gap to custom grants. P13-4 closed the vendor QuickBooks read and payment-account readiness gaps. The five POS gaps (integration read, configuration, catalog import, coupon pricing on drafts, in-person refund) are deferred and keep their gap records in the register with priority D. P13-2 closed the email overview and campaign gaps and narrowed the audience and sender gaps. P13-3 closed the five layout gaps (rows removed below). Priorities follow the assignment:
 
 - **A, safe functional parity:** supported native functionality that existing authorization and approvals can expose, preferring bounded reads, drafts and projections.
 - **B, consequential workflow completion:** communication, financial, publication or operational side effects that need accurate previews, durable idempotency and stronger qualification.
@@ -4035,9 +4091,6 @@ Every unresolved row with a gap record (32 rows after P13-8a, which closed the q
 | Priority | Register row and feature | Route | Current AI capability | Missing behaviour | Why | Native service | Risk | Prerequisite | Complexity | Batch | Owner input |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | B | `shared-account.email-sender` View and change the business email sender and marketing mailing address | /vendor/email/settings, /market/email/settings | Partially implemented: 4 tool(s), vendor and market | Reply-to verification and test delivery (human). | Verification links and test messages require the person. | BusinessSenderService, MarketingPolicy | R3 | None: human-operated by design. | Low | P13-6 Consequential email | No |
-| B | `manager-apps.app-forms` Create, edit, clone, publish, retire, archive application forms | /market/applications | Partially implemented: 9 tool(s) | Publication that opens a new public window (opportunity notice). | Opportunity audience resolves at dispatch. | marketOperationsCommand PUBLISH_APPLICATION | R3 | Frozen audience projection. | High | P13-8 Dispatch and jobs | No |
-| B | `manager-apps.app-review` Review application (approve/decline), accept and assign | /market/application-submissions/:id | Partially implemented: 1 tool(s) | Combined accept-and-assign (ACCEPT_ASSIGN); recipient-level automatic notices. | Covered by separate review and assignment tools; notices resolve at dispatch. | marketOperationsCommand | R3 | Frozen audience projection. | Medium | P13-8 Dispatch and jobs | No |
-| B | `manager-schedule.occurrence-revise-cancel` Revise or cancel a market date | /market/occurrences/:id | Partially implemented: 2 tool(s) | Per-recipient preview of reschedule and cancellation notices. | Automation audiences resolve at dispatch. | reviseMarketOccurrence/cancelMarketOccurrence | R4 | Frozen audience projection. | High | P13-8 Dispatch and jobs | No |
 | B | `manager-vendors.website-messages` Read market website messages and mark read | /market/contact-submissions | Partially implemented: 2 tool(s) | Private contact details, responses and deletion. | Privacy: contact details stay in the native inbox; replies are personal. | Market contact submissions | R2 | Owner decision on contact disclosure and reply drafting. | Medium | Owner acceptance | Yes |
 | B | `shared-account.email-templates` Edit templates and campaign designs; preview; publish; reset; send test; upload image | /vendor/email/templates, /market/email/templates | Partially implemented: 6 tool(s), vendor and market | Business-wide design and HTML-mode editing (native by owner decision); send test; image upload. | Owner decision (visual sections only); test send is a communication; upload is a file. | EmailTemplateService | R3 | Owner decision to widen the scope; test delivery stays human. | Medium | P13-6 Consequential email | Yes |
 | B | `shared-account.team-change` Change an employee's role/permissions or revoke them | /vendor/team, /market/team | Partially implemented: 2 tool(s), vendor and market | Custom grants and owner-only delegation ceilings (vendor and market). | Preset and revoke only. | BusinessTeamService.change | R4 | Grant-level preview of each permission and delegation ceiling. | Medium | P13-7 Custom team grants | Yes |
@@ -4102,6 +4155,7 @@ These rows are implemented and engineering-verified. The owner checklists have n
 | `manager-schedule.schedule-recurrence` | market.schedule.save, market.schedule.remove. |
 | `manager-schedule.occurrence-manual` | market.occurrence.create. |
 | `manager-schedule.booth-schedule` | market.boothParticipation.cancel. |
+| `manager-apps.app-forms` | market.applicationForm.publishPublic opportunity email card (P13-8b). |
 | `manager-apps.app-info-requests` | market.application.requestInfo, market.application.resolveInfo, market.application.cancelInfo. |
 | `manager-apps.directory` | market.vendorDirectory.save, market.vendorLink.request. |
 | `manager-documents.doc-requirements` | market.documentRequirement.configure, market.documentRequirement.assign, market.document.waive, market.document.grantException, market.document.revokeException. |

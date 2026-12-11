@@ -164,8 +164,8 @@ export function MarketOccurrenceDetail({
           )}
           {occurrence.status === 'cancelled' && (
             <Alert severity="warning">
-              This occurrence is cancelled. Existing orders, inventory and
-              customer notifications are handled separately.
+              This occurrence is cancelled. Existing orders and inventory are
+              handled separately.
             </Alert>
           )}
           <FarmstandPanel
@@ -405,9 +405,11 @@ export function MarketOccurrenceDetail({
               <p>
                 {marketDate(occurrence, true)} will be cancelled, along with
                 vendor attendance, booth assignments and invoices. Recorded
-                payments remain available for refund handling. This does not
-                automatically refund purchases, restock inventory or notify
-                customers; handle those separately.
+                payments remain available for refund handling. Customers with
+                orders and vendors on this date get an in-app notice, and an
+                email if the market's cancellation email is turned on. This
+                does not automatically refund purchases or restock inventory;
+                handle those separately.
               </p>
             </CommandForm>
           </Dialog>

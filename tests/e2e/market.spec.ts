@@ -170,7 +170,7 @@ test('generated/manual occurrences, deliberate cancellation and native dialog fo
   await page.keyboard.press('Enter');
   const dialog = page.getByRole('dialog', { name: 'Cancel this occurrence?' });
   await expect(dialog).toContainText(
-    'does not automatically refund purchases, restock inventory or notify customers',
+    'does not automatically refund purchases or restock inventory',
   );
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   await page.keyboard.press('Escape');
