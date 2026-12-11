@@ -5740,7 +5740,7 @@
       ],
       "riskClass": "R3",
       "toolStatus": "security-tested",
-      "p13Outcome": "Implemented",
+      "p13Outcome": "Implemented and verified",
       "p13Engineering": "Executed in disposable-database suites test:assistant-p08 (direct generation, up to 30 dates) and test:assistant-p13-8 (P13-8a queued generation, 8 sections): native @Allow parity, bounded preview beyond 30 dates, STALE before approval, JOB_RESERVED then exactly one JOB_QUEUED job, lost enqueue recovered by the sweep, post-commit step and sweep with one owner, schedule or market-settings change after approval ending the job STALE with zero dates and no retry, native enqueue unchanged, idempotent duplicate execution. Register parity: test:assistant-register.",
       "p13OwnerQA": "Reported passed: market.occurrences.generate (P08 acceptance); market.occurrences.queueGeneration (P13-8a, 2026-12-10)",
       "p13Note": "P13-8a (2026-12-10, owner decisions): market.occurrences.queueGeneration (R3) queues generation up to the native horizon. The approval commits a JOB_RESERVED receipt; the job is queued after commit in one claim transaction with the job row (SQL job queue), and a per-minute sweep recovers lost enqueues and settles outcomes. Assistant-queued jobs compare the approved schedule and market versions under the market lock and stop with no dates on a change; native Generate is unchanged (owner decision). market.occurrenceGeneration.read lists recent Assistant-queued jobs when no job ID is given. After the first owner QA pass: the tool is chosen by the number of matching dates (the direct tool refuses more than 30 with the count), market.settings.read returns today's date and the last allowed date, and the persistent demo worker now runs the generation queue."
@@ -5832,22 +5832,11 @@
         "market.occurrence.cancel"
       ],
       "riskClass": "R4",
-      "toolStatus": "adapter-implemented",
-      "p13Outcome": "Partially implemented",
-      "p13Engineering": "Executed in disposable-database suites test:assistant-p08 for market.occurrence.cancel. Contract-level checks only (strict input, identity refusal, grant parity) in test:assistant-p08 for market.occurrence.revise. Register parity: test:assistant-register.",
-      "p13OwnerQA": "None recorded.",
-      "p13Note": "Per-recipient preview of reschedule and cancellation notices.",
-      "p13Gap": {
-        "priority": "B",
-        "missing": "Per-recipient preview of reschedule and cancellation notices.",
-        "cause": "Automation audiences resolve at dispatch.",
-        "nativeService": "reviseMarketOccurrence/cancelMarketOccurrence",
-        "risk": "R4",
-        "prerequisite": "Frozen audience projection.",
-        "complexity": "High",
-        "batch": "P13-8 Dispatch and jobs",
-        "ownerInput": false
-      }
+      "toolStatus": "security-tested",
+      "p13Outcome": "Implemented and verified",
+      "p13Engineering": "Executed in disposable-database suites test:assistant-p08 for market.occurrence.cancel. Contract-level checks only (strict input, identity refusal, grant parity) in test:assistant-p08 for market.occurrence.revise. Register parity: test:assistant-register. P13-8b: test:assistant-p13-8b (7 sections) and test:assistant-p08.",
+      "p13OwnerQA": "Reported passed: market.occurrence.cancel and market.occurrence.revise notice previews (P13-8b, 2026-12-10: cancel with and without a cancellation email, venue-only and time-change revisions); native cancel dialog wording",
+      "p13Note": "Per-recipient preview of reschedule and cancellation notices. P13-8b (2026-12-10): the revise and cancel cards list the notices the action triggers: in-app notices with current counts, each enabled reschedule or cancellation email with its recipient group, timing and 'up to N' count, and invoice cancellation emails. Counts are hashed into the approval; recipients are resolved again at send time (owner decision). Native fix: the vendor cancellation email now reaches vendors confirmed at cancellation."
     },
     {
       "id": "manager-schedule.booth-schedule",
@@ -5996,22 +5985,11 @@
         "market.applicationForm.publishPublic"
       ],
       "riskClass": "R3",
-      "toolStatus": "adapter-implemented",
-      "p13Outcome": "Partially implemented",
-      "p13Engineering": "Executed in disposable-database suites test:assistant-p08 for market.applicationForm.create, market.applicationForm.clone, market.applicationForm.publishPublic. Contract-level checks only (strict input, identity refusal, grant parity) in test:assistant-p08 for market.applicationForms.read, market.applicationForm.edit, market.applicationForm.publishPrivate, market.applicationForm.retire, market.applicationForm.archive, market.applicationForm.restore. Register parity: test:assistant-register.",
+      "toolStatus": "security-tested",
+      "p13Outcome": "Implemented, awaiting specific owner QA",
+      "p13Engineering": "Executed in disposable-database suites test:assistant-p08 for market.applicationForm.create, market.applicationForm.clone, market.applicationForm.publishPublic. Contract-level checks only (strict input, identity refusal, grant parity) in test:assistant-p08 for market.applicationForms.read, market.applicationForm.edit, market.applicationForm.publishPrivate, market.applicationForm.retire, market.applicationForm.archive, market.applicationForm.restore. Register parity: test:assistant-register. P13-8b: test:assistant-p13-8b (7 sections) and test:assistant-p08.",
       "p13OwnerQA": "Reported passed: market.applicationForms.read (P08 acceptance); market.applicationForm.clone (P08 acceptance); market.applicationForm.publishPublic (P08 acceptance)",
-      "p13Note": "Publication that opens a new public window (opportunity notice).",
-      "p13Gap": {
-        "priority": "B",
-        "missing": "Publication that opens a new public window (opportunity notice).",
-        "cause": "Opportunity audience resolves at dispatch.",
-        "nativeService": "marketOperationsCommand PUBLISH_APPLICATION",
-        "risk": "R3",
-        "prerequisite": "Frozen audience projection.",
-        "complexity": "High",
-        "batch": "P13-8 Dispatch and jobs",
-        "ownerInput": false
-      }
+      "p13Note": "Publication that opens a new public window (opportunity notice). P13-8b (2026-12-10): market.applicationForm.publishPublic allows publication that opens a new public window (owner decision). The card shows whether the opportunity email is turned on, the subscriber count, the send time and email credit use."
     },
     {
       "id": "manager-apps.app-submissions-read",
@@ -6100,21 +6078,10 @@
       ],
       "riskClass": "R3",
       "toolStatus": "adapter-implemented",
-      "p13Outcome": "Partially implemented",
+      "p13Outcome": "Implemented and verified",
       "p13Engineering": "Executed in disposable-database suites test:assistant-p08. All listed tools also pass the contract-level checks. Register parity: test:assistant-register.",
       "p13OwnerQA": "Reported passed: market.application.review (P08 acceptance, P12 QA)",
-      "p13Note": "Combined accept-and-assign (ACCEPT_ASSIGN); recipient-level automatic notices.",
-      "p13Gap": {
-        "priority": "B",
-        "missing": "Combined accept-and-assign (ACCEPT_ASSIGN); recipient-level automatic notices.",
-        "cause": "Covered by separate review and assignment tools; notices resolve at dispatch.",
-        "nativeService": "marketOperationsCommand",
-        "risk": "R3",
-        "prerequisite": "Frozen audience projection.",
-        "complexity": "Medium",
-        "batch": "P13-8 Dispatch and jobs",
-        "ownerInput": false
-      }
+      "p13Note": "Combined accept-and-assign (ACCEPT_ASSIGN); recipient-level automatic notices. P13-8b (2026-12-10): ACCEPT_ASSIGN closed as not applicable (owner decision). The native review sends the decision and date decisions as separate commands, the Assistant has both tools, and the review card names the applicant who gets the notice."
     },
     {
       "id": "manager-apps.app-info-requests",
@@ -12064,6 +12031,14 @@
     {
       "date": "2026-12-10",
       "change": "P13-8a passed owner QA (queued run, horizon refusal, plain wording with the direct tool). Row manager-schedule.occurrences-generate is Implemented."
+    },
+    {
+      "date": "2026-12-10",
+      "change": "P13-8b notice previews: revise, cancel and publishPublic cards show in-app and email notices with current counts and timing; publishPublic allows new public windows with the opportunity email; native vendor cancellation email fixed; native cancel wording corrected; ACCEPT_ASSIGN closed as not applicable. test:assistant-p13-8b passes 7 sections; awaiting owner QA. Corrected the P13-8a outcome of manager-schedule.occurrences-generate to the register vocabulary (Implemented and verified)."
+    },
+    {
+      "date": "2026-12-10",
+      "change": "P13-8b passed owner QA (A to E: cancel card with and without a cancellation email, venue-only and time-change revise cards, native cancel dialog wording). Row manager-schedule.occurrence-revise-cancel is Implemented and verified. manager-apps.app-forms stays awaiting owner QA for the publishPublic opportunity email card, which only the automated suite exercised."
     }
   ],
   "implementationLogPath": "farmers-market-platform-web/docs/AI_ASSISTANT_IMPLEMENTATION.md",

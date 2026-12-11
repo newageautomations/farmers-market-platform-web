@@ -632,7 +632,7 @@ describe('Market occurrences', () => {
       name: 'Cancel this occurrence?',
     });
     expect(dialog).toHaveTextContent(
-      'does not automatically refund purchases, restock inventory or notify customers',
+      'does not automatically refund purchases or restock inventory',
     );
     fireEvent.click(
       within(dialog).getByRole('button', { name: 'Cancel occurrence' }),
