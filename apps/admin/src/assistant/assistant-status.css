@@ -1,0 +1,379 @@
+/* AssistantStatus: a morphing status pill (processing <-> complete) that replaces the
+ * three-dot typing indicator. Colors come only from the dashboard shell's --brand-* tokens.
+ * Motion runs only with data-motion="on" (set from matchMedia) inside prefers-reduced-motion:
+ * no-preference; otherwise everything below renders as a static state. */
+
+.assistant-status {
+  --assistant-status-accent: var(--brand-primary);
+  --assistant-status-tint: color-mix(in srgb, var(--brand-primary) 12%, var(--brand-surface));
+  --assistant-status-track: color-mix(in srgb, var(--brand-foreground) 10%, var(--brand-surface));
+
+  position: relative;
+  display: grid;
+  align-items: center;
+  box-sizing: border-box;
+  width: 340px;
+  max-width: 100%;
+  min-width: 0;
+  height: 66px;
+  border-radius: 33px;
+  overflow: hidden;
+  color: var(--brand-foreground);
+  background: var(--brand-surface);
+  border: 1px solid var(--farmstand-border, color-mix(in srgb, var(--brand-foreground) 12%, var(--brand-surface)));
+  box-shadow:
+    0 1px 2px rgb(0 0 0 / 6%),
+    0 8px 24px -6px rgb(0 0 0 / 14%),
+    0 18px 40px -18px rgb(0 0 0 / 18%);
+}
+
+.assistant-status[data-state='complete'] {
+  width: 300px;
+  height: 52px;
+  border-radius: 26px;
+}
+
+.assistant-status[data-tone='stopping'] {
+  --assistant-status-accent: var(--brand-muted);
+  --assistant-status-tint: color-mix(in srgb, var(--brand-muted) 12%, var(--brand-surface));
+}
+
+/* Both layers share one grid cell so outgoing and incoming content overlap while fading. */
+.assistant-status-layer {
+  grid-area: 1 / 1;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 0 18px 0 12px;
+}
+
+.assistant-status-layer-complete {
+  gap: 10px;
+  padding: 0 18px 0 10px;
+}
+
+.assistant-status-leave {
+  pointer-events: none;
+}
+
+/* Orb: thin ring arc around a breathing glyph. */
+.assistant-status-orb {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  color: var(--assistant-status-accent);
+  background: var(--assistant-status-tint);
+}
+
+.assistant-status-ring {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+}
+
+.assistant-status-ring-track {
+  opacity: 0.16;
+}
+
+.assistant-status-ring-arc {
+  stroke-linecap: round;
+  stroke-dasharray: 28 72;
+}
+
+.assistant-status-glyph {
+  width: 16px;
+  height: 16px;
+}
+
+/* Text column. */
+.assistant-status-text {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+  min-width: 0;
+}
+
+.assistant-status-title {
+  display: grid;
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 18px;
+}
+
+.assistant-status-title-text,
+.assistant-status-subtitle {
+  grid-area: 1 / 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.assistant-status-subtitle {
+  font-size: 12px;
+  line-height: 15px;
+  color: var(--brand-muted);
+}
+
+.assistant-status-meta {
+  flex: none;
+  font-size: 12px;
+  color: var(--brand-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Progress bar: static 40% segment unless motion is allowed. */
+.assistant-status-bar {
+  position: relative;
+  display: flex;
+  gap: 3px;
+  height: 6px;
+  margin-top: 3px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--assistant-status-track);
+}
+
+.assistant-status-segment {
+  width: 40%;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--assistant-status-accent);
+}
+
+.assistant-status[data-tone='writing'] .assistant-status-segment {
+  width: 100%;
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--brand-primary) 35%, var(--brand-surface)) 0%,
+    var(--brand-primary) 50%,
+    color-mix(in srgb, var(--brand-primary) 35%, var(--brand-surface)) 100%
+  );
+  background-size: 200% 100%;
+}
+
+.assistant-status[data-tone='tool'] .assistant-status-bar {
+  background: none;
+}
+
+.assistant-status-block {
+  flex: 1 1 0;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--brand-primary) 45%, var(--assistant-status-track));
+}
+
+.assistant-status[data-tone='stopping'] .assistant-status-segment {
+  opacity: 0.5;
+}
+
+/* Complete: check badge. */
+.assistant-status-done {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  color: var(--brand-on-primary);
+  background: var(--brand-primary);
+}
+
+.assistant-status-done svg {
+  width: 32px;
+  height: 32px;
+}
+
+.assistant-status-check {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .assistant-status[data-motion='on'] {
+    transition:
+      width 420ms cubic-bezier(0.2, 0.9, 0.25, 1.05),
+      height 420ms cubic-bezier(0.2, 0.9, 0.25, 1.05),
+      border-radius 420ms cubic-bezier(0.2, 0.9, 0.25, 1.05);
+  }
+
+  .assistant-status[data-motion='on'] .assistant-status-enter {
+    animation: assistant-status-in 220ms ease-out both;
+  }
+
+  .assistant-status[data-motion='on'] .assistant-status-leave {
+    animation: assistant-status-out 220ms ease-in both;
+  }
+
+  .assistant-status[data-motion='on'] .assistant-status-title-in {
+    animation: assistant-status-title-in 220ms ease-out both;
+  }
+
+  .assistant-status[data-motion='on'] .assistant-status-title-out {
+    animation: assistant-status-title-out 220ms ease-in both;
+  }
+
+  .assistant-status[data-motion='on'] .assistant-status-ring {
+    animation: assistant-status-spin 1.4s linear infinite;
+  }
+
+  .assistant-status[data-motion='on'][data-tone='writing'] .assistant-status-ring {
+    animation-duration: 2.6s;
+  }
+
+  .assistant-status[data-motion='on'][data-tone='stopping'] .assistant-status-ring {
+    animation: none;
+  }
+
+  .assistant-status[data-motion='on'] .assistant-status-glyph {
+    animation: assistant-status-breathe 1.6s ease-in-out infinite;
+  }
+
+  .assistant-status[data-motion='on'][data-tone='stopping'] .assistant-status-glyph {
+    animation: none;
+  }
+
+  .assistant-status[data-motion='on'] .assistant-status-segment {
+    animation: assistant-status-sweep 1.3s ease-in-out infinite;
+  }
+
+  .assistant-status[data-motion='on'][data-tone='writing'] .assistant-status-segment {
+    animation: assistant-status-shimmer 2.2s linear infinite;
+  }
+
+  .assistant-status[data-motion='on'][data-tone='stopping'] .assistant-status-segment {
+    animation: none;
+  }
+
+  .assistant-status[data-motion='on'] .assistant-status-block {
+    animation: assistant-status-pulse 1.2s ease-in-out infinite;
+  }
+
+  .assistant-status[data-motion='on'] .assistant-status-block:nth-child(2) {
+    animation-delay: 0.2s;
+  }
+
+  .assistant-status[data-motion='on'] .assistant-status-block:nth-child(3) {
+    animation-delay: 0.4s;
+  }
+
+  .assistant-status[data-motion='on'] .assistant-status-done {
+    animation: assistant-status-pop 360ms cubic-bezier(0.2, 0.9, 0.25, 1.2) both;
+  }
+
+  .assistant-status[data-motion='on'] .assistant-status-check {
+    animation: assistant-status-draw 400ms 90ms ease-out both;
+  }
+
+/* Keyframes live inside the no-preference block too. */
+@keyframes assistant-status-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+    filter: blur(4px);
+  }
+}
+
+@keyframes assistant-status-out {
+  to {
+    opacity: 0;
+    transform: scale(0.96);
+    filter: blur(4px);
+  }
+}
+
+@keyframes assistant-status-title-in {
+  from {
+    opacity: 0;
+    transform: translateY(70%);
+  }
+}
+
+@keyframes assistant-status-title-out {
+  to {
+    opacity: 0;
+    transform: translateY(-70%);
+  }
+}
+
+@keyframes assistant-status-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes assistant-status-breathe {
+  0%,
+  100% {
+    opacity: 0.8;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.2);
+  }
+}
+
+/* The segment is 40% of the track, so -100% starts it off the left edge and 250% ends it off the right. */
+@keyframes assistant-status-sweep {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(250%);
+  }
+}
+
+@keyframes assistant-status-shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -100% 0;
+  }
+}
+
+@keyframes assistant-status-pulse {
+  0%,
+  100% {
+    background: var(--assistant-status-track);
+  }
+  50% {
+    background: var(--brand-primary);
+  }
+}
+
+@keyframes assistant-status-pop {
+  0% {
+    transform: scale(0.6);
+  }
+  60% {
+    transform: scale(1.08);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes assistant-status-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+}

@@ -1,0 +1,472 @@
+.effort-slider {
+  box-sizing: border-box;
+  display: grid;
+  gap: 10px;
+  width: 248px;
+  max-width: 100%;
+  min-width: 0;
+  padding: 12px 12px 10px;
+  border: 1px solid var(--farmstand-border, color-mix(in srgb, var(--brand-foreground) 14%, transparent));
+  border-radius: 12px;
+  background: var(--brand-surface);
+  color: var(--brand-foreground);
+  font-size: 13px;
+  line-height: 1.3;
+  box-shadow:
+    0 1px 2px rgb(0 0 0 / 6%),
+    0 6px 18px rgb(0 0 0 / 8%);
+}
+
+.effort-slider--disabled {
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+.effort-slider-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 22px;
+  min-width: 0;
+}
+
+.effort-slider-title {
+  color: var(--brand-muted);
+}
+
+.effort-slider-roll {
+  display: grid;
+  flex: 1 1 auto;
+  min-width: 0;
+  perspective: 180px;
+  transform-origin: 0 50%;
+  font-weight: 600;
+  -webkit-mask-image: linear-gradient(to bottom, transparent, var(--brand-foreground) 6px, var(--brand-foreground) calc(100% - 6px), transparent);
+  mask-image: linear-gradient(to bottom, transparent, var(--brand-foreground) 6px, var(--brand-foreground) calc(100% - 6px), transparent);
+}
+
+.effort-slider-roll-item {
+  grid-area: 1 / 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transform-origin: 50% 50% -11px;
+  backface-visibility: hidden;
+}
+
+.effort-slider-help {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--brand-muted);
+  cursor: pointer;
+}
+
+.effort-slider-help:hover,
+.effort-slider-help[aria-expanded='true'] {
+  background: color-mix(in srgb, var(--brand-foreground) 8%, transparent);
+  color: var(--brand-foreground);
+}
+
+.effort-slider-help:focus-visible {
+  outline: none;
+  box-shadow:
+    0 0 0 2px var(--brand-surface),
+    0 0 0 4px var(--brand-primary);
+}
+
+.effort-slider-note {
+  margin: 0;
+  color: var(--brand-muted);
+  font-size: 12px;
+}
+
+.effort-slider-note[hidden] {
+  display: none;
+}
+
+.effort-slider-ends {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: -4px;
+  color: var(--brand-muted);
+  font-size: 12px;
+}
+
+.effort-slider-track {
+  position: relative;
+  isolation: isolate;
+  height: 22px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--brand-foreground) 8%, var(--brand-surface));
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.effort-slider-track:focus {
+  outline: none;
+}
+
+.effort-slider-track:focus-visible {
+  box-shadow:
+    0 0 0 2px var(--brand-surface),
+    0 0 0 4px var(--brand-primary);
+}
+
+.effort-slider-track[data-dragging] {
+  cursor: grabbing;
+}
+
+.effort-slider-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: calc(8px + (100% - 16px) * var(--effort-slider-pos, 0));
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--brand-primary) 22%, transparent);
+  pointer-events: none;
+}
+
+/* Last-level showcase (EffortSlider showcaseLast). All of it is decorative and aria-hidden. */
+.effort-slider-probe {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.effort-slider-dots {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 8px;
+  pointer-events: none;
+}
+
+/* Extends past the track so sparks and the shock streak can leave it. */
+.effort-slider-fx {
+  position: absolute;
+  top: -40px;
+  left: -32px;
+  z-index: 1;
+  display: block;
+  width: calc(100% + 64px);
+  height: calc(100% + 80px);
+  pointer-events: none;
+}
+
+.effort-slider-flash {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 64px;
+  height: 64px;
+  margin: -32px 0 0 -32px;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--brand-primary) 55%, transparent),
+    color-mix(in srgb, var(--brand-primary) 0%, transparent) 70%
+  );
+  opacity: 0;
+  pointer-events: none;
+}
+
+.effort-slider-ring {
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  border: 2px solid var(--brand-primary);
+  border-radius: 6px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Lit: the trail is out behind the thumb on the last level. */
+.effort-slider[data-lit] .effort-slider-fill {
+  opacity: 0.35;
+}
+
+.effort-slider[data-lit] .effort-slider-tick {
+  opacity: 0.45;
+}
+
+.effort-slider[data-lit] .effort-slider-knob {
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--brand-primary) 55%, transparent),
+    0 1px 2px rgb(0 0 0 / 28%),
+    0 0 14px color-mix(in srgb, var(--brand-primary) 50%, transparent);
+}
+
+.effort-slider[data-lit] .effort-slider-roll-item:not([data-leaving]) {
+  background-image: linear-gradient(
+    90deg,
+    var(--brand-primary) 0%,
+    var(--brand-primary) 36%,
+    color-mix(in srgb, var(--brand-primary) 35%, var(--brand-surface)) 50%,
+    var(--brand-primary) 64%,
+    var(--brand-primary) 100%
+  );
+  background-size: 260% 100%;
+  background-position: 100% 50%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.effort-slider-tick {
+  position: absolute;
+  top: 50%;
+  width: 2px;
+  height: 6px;
+  margin-left: -1px;
+  border-radius: 1px;
+  background: color-mix(in srgb, var(--brand-foreground) 24%, transparent);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.effort-slider-tick--recommended {
+  height: 10px;
+  background: color-mix(in srgb, var(--brand-foreground) 48%, transparent);
+}
+
+.effort-slider-thumb {
+  position: absolute;
+  top: 0;
+  z-index: 2;
+  width: 16px;
+  height: 22px;
+  pointer-events: none;
+  will-change: transform;
+}
+
+.effort-slider-knob {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 6px;
+  background: var(--brand-surface);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--brand-primary) 55%, transparent),
+    0 1px 2px rgb(0 0 0 / 28%),
+    0 0 0 0.5px rgb(0 0 0 / 18%);
+}
+
+.effort-slider-track[data-dragging] .effort-slider-knob {
+  transform: scale(0.9, 0.94);
+}
+
+.effort-slider-caption-row {
+  position: relative;
+  height: 15px;
+  margin-top: -6px;
+}
+
+.effort-slider-caption {
+  position: absolute;
+  top: 0;
+  left: 0;
+  color: var(--brand-muted);
+  font-size: 11.5px;
+  line-height: 15px;
+  white-space: nowrap;
+}
+
+/* Forced colors drop box-shadow and flatten backgrounds: restore focus, knob, fill and ticks. */
+@media (forced-colors: active) {
+  .effort-slider-track:focus-visible,
+  .effort-slider-help:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+
+  .effort-slider-track {
+    border: 1px solid CanvasText;
+  }
+
+  .effort-slider-knob {
+    box-sizing: border-box;
+    border: 2px solid ButtonText;
+    background: ButtonFace;
+  }
+
+  .effort-slider-fill {
+    forced-color-adjust: none;
+    background: Highlight;
+  }
+
+  .effort-slider-tick {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
+
+  .effort-slider-dots,
+  .effort-slider-fx,
+  .effort-slider-flash,
+  .effort-slider-ring {
+    display: none;
+  }
+
+  .effort-slider[data-lit] .effort-slider-roll-item:not([data-leaving]) {
+    background: none;
+    color: CanvasText;
+  }
+
+  .effort-dropdown-button:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .effort-slider-knob {
+    transition: transform 180ms ease;
+  }
+
+  .effort-slider-fill,
+  .effort-slider-tick {
+    transition: opacity 300ms ease;
+  }
+
+  .effort-slider[data-lit] .effort-slider-knob {
+    animation: effort-slider-breathe 2.6s ease-in-out infinite;
+  }
+
+  .effort-slider[data-lit] .effort-slider-roll-item:not([data-leaving]) {
+    animation: effort-slider-shimmer 2.6s linear infinite;
+  }
+
+  .effort-dropdown-chevron {
+    transition: transform 240ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  @keyframes effort-slider-breathe {
+    0%,
+    100% {
+      box-shadow:
+        0 0 0 1px color-mix(in srgb, var(--brand-primary) 55%, transparent),
+        0 1px 2px rgb(0 0 0 / 28%),
+        0 0 10px color-mix(in srgb, var(--brand-primary) 40%, transparent);
+    }
+
+    50% {
+      box-shadow:
+        0 0 0 1px color-mix(in srgb, var(--brand-primary) 55%, transparent),
+        0 1px 2px rgb(0 0 0 / 28%),
+        0 0 18px color-mix(in srgb, var(--brand-primary) 60%, transparent);
+    }
+  }
+
+  @keyframes effort-slider-shimmer {
+    from {
+      background-position: 100% 50%;
+    }
+
+    to {
+      background-position: 0% 50%;
+    }
+  }
+}
+
+/* EffortDropdown: a quiet select-like toggle with the slider card expanding inline beneath it. */
+.effort-dropdown {
+  display: grid;
+  justify-items: start;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.effort-dropdown-button {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  height: 32px;
+  margin: 0;
+  padding: 0 8px 0 10px;
+  border: 1px solid var(--farmstand-border, color-mix(in srgb, var(--brand-foreground) 14%, transparent));
+  border-radius: 10px;
+  background: var(--brand-surface);
+  color: var(--brand-foreground);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.effort-dropdown-button:hover:not(:disabled),
+.effort-dropdown-button[aria-expanded='true'] {
+  border-color: color-mix(in srgb, var(--brand-foreground) 22%, var(--brand-surface));
+  background: color-mix(in srgb, var(--brand-foreground) 4%, var(--brand-surface));
+}
+
+.effort-dropdown-button:focus {
+  outline: none;
+}
+
+.effort-dropdown-button:focus-visible {
+  border-color: var(--brand-primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand-primary) 28%, transparent);
+}
+
+.effort-dropdown-button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.effort-dropdown-prefix {
+  color: var(--brand-muted);
+}
+
+.effort-dropdown-value {
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+}
+
+.effort-dropdown-chevron {
+  flex: none;
+  margin-left: 2px;
+  color: var(--brand-muted);
+}
+
+.effort-dropdown-button[aria-expanded='true'] .effort-dropdown-chevron {
+  transform: rotate(180deg);
+}
+
+/* Clipped while the height animates; unclipped once open so sparks can leave the card. */
+.effort-dropdown-panel {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+}
+
+.effort-dropdown-panel[hidden] {
+  display: none;
+}
+
+.effort-dropdown-panel[data-phase='open'] {
+  overflow: visible;
+}
+
+.effort-dropdown-body {
+  padding-top: 6px;
+}

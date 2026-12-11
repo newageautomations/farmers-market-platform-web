@@ -60,6 +60,53 @@ export interface ConversationMemory {
   remember(id: string | null): void;
 }
 export type AssistantConnection = { endpoint: string; channelToken: string };
+/**
+ * What a send in this view is doing, as far as the client truly knows. The backend is
+ * request/response, so there is no server progress: only these client-side phases.
+ * `since` is Date.now() when the send started.
+ */
+export interface AssistantActivity {
+  phase: 'starting' | 'thinking' | 'finishing' | 'stopping';
+  since: number;
+}
+/** The last send that finished in this mount, for the brief "Done" state. */
+export interface AssistantTurn {
+  since: number;
+  ended: number;
+  /** False when the turn was blocked or failed before it ran. */
+  accepted: boolean;
+  /** Stop was pressed during the send. */
+  stopped: boolean;
+}
+
+/** Effort levels in their canonical order, whatever order the server lists them in. */
+const effortOrder: readonly AssistantEffort[] = [
+  'low',
+  'medium',
+  'high',
+  'xhigh',
+  'max',
+];
+/**
+ * The efforts the UI offers for a model, in canonical order. Max is never offered (UI-only:
+ * the backend and past credit activity may still name it).
+ */
+export function offeredEfforts(
+  model: { efforts: readonly AssistantEffort[] } | undefined,
+): AssistantEffort[] {
+  return effortOrder.filter(
+    (value) => value !== 'max' && !!model?.efforts.includes(value),
+  );
+}
+/** `effort`, except that Max falls back to the highest level the model still offers. */
+export function withoutMax(
+  model: { efforts: readonly AssistantEffort[] } | undefined,
+  effort: AssistantEffort | undefined,
+): AssistantEffort | undefined {
+  if (effort !== 'max') return effort;
+  const offered = offeredEfforts(model);
+  return offered[offered.length - 1];
+}
 
 /** The conversation is not visible here; anything else may be a passing failure. */
 function gone(error: unknown) {
@@ -110,9 +157,9 @@ export function useAssistantChat(
     (entry) =>
       entry.enabled && entry.id === (selection?.model ?? catalog.defaultModel),
   );
-  const effort = selection?.effort ?? model?.defaultEffort;
+  const effort = withoutMax(model, selection?.effort ?? model?.defaultEffort);
   const selected =
-    model && effort && model.efforts.includes(effort)
+    model && effort && offeredEfforts(model).includes(effort)
       ? { model: model.id, effort }
       : undefined;
   const balanceRequest = useRef(0);
@@ -127,6 +174,13 @@ export function useAssistantChat(
   const [conversationError, setConversationError] = useState<unknown>(null);
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
+  const [activity, setActivity] = useState<AssistantActivity | null>(null);
+  const [lastTurn, setLastTurn] = useState<AssistantTurn | null>(null);
+  /**
+   * Assistant replies with a higher `seq` arrived from a send made in this mounted view, so the
+   * view may reveal them progressively. Null after a load or a switch: history renders complete.
+   */
+  const [revealAfter, setRevealAfter] = useState<number | null>(null);
   const settingsLocked = busy || !!conversation?.activeRunId;
   const [notice, setNotice] = useState<string | null>(null);
   const [needsCredits, setNeedsCredits] = useState(false);
@@ -149,6 +203,8 @@ export function useAssistantChat(
   // Kept until the backend answers, so resending after a network error or client
   // timeout reuses the id and the backend deduplicates the message.
   const unconfirmed = useRef<{ text: string; id: string } | null>(null);
+  /** The send in flight, so a Stop pressed during it can be recorded on its turn. */
+  const run = useRef<{ stopped: boolean } | null>(null);
   const mounted = useRef(true);
   useEffect(() => {
     mounted.current = true;
@@ -294,15 +350,20 @@ export function useAssistantChat(
       (entry) => entry.enabled && entry.id === id,
     );
     if (next && !settingsLocked)
-      preferences.select({ model: next.id, effort: next.defaultEffort });
+      preferences.select({
+        model: next.id,
+        effort: withoutMax(next, next.defaultEffort) ?? next.defaultEffort,
+      });
   };
   const chooseEffort = (next: AssistantEffort) => {
-    if (model?.efforts.includes(next) && !settingsLocked)
+    if (model && offeredEfforts(model).includes(next) && !settingsLocked)
       preferences.select({ model: model.id, effort: next });
   };
 
   const select = (id: string | null) => {
     if (sending) return;
+    setRevealAfter(null);
+    setLastTurn(null);
     setActiveId(id);
     remember(id);
     setNotice(null);
@@ -316,6 +377,9 @@ export function useAssistantChat(
   /** Re-reads server state, for example after the conversation was used on another surface. */
   const refresh = async () => {
     if (sending || deciding) return;
+    // Replies that arrived elsewhere meanwhile are history here: shown complete.
+    setRevealAfter(null);
+    setLastTurn(null);
     await Promise.all([loadList(), loadBalance(), loadModels()]);
     if (activeId) await loadConversation(activeId);
   };
@@ -333,6 +397,33 @@ export function useAssistantChat(
     )
       return false;
     let accepted = false;
+    const since = Date.now();
+    const thisRun = { stopped: false };
+    run.current = thisRun;
+    // Only moves forward; a Stop pressed meanwhile stays visible until the send ends.
+    const advance = (phase: 'thinking' | 'finishing') =>
+      setActivity((current) =>
+        current && current.phase !== 'stopping'
+          ? { ...current, phase }
+          : current,
+      );
+    setLastTurn(null);
+    setActivity({ phase: activeId ? 'thinking' : 'starting', since });
+    // Replies to this send are revealed progressively; everything already shown stays complete.
+    // An open conversation that is not loaded here reveals nothing (its history would count).
+    setRevealAfter(
+      !activeId
+        ? 0
+        : conversation?.id === activeId
+          ? conversation.messages.reduce(
+              (highest, message) =>
+                message.id === 'pending'
+                  ? highest
+                  : Math.max(highest, message.seq),
+              0,
+            )
+          : null,
+    );
     setSending(true);
     setNotice(null);
     setNeedsCredits(false);
@@ -370,11 +461,17 @@ export function useAssistantChat(
           messages: [pendingUser],
         });
       }
+      if (thisRun.stopped) {
+        // Stop pressed while the conversation was being created: never send the turn.
+        await Promise.all([loadConversation(id), loadList()]);
+        return false;
+      }
       const clientMessageId =
         unconfirmed.current?.text === text
           ? unconfirmed.current.id
           : crypto.randomUUID();
       unconfirmed.current = { text, id: clientMessageId };
+      advance('thinking');
       const turn = await api.send({
         conversationId: id,
         text,
@@ -384,6 +481,7 @@ export function useAssistantChat(
         ...(options.referenceId ? { referenceId: options.referenceId } : {}),
       });
       unconfirmed.current = null;
+      advance('finishing');
       setNeedsCredits(turn.status === 'INSUFFICIENT_CREDITS');
       const blocked =
         turn.code === 'MODEL_CONFIGURATION'
@@ -408,12 +506,26 @@ export function useAssistantChat(
       await loadBalance();
     } finally {
       setSending(false);
+      setActivity(null);
+      setLastTurn({
+        since,
+        ended: Date.now(),
+        accepted,
+        stopped: thisRun.stopped,
+      });
+      if (run.current === thisRun) run.current = null;
       preferences.finish();
     }
     return accepted;
   };
 
   const cancel = async () => {
+    // Shown as "Stopping" until the send ends; `since` keeps the send's start.
+    if (run.current) run.current.stopped = true;
+    setActivity((current) =>
+      current ? { ...current, phase: 'stopping' } : current,
+    );
+    // Still creating the conversation: send() sees `stopped` and skips the turn.
     if (!activeId) return;
     try {
       const current = await api.conversation(activeId);
@@ -501,6 +613,9 @@ export function useAssistantChat(
     draft,
     setDraft,
     sending,
+    activity,
+    lastTurn,
+    revealAfter,
     notice,
     sendError,
     deciding,

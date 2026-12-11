@@ -240,12 +240,12 @@ describe('P03 assistant page', () => {
     fireEvent.change(screen.getByLabelText('Model'), {
       target: { value: 'haiku' },
     });
-    expect(
-      (screen.getByLabelText('Reasoning effort') as HTMLSelectElement).value,
-    ).toBe('low');
-    fireEvent.change(screen.getByLabelText('Reasoning effort'), {
-      target: { value: 'max' },
-    });
+    // The slider sits behind the "Effort: …" toggle; Max is never offered, so End is Extra High.
+    fireEvent.click(screen.getByRole('button', { name: /^Effort:/ }));
+    const effort = screen.getByRole('slider', { name: 'Reasoning effort' });
+    expect(effort).toHaveAttribute('aria-valuetext', 'Low');
+    fireEvent.keyDown(effort, { key: 'End' });
+    expect(effort).toHaveAttribute('aria-valuetext', 'Extra High');
     fireEvent.change(screen.getByLabelText('Message'), {
       target: { value: 'list invoices' },
     });
@@ -263,7 +263,7 @@ describe('P03 assistant page', () => {
         conversationId: 'c1',
         text: 'list invoices',
         model: 'haiku',
-        effort: 'max',
+        effort: 'xhigh',
       },
     });
     // Model text is literal: no anchor or markdown rendering.
