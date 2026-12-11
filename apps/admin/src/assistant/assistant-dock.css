@@ -32,6 +32,16 @@
   overflow: hidden;
   box-shadow: 0 12px 40px rgb(0 0 0 / 20%);
 }
+/* The same faint primary tint as the full chat page, so assistant bubbles stand out. The
+   panel's (0,3,0) rule zeroes padding, so the intended 14px is restated at that specificity. */
+.assistant-dock-panel.farmstand-panel.card.ui-card {
+  padding: 14px;
+  background: color-mix(
+    in srgb,
+    var(--brand-primary) 4%,
+    var(--brand-background)
+  );
+}
 .assistant-dock-head {
   display: flex;
   flex-wrap: wrap;
@@ -49,6 +59,8 @@
   flex-direction: column;
   gap: 10px;
   min-height: 0;
+  /* Room for the composer's focus ring inside this scroller. */
+  padding: 4px;
   overflow-y: auto;
 }
 .assistant-dock .assistant-transcript {

@@ -294,20 +294,33 @@ describe('P05 floating assistant', () => {
     fireEvent.change(await screen.findByLabelText('Model'), {
       target: { value: 'haiku' },
     });
-    fireEvent.change(screen.getByLabelText('Reasoning effort'), {
-      target: { value: 'high' },
-    });
+    const effort = () =>
+      screen.getByRole('slider', { name: 'Reasoning effort' });
+    // The slider sits behind the "Effort: …" toggle, which a new mount shows closed.
+    const effortToggle = () => screen.getByRole('button', { name: /^Effort:/ });
+    fireEvent.click(effortToggle());
+    // Low (Haiku's default) -> Medium -> High.
+    fireEvent.keyDown(effort(), { key: 'ArrowRight' });
+    fireEvent.keyDown(effort(), { key: 'ArrowRight' });
     view.rerender(
       <AssistantWorkspace connection={connection} preferences={preferences} />,
     );
     expect(await screen.findByLabelText('Model')).toHaveValue('haiku');
-    expect(screen.getByLabelText('Reasoning effort')).toHaveValue('high');
+    expect(effortToggle()).toHaveTextContent('Effort: High');
+    fireEvent.click(effortToggle());
+    expect(effort()).toHaveAttribute('aria-valuetext', 'High');
     act(() => {
       preferences.begin();
     });
-    expect(screen.getByLabelText('Reasoning effort')).toBeDisabled();
+    // The lock disables the toggle and closes the slider.
+    expect(effortToggle()).toBeDisabled();
+    expect(
+      screen.queryByRole('slider', { name: 'Reasoning effort' }),
+    ).toBeNull();
     act(() => preferences.finish());
-    expect(screen.getByLabelText('Reasoning effort')).toBeEnabled();
+    expect(effortToggle()).toBeEnabled();
+    fireEvent.click(effortToggle());
+    expect(effort()).not.toHaveAttribute('aria-disabled');
     view.rerender(
       <AssistantWorkspace
         connection={connection}

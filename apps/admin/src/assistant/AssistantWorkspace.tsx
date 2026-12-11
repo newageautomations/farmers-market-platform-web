@@ -15,8 +15,9 @@ import type { AssistantPreferences } from './preferences';
 /**
  * Assistant page: one conversation list and one chat panel inside the shared
  * WorkspaceFrame. Every read and decision is authorised by the backend gate for the
- * active workspace; this page only renders what the backend returns. Request/response
- * only: a turn returns once the backend has finished it (no streaming).
+ * active workspace; this page only renders what the backend returns. The request itself is
+ * still request/response (a turn returns once the backend has finished it); replies to a send
+ * made here are then revealed progressively on the client, as plain text.
  * The conversation list and conversation are shared with the floating panel.
  */
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

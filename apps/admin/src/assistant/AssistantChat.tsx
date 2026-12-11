@@ -23,7 +23,6 @@ import {
   Field,
   LoadingSkeleton,
   SelectField,
-  Spinner,
   Textarea,
 } from '@market/ui';
 import { FarmstandButton, FarmstandLink } from '@market/ui/farmstand';
@@ -33,14 +32,23 @@ import {
   purchaseStatus,
 } from '../email/EmailCreditPurchases';
 import { RouteLink, useRead } from '../vendor/common';
-import { ActionPreview, type Confirmation, type EmailPreviewLoader } from './ActionPreview';
+import {
+  ActionPreview,
+  type Confirmation,
+  type EmailPreviewLoader,
+} from './ActionPreview';
+import { AssistantStatus, type AssistantStatusProps } from './AssistantStatus';
+import { EffortDropdown } from './EffortSlider';
 import { InvoiceResults, invoiceResults } from './InvoiceResults';
 import { ResultTable, resultTable } from './ResultTable';
 import { guidanceSources } from './links';
 import { effortLabels } from './preferences';
 import {
   maxChars,
+  offeredEfforts,
+  withoutMax,
   type AssistantChatState,
+  type AssistantTurn,
   type SendOptions,
 } from './useAssistantChat';
 import { when } from './when';
@@ -68,6 +76,55 @@ const creditDate = new Intl.DateTimeFormat(undefined, {
   dateStyle: 'medium',
   timeStyle: 'short',
 });
+const clock = new Intl.DateTimeFormat(undefined, { timeStyle: 'short' });
+const mediumDate = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
+function parsedDate(value: string) {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+/** "Today", "Yesterday" or a medium date, for the transcript's day dividers. */
+function dayName(date: Date) {
+  const today = new Date();
+  const yesterday = new Date(today);
+  yesterday.setDate(today.getDate() - 1);
+  if (date.toDateString() === today.toDateString()) return 'Today';
+  if (date.toDateString() === yesterday.toDateString()) return 'Yesterday';
+  return mediumDate.format(date);
+}
+/** The dashboard this chat is shown in, for its name and composer prompt. */
+function workspaceKind(): 'market' | 'vendor' | null {
+  const path = window.location.pathname;
+  if (path.startsWith('/market')) return 'market';
+  if (path.startsWith('/vendor')) return 'vendor';
+  return null;
+}
+const assistantNames = {
+  market: 'Market assistant',
+  vendor: 'Vendor assistant',
+};
+const composerPrompts = {
+  market: 'Ask about your market…',
+  vendor: 'Ask about your business…',
+};
+/** Progressive reveal is decoration: off without matchMedia or with reduced motion. */
+function motionAllowed() {
+  return (
+    typeof window.matchMedia === 'function' &&
+    !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  );
+}
+/** Within this distance of the end, a growing reply keeps the transcript at the bottom. */
+const pinDistance = 80;
+/** How long the status pill shows "Done" after a turn finishes. */
+const doneMs = 2500;
+/** "12s", or "1m 05s" from a minute. */
+function elapsedText(ms: number) {
+  const seconds = Math.max(0, Math.floor(ms / 1000));
+  if (seconds < 60) return `${seconds}s`;
+  return `${Math.floor(seconds / 60)}m ${String(seconds % 60).padStart(2, '0')}s`;
+}
+const plural = (count: number, one: string, many: string) =>
+  `${count} ${count === 1 ? one : many}`;
 const billingRoutes = ['/vendor/billing', '/market/billing'];
 const creditActivity = {
   SETTLED: 'Used',
@@ -83,8 +140,14 @@ import './assistant.css';
  * only from fixed route tables and server tool projections.
  *
  * New compositions: no existing chat or transcript component exists in @market/ui or the admin
- * app. These reuse FarmstandButton, Field + Textarea (TXT-01), Alert, Badge, EmptyState,
- * ErrorState, LoadingSkeleton and Spinner; only the transcript layout is new (assistant.css).
+ * app. These reuse FarmstandButton, Field + Textarea (TXT-01), SelectField, Alert, Badge,
+ * EmptyState, ErrorState and LoadingSkeleton; only the transcript and composer layout is new
+ * (assistant.css): day dividers, bubbles, the avatar, tool snapshot cards and the composer card.
+ * Reasoning effort uses EffortDropdown (an "Effort: …" button that opens EffortSlider), and the transcript's last row is an AssistantStatus pill
+ * that shows only what the client knows: the send's phase (starting, thinking, finishing,
+ * stopping) with its elapsed time, what is held behind a reply being revealed, and a brief
+ * "Done" after an accepted turn (motion only). Replies to a send made here are revealed
+ * progressively as plain text (RevealedText); history always renders complete.
  */
 export type PageAllowed = (path: string) => boolean;
 
@@ -219,10 +282,246 @@ export function ConversationView({
   const availableModels =
     catalog?.models.filter((entry) => entry.enabled) ?? [];
   const messages = conversation?.messages ?? [];
+  const kind = workspaceKind();
+  const name = kind ? assistantNames[kind] : 'Assistant';
+
+  // Progressive reveal. Fresh = an assistant reply that arrived from a send made in this view.
+  const { revealAfter } = chat;
+  const [motion] = useState(motionAllowed);
+  const isNew = (message: AssistantChatMessage) =>
+    revealAfter !== null &&
+    message.role === 'assistant' &&
+    message.id !== 'pending' &&
+    message.seq > revealAfter;
+  const isFresh = (message: AssistantChatMessage) => motion && isNew(message);
+  // Messages already present when this view mounts (for example after the dock's History
+  // toggle) are complete; replies that finish (or are skipped) are added here.
+  const [finished, setFinished] = useState<ReadonlySet<string>>(
+    () => new Set(messages.map((message) => message.id)),
+  );
+  // Replies that were animated keep the same markup afterwards, so the live region does not
+  // announce them a second time.
+  const animated = useRef(new Set<string>());
+  const freshKey = messages
+    .filter(isFresh)
+    .map((message) => message.id)
+    .join(' ');
+  const finishReveal = useCallback(() => {
+    if (!freshKey) return;
+    const ids = freshKey.split(' ');
+    setFinished((current) =>
+      ids.every((id) => current.has(id))
+        ? current
+        : new Set([...current, ...ids]),
+    );
+  }, [freshKey]);
+  useEffect(() => {
+    if (!visible) finishReveal();
+  }, [visible, finishReveal]);
+
+  // Pinned to the bottom unless the person scrolled up to read.
+  const nearBottom = useRef(true);
+  const onTranscriptScroll = () => {
+    const list = transcriptRef.current;
+    if (list)
+      nearBottom.current =
+        list.scrollHeight - list.scrollTop - list.clientHeight < pinDistance;
+  };
+  const followReply = useCallback(() => {
+    const list = transcriptRef.current;
+    if (list && nearBottom.current) list.scrollTop = list.scrollHeight;
+  }, []);
   useEffect(() => {
     const list = transcriptRef.current;
-    if (list && visible) list.scrollTop = list.scrollHeight;
+    if (list && visible) {
+      list.scrollTop = list.scrollHeight;
+      nearBottom.current = true;
+    }
   }, [messages.length, sending, visible]);
+  // Messages held behind a reveal appear when it finishes.
+  useEffect(() => {
+    if (visible) followReply();
+  }, [finished, visible, followReply]);
+
+  const items: ReactNode[] = [];
+  let day: string | null = null;
+  let run = false;
+  let index = -1;
+  let revealingNow = false;
+  // Messages that wait behind the reply being revealed.
+  let held: AssistantChatMessage[] = [];
+  for (const message of messages) {
+    index += 1;
+    const date = parsedDate(message.createdAt);
+    if (date && date.toDateString() !== day) {
+      day = date.toDateString();
+      run = false;
+      items.push(
+        <li key={`day:${message.id}`} className="assistant-day">
+          <span>{dayName(date)}</span>
+        </li>,
+      );
+    }
+    const fromAssistant =
+      message.role === 'assistant' || message.role === 'tool';
+    const revealing = visible && isFresh(message) && !finished.has(message.id);
+    if (revealing) animated.current.add(message.id);
+    items.push(
+      <Message
+        key={message.id}
+        message={message}
+        name={name}
+        head={fromAssistant && !run}
+        reveal={
+          revealing
+            ? 'active'
+            : motion && animated.current.has(message.id)
+              ? 'done'
+              : undefined
+        }
+        onRevealed={() =>
+          setFinished((current) => new Set([...current, message.id]))
+        }
+        onGrow={followReply}
+        allowed={allowed}
+        deciding={deciding}
+        confirmations={chat.confirmations}
+        onDecide={chat.decide}
+        onCheck={chat.check}
+        loadEmailPreview={chat.actionEmailPreview}
+      />,
+    );
+    run = fromAssistant;
+    // Later messages (tool cards, approvals) wait until this reply is fully shown.
+    if (revealing) {
+      revealingNow = true;
+      held = messages.slice(index + 1);
+      break;
+    }
+  }
+
+  // Status pill: only what the client truly knows (the backend is request/response).
+  const { activity, lastTurn } = chat;
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!activity || !visible) return;
+    // Catch up at once, for example when a hidden dock reopens mid-send.
+    setNow(Date.now());
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [activity, visible]);
+  // "Done" is only for a turn that ends while this view is mounted and shown, once.
+  const [mountTurn] = useState(() => lastTurn);
+  const [expiredTurn, setExpiredTurn] = useState<AssistantTurn | null>(null);
+  useEffect(() => {
+    if (!visible && lastTurn) setExpiredTurn(lastTurn);
+  }, [visible, lastTurn]);
+  const doneTurn =
+    lastTurn &&
+    lastTurn !== mountTurn &&
+    lastTurn !== expiredTurn &&
+    lastTurn.accepted &&
+    !lastTurn.stopped &&
+    motion &&
+    visible &&
+    !activity &&
+    !revealingNow &&
+    sendError === null &&
+    !notice
+      ? lastTurn
+      : null;
+  useEffect(() => {
+    if (!doneTurn) return;
+    const timer = window.setTimeout(() => setExpiredTurn(doneTurn), doneMs);
+    return () => window.clearTimeout(timer);
+  }, [doneTurn]);
+
+  let status: AssistantStatusProps | null = null;
+  if (revealingNow) {
+    if (held.length > 0) {
+      const tools = held.filter((message) => message.role === 'tool').length;
+      status = tools
+        ? {
+            state: 'processing',
+            tone: 'tool',
+            title: `Preparing ${plural(tools, 'result', 'results')}`,
+          }
+        : { state: 'processing', tone: 'writing', title: 'Writing the reply' };
+    }
+  } else if (activity && !messages.some(isNew)) {
+    // The reply can render while the send is still settling; then it replaces this row.
+    const elapsed = Math.max(0, now - activity.since);
+    const meta = elapsedText(elapsed);
+    if (activity.phase === 'starting')
+      status = { state: 'processing', title: 'Starting a conversation', meta };
+    else if (activity.phase === 'finishing')
+      status = {
+        state: 'processing',
+        tone: 'writing',
+        title: 'Preparing the reply',
+        meta,
+      };
+    else if (activity.phase === 'stopping')
+      status = {
+        state: 'processing',
+        tone: 'stopping',
+        title: 'Stopping',
+        subtitle: 'Finishing the current step',
+        meta,
+      };
+    else {
+      const settings = [
+        model?.label,
+        selected && `${effortLabels[selected.effort]} effort`,
+      ]
+        .filter(Boolean)
+        .join(' · ');
+      status = {
+        state: 'processing',
+        title:
+          elapsed < 8000
+            ? sendOptions?.referenceId
+              ? 'Looking at your reference image'
+              : `${name} is thinking`
+            : elapsed < 25000
+              ? 'Working through it'
+              : 'Still working',
+        subtitle:
+          elapsed < 25000
+            ? settings || undefined
+            : 'Higher effort can take longer',
+        meta,
+      };
+    }
+  } else if (doneTurn) {
+    const steps =
+      revealAfter === null
+        ? 0
+        : messages.filter(
+            (message) => message.role === 'tool' && message.seq > revealAfter,
+          ).length;
+    status = {
+      state: 'complete',
+      title: 'Done',
+      subtitle: [
+        elapsedText(doneTurn.ended - doneTurn.since),
+        steps > 0 ? plural(steps, 'step', 'steps') : null,
+      ]
+        .filter(Boolean)
+        .join(' · '),
+    };
+  }
+  // Keep the pill in view as it appears or changes shape.
+  const statusShape = status ? `${status.state}:${status.tone ?? ''}` : '';
+  useEffect(() => {
+    if (visible) followReply();
+  }, [statusShape, visible, followReply]);
+  // Canonical order without Max, which the UI never offers.
+  const effortLevels = offeredEfforts(model).map((value) => ({
+    value,
+    label: effortLabels[value],
+  }));
+  const placeholder = kind ? composerPrompts[kind] : 'Ask the assistant…';
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -261,7 +560,7 @@ export function ConversationView({
       )}
       {balance?.config ? (
         <details
-          className="assistant-records"
+          className="assistant-records assistant-credits"
           onToggle={(event) => setCreditDetails(event.currentTarget.open)}
         >
           <summary>
@@ -402,7 +701,7 @@ export function ConversationView({
           rows={5}
           label="Loading conversation"
         />
-      ) : messages.length === 0 ? (
+      ) : messages.length === 0 && !status ? (
         <EmptyState title="Start a conversation" level={3}>
           {empty}
         </EmptyState>
@@ -411,27 +710,17 @@ export function ConversationView({
           className="assistant-transcript"
           ref={transcriptRef}
           aria-live="polite"
+          onScroll={onTranscriptScroll}
         >
           {conversation?.hasEarlier && (
             <li className="assistant-muted assistant-earlier">
               Earlier messages are not shown.
             </li>
           )}
-          {messages.map((message) => (
-            <Message
-              key={message.id}
-              message={message}
-              allowed={allowed}
-              deciding={deciding}
-              confirmations={chat.confirmations}
-              onDecide={chat.decide}
-              onCheck={chat.check}
-              loadEmailPreview={chat.actionEmailPreview}
-            />
-          ))}
-          {sending && (
-            <li className="assistant-message assistant-message-notice">
-              <Spinner label="The assistant is working" />
+          {items}
+          {status && (
+            <li className="assistant-message assistant-message-status">
+              <AssistantStatus {...status} />
             </li>
           )}
         </ol>
@@ -444,8 +733,51 @@ export function ConversationView({
       )}
       {sendError !== null && <ErrorState error={sendError} />}
       <form className="assistant-composer" onSubmit={submit}>
+        <div className="assistant-composer-box">
+          <Field id={composerId} label="Message">
+            <Textarea
+              id={composerId}
+              name="message"
+              rows={rows}
+              maxLength={maxChars}
+              value={draft}
+              disabled={sending}
+              onChange={(event) => chat.setDraft(event.target.value)}
+              onKeyDown={onComposerKey}
+              placeholder={placeholder}
+            />
+          </Field>
+          <div className="assistant-composer-actions">
+            <span className="assistant-muted">
+              {draft.length}/{maxChars}
+            </span>
+            {sending && (
+              <FarmstandButton
+                variant="secondary"
+                size="compact"
+                onClick={() => {
+                  finishReveal();
+                  void chat.cancel();
+                }}
+              >
+                Stop
+              </FarmstandButton>
+            )}
+            <FarmstandButton
+              type="submit"
+              variant="primary"
+              size="compact"
+              className="assistant-send"
+              loading={sending}
+              disabled={!draft.trim() || !effort || !selected || settingsLocked}
+            >
+              Send
+              <span aria-hidden="true">→</span>
+            </FarmstandButton>
+          </div>
+        </div>
         {availableModels.length > 0 && (
-          <>
+          <div className="assistant-settings">
             <div className="assistant-model-controls">
               <SelectField
                 label="Model"
@@ -464,26 +796,19 @@ export function ConversationView({
                   </option>
                 ))}
               </SelectField>
-              <SelectField
+              <EffortDropdown
+                prefix="Effort"
                 label="Reasoning effort"
-                value={selected?.effort ?? ''}
+                levels={effortLevels}
+                value={selected?.effort}
+                recommended={withoutMax(model, model?.defaultEffort)}
+                showcaseLast
                 disabled={settingsLocked || !model}
-                aria-describedby={effortHelp}
-                onChange={(event) =>
-                  chat.chooseEffort(event.target.value as AssistantEffort)
+                describedBy={effortHelp}
+                onChange={(value) =>
+                  chat.chooseEffort(value as AssistantEffort)
                 }
-              >
-                {!selected && (
-                  <option value="" disabled>
-                    Choose effort
-                  </option>
-                )}
-                {model?.efforts.map((value) => (
-                  <option key={value} value={value}>
-                    {effortLabels[value]}
-                  </option>
-                ))}
-              </SelectField>
+              />
             </div>
             <p
               className="assistant-muted assistant-effort-help"
@@ -514,7 +839,7 @@ export function ConversationView({
                 <p>Verified {model.pricing.verifiedOn}</p>
               </details>
             )}
-          </>
+          </div>
         )}
         {(chat.catalogError || (catalog && availableModels.length === 0)) && (
           <Alert severity="warning">
@@ -528,40 +853,10 @@ export function ConversationView({
             </FarmstandButton>
           </Alert>
         )}
-        <Field id={composerId} label="Message">
-          <Textarea
-            id={composerId}
-            name="message"
-            rows={rows}
-            maxLength={maxChars}
-            value={draft}
-            disabled={sending}
-            onChange={(event) => chat.setDraft(event.target.value)}
-            onKeyDown={onComposerKey}
-            placeholder="Ask the assistant…"
-          />
-        </Field>
-        <div className="assistant-composer-actions">
-          <span className="assistant-muted">
-            {draft.length}/{maxChars}
-          </span>
-          {sending && (
-            <FarmstandButton
-              variant="secondary"
-              onClick={() => void chat.cancel()}
-            >
-              Stop
-            </FarmstandButton>
-          )}
-          <FarmstandButton
-            type="submit"
-            variant="primary"
-            loading={sending}
-            disabled={!draft.trim() || !effort || !selected || settingsLocked}
-          >
-            Send
-          </FarmstandButton>
-        </div>
+        <p className="assistant-muted assistant-disclaimer">
+          <InfoGlyph />
+          AI can make mistakes. Double-check important details.
+        </p>
       </form>
     </>
   );
@@ -668,8 +963,111 @@ function Sources({ data, allowed }: { data: unknown; allowed: PageAllowed }) {
   );
 }
 
+/** The assistant's mark: a small four-point sparkle on a primary tint. */
+function Avatar() {
+  return (
+    <span className="assistant-avatar" aria-hidden="true">
+      <svg viewBox="0 0 24 24" focusable="false">
+        <path
+          d="M12 2.5c.6 4.6 2.9 6.9 7.5 7.5-4.6.6-6.9 2.9-7.5 7.5-.6-4.6-2.9-6.9-7.5-7.5 4.6-.6 6.9-2.9 7.5-7.5Z"
+          fill="currentColor"
+        />
+        <path
+          d="M18.5 15.5c.25 1.6 1 2.35 2.5 2.5-1.5.15-2.25.9-2.5 2.5-.25-1.6-1-2.35-2.5-2.5 1.5-.15 2.25-.9 2.5-2.5Z"
+          fill="currentColor"
+        />
+      </svg>
+    </span>
+  );
+}
+
+function InfoGlyph() {
+  return (
+    <svg
+      className="assistant-info-glyph"
+      viewBox="0 0 16 16"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" />
+      <path d="M8 7v4.5" stroke="currentColor" strokeLinecap="round" />
+      <circle cx="8" cy="4.75" r="0.85" fill="currentColor" />
+    </svg>
+  );
+}
+
+/** "You" or the assistant's name, and the message time. */
+function Meta({ who, at }: { who: string; at: string }) {
+  const date = parsedDate(at);
+  return (
+    <p className="assistant-meta">
+      <span className="assistant-meta-name">{who}</span>
+      {date && <time dateTime={at}>{clock.format(date)}</time>}
+    </p>
+  );
+}
+
+/**
+ * Plain text revealed word by word on the client (never markup). The growing copy is hidden
+ * from assistive technology and the full text is present once, so the reply is announced once.
+ * Progress follows elapsed time, so any reply finishes within about four seconds even when
+ * timers are throttled.
+ */
+function RevealedText({
+  text,
+  active,
+  onDone,
+  onGrow,
+}: {
+  text: string;
+  active: boolean;
+  onDone: () => void;
+  onGrow: () => void;
+}) {
+  const [length, setLength] = useState(0);
+  const callbacks = useRef({ onDone, onGrow });
+  useEffect(() => {
+    callbacks.current = { onDone, onGrow };
+  });
+  useEffect(() => {
+    if (!active) return;
+    const duration = Math.min(4000, Math.max(600, text.length * 15));
+    const start = performance.now();
+    const timer = window.setInterval(() => {
+      let next = Math.ceil(
+        (text.length * (performance.now() - start)) / duration,
+      );
+      // Advance to the end of the current word.
+      while (next < text.length && !/\s/.test(text.charAt(next))) next += 1;
+      setLength((current) => Math.max(current, Math.min(next, text.length)));
+      if (next >= text.length) {
+        window.clearInterval(timer);
+        callbacks.current.onDone();
+      }
+    }, 25);
+    return () => window.clearInterval(timer);
+  }, [active, text]);
+  useEffect(() => {
+    if (active) callbacks.current.onGrow();
+  }, [active, length]);
+  return (
+    <p className="assistant-text">
+      <span aria-hidden="true">
+        {active ? text.slice(0, length) : text}
+        {active && <span className="assistant-caret" />}
+      </span>
+      <span className="sr-only">{text}</span>
+    </p>
+  );
+}
+
 function Message({
   message,
+  name,
+  head,
+  reveal,
+  onRevealed,
+  onGrow,
   allowed,
   deciding,
   confirmations,
@@ -678,6 +1076,14 @@ function Message({
   loadEmailPreview,
 }: {
   message: AssistantChatMessage;
+  /** The assistant's display name for the meta line. */
+  name: string;
+  /** First of a run of assistant and tool messages: shows the avatar and meta line. */
+  head: boolean;
+  /** `active` while the reply is being revealed; `done` once a revealed reply is complete. */
+  reveal?: 'active' | 'done';
+  onRevealed: () => void;
+  onGrow: () => void;
   allowed: PageAllowed;
   deciding: string | null;
   confirmations: Record<string, Confirmation>;
@@ -689,6 +1095,7 @@ function Message({
   onCheck: (action: AssistantAction) => void;
   loadEmailPreview?: EmailPreviewLoader;
 }) {
+  const continued = head ? '' : ' assistant-message-continued';
   if (message.role === 'tool') {
     const invoices =
       message.toolName === 'market.invoices.list' &&
@@ -707,69 +1114,105 @@ function Message({
           : null,
     );
     return (
-      <li className="assistant-message assistant-message-tool">
-        <div className="assistant-tool-line">
-          <Badge
-            tone={
-              message.toolOutcome && !routine.includes(message.toolOutcome)
-                ? 'warning'
-                : 'neutral'
-            }
-          >
-            {toolLabels[message.toolName ?? ''] ?? message.toolName ?? 'Tool'}
-          </Badge>
-          <span>{message.text}</span>
-        </div>
-        {records.length > 0 && (
-          <details className="assistant-records">
-            <summary>Show {records.length} record(s)</summary>
-            {records.map((record, index) => (
-              <dl className="assistant-facts" key={index}>
-                {Object.entries(record).map(([label, value]) => (
-                  <div key={label}>
-                    <dt>{label}</dt>
-                    <dd>{plain(value)}</dd>
-                  </div>
+      <li className={`assistant-message assistant-message-tool${continued}`}>
+        {head && <Avatar />}
+        <div className="assistant-message-body">
+          {head && <Meta who={name} at={message.createdAt} />}
+          <div className="assistant-tool-card">
+            <div className="assistant-tool-line">
+              <Badge
+                tone={
+                  message.toolOutcome && !routine.includes(message.toolOutcome)
+                    ? 'warning'
+                    : 'neutral'
+                }
+              >
+                {toolLabels[message.toolName ?? ''] ??
+                  message.toolName ??
+                  'Tool'}
+              </Badge>
+              <span>{message.text}</span>
+            </div>
+            {records.length > 0 && (
+              <details className="assistant-records">
+                <summary>Show {records.length} record(s)</summary>
+                {records.map((record, index) => (
+                  <dl className="assistant-facts" key={index}>
+                    {Object.entries(record).map(([label, value]) => (
+                      <div key={label}>
+                        <dt>{label}</dt>
+                        <dd>{plain(value)}</dd>
+                      </div>
+                    ))}
+                  </dl>
                 ))}
-              </dl>
-            ))}
-          </details>
-        )}
-        {empty && <p className="assistant-muted">No records.</p>}
-        {invoices && <InvoiceResults results={invoices} />}
-        {generic && (
-          <ResultTable
-            table={generic}
-            label={toolLabels[message.toolName ?? ''] ?? 'Results'}
-          />
-        )}
-        {message.action && message.action.preview && (
-          <ActionPreview
-            action={message.action}
-            deciding={deciding}
-            confirmation={confirmations[message.action.id]}
-            onDecide={onDecide}
-            onCheck={onCheck}
-            loadEmailPreview={loadEmailPreview}
-          />
-        )}
+              </details>
+            )}
+            {empty && <p className="assistant-muted">No records.</p>}
+            {invoices && <InvoiceResults results={invoices} />}
+            {generic && (
+              <ResultTable
+                table={generic}
+                label={toolLabels[message.toolName ?? ''] ?? 'Results'}
+              />
+            )}
+            {message.action && message.action.preview && (
+              <ActionPreview
+                action={message.action}
+                deciding={deciding}
+                confirmation={confirmations[message.action.id]}
+                onDecide={onDecide}
+                onCheck={onCheck}
+                loadEmailPreview={loadEmailPreview}
+              />
+            )}
+          </div>
+        </div>
       </li>
     );
   }
+  if (message.role === 'assistant')
+    return (
+      <li
+        className={`assistant-message assistant-message-assistant${continued}`}
+      >
+        {head && <Avatar />}
+        <div className="assistant-message-body">
+          {head && <Meta who={name} at={message.createdAt} />}
+          <div className="assistant-bubble">
+            <span className="sr-only">Assistant said: </span>
+            {reveal ? (
+              <RevealedText
+                key={message.id}
+                text={message.text}
+                active={reveal === 'active'}
+                onDone={onRevealed}
+                onGrow={onGrow}
+              />
+            ) : (
+              <p className="assistant-text">{message.text}</p>
+            )}
+            {reveal !== 'active' && (
+              <Sources data={message.data} allowed={allowed} />
+            )}
+          </div>
+        </div>
+      </li>
+    );
+  if (message.role === 'user')
+    return (
+      <li className="assistant-message assistant-message-user">
+        <Meta who="You" at={message.createdAt} />
+        <div className="assistant-bubble">
+          <span className="sr-only">You said: </span>
+          <p className="assistant-text">{message.text}</p>
+        </div>
+      </li>
+    );
   return (
-    <li className={`assistant-message assistant-message-${message.role}`}>
-      <span className="sr-only">
-        {message.role === 'user'
-          ? 'You said'
-          : message.role === 'assistant'
-            ? 'Assistant said'
-            : 'Notice'}
-        :{' '}
-      </span>
+    <li className="assistant-message assistant-message-notice">
+      <span className="sr-only">Notice: </span>
       <p className="assistant-text">{message.text}</p>
-      {message.role === 'assistant' && (
-        <Sources data={message.data} allowed={allowed} />
-      )}
     </li>
   );
 }

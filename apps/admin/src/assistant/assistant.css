@@ -1,4 +1,6 @@
-/* Assistant page. Existing brand/Farmstand tokens only; no new primitives. */
+/* Assistant page. Existing brand/Farmstand tokens only; no new primitives.
+   Colors come only from the dashboard palette (--brand-*, --farmstand-border) and color-mix()
+   tints of it, so the chat follows the colors chosen in Settings. */
 .assistant-layout {
   display: grid;
   grid-template-columns: minmax(14rem, 18rem) minmax(0, 1fr);
@@ -10,11 +12,36 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
-.assistant-history,
-.assistant-chat {
+.assistant-history {
   display: grid;
   gap: 12px;
   padding: 16px;
+}
+/* The panel's own (0,3,0) rule zeroes padding and sets the surface, so these use the same
+   specificity pattern as the other workspaces. The chat takes a faint primary tint so the
+   assistant bubbles (surface) stand out. */
+.assistant-history.farmstand-panel.card.ui-card {
+  padding: 16px;
+}
+.assistant-chat.farmstand-panel.card.ui-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: min(72vh, 46rem);
+  padding: 16px;
+  background: color-mix(
+    in srgb,
+    var(--brand-primary) 4%,
+    var(--brand-background)
+  );
+}
+.assistant-chat > .assistant-transcript {
+  flex: 1 1 auto;
+  min-height: 14rem;
+  max-height: 62vh;
+}
+.assistant-chat > .assistant-composer {
+  margin-top: auto;
 }
 .assistant-history-head {
   display: flex;
@@ -39,19 +66,34 @@
   display: grid;
   gap: 2px;
   width: 100%;
-  padding: 8px 10px;
+  padding: 9px 12px;
   border: 1px solid transparent;
-  border-radius: 8px;
+  border-radius: 12px;
   background: none;
   color: inherit;
   font: inherit;
   text-align: left;
   cursor: pointer;
+  transition: background-color 150ms ease;
 }
-.assistant-history-item:hover,
+.assistant-history-item:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--brand-primary) 6%, var(--brand-surface));
+}
 .assistant-history-item[aria-current='true'] {
-  border-color: var(--farmstand-border);
-  background: var(--brand-surface);
+  border-color: color-mix(
+    in srgb,
+    var(--brand-primary) 22%,
+    var(--brand-surface)
+  );
+  background: color-mix(
+    in srgb,
+    var(--brand-primary) 10%,
+    var(--brand-surface)
+  );
+}
+.assistant-history-item[aria-current='true'] .assistant-history-title {
+  color: var(--brand-primary);
+  font-weight: 600;
 }
 .assistant-history-item:disabled {
   cursor: default;
@@ -68,43 +110,224 @@
   color: var(--brand-muted);
   font-size: 13px;
 }
+/* The AI credits summary: a slim chip at the top of the chat; opens into a small card. */
+.assistant-records.assistant-credits {
+  margin: 0;
+  color: var(--brand-muted);
+  font-size: 13px;
+}
+/* Keeps the native disclosure marker (display stays list-item). */
+.assistant-credits > summary {
+  width: fit-content;
+  padding: 3px 10px;
+  border: 1px solid var(--farmstand-border);
+  border-radius: 999px;
+  background: var(--brand-surface);
+}
+.assistant-credits[open] {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+  padding: 10px 12px;
+  border: 1px solid var(--farmstand-border);
+  border-radius: 12px;
+  background: var(--brand-surface);
+  color: var(--brand-foreground);
+}
+.assistant-credits[open] > summary {
+  padding: 0;
+  border: 0;
+}
+.assistant-credits ul {
+  margin: 0;
+  padding-left: 18px;
+}
+
+/* Transcript. Each li is a row; the bubble or card inside it carries the surface. */
 .assistant-transcript {
+  --assistant-avatar: 34px;
+  --assistant-gutter: 10px;
+  container-type: inline-size;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 10px;
+  align-content: start;
+  gap: 14px;
   margin: 0;
-  padding: 0;
+  padding: 4px 2px;
   list-style: none;
   max-height: 60vh;
   overflow-y: auto;
 }
+.assistant-earlier {
+  text-align: center;
+}
+.assistant-day {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--brand-muted);
+  font-size: 12px;
+}
+.assistant-day::before,
+.assistant-day::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--farmstand-border);
+}
 .assistant-message {
   min-width: 0;
-  max-width: min(100%, 44rem);
-  padding: 10px 14px;
-  border: 1px solid var(--farmstand-border);
-  border-radius: 12px;
+}
+.assistant-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+  margin: 0 0 4px;
+  color: var(--brand-muted);
+  font-size: 12px;
+}
+.assistant-meta-name {
+  color: var(--brand-foreground);
+  font-size: 13px;
+  font-weight: 600;
+}
+.assistant-bubble {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .assistant-message-user {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
   justify-self: end;
+  max-width: min(100%, 36rem);
+}
+.assistant-message-user .assistant-bubble {
+  max-width: 100%;
+  padding: 10px 16px;
+  border-radius: 16px 16px 4px 16px;
+  background: var(--brand-primary);
+  color: var(--brand-on-primary);
+}
+/* Assistant and tool rows: avatar column, then the bubble column. Later messages in
+   the same run sit in the bubble column without an avatar of their own. */
+.assistant-message-assistant,
+.assistant-message-tool {
+  display: grid;
+  grid-template-columns: var(--assistant-avatar) minmax(0, 1fr);
+  column-gap: var(--assistant-gutter);
+  align-items: start;
+}
+.assistant-message-body {
+  grid-column: 2;
+  min-width: 0;
+}
+.assistant-message-continued {
+  margin-top: -6px;
+}
+.assistant-message-assistant .assistant-bubble {
+  width: fit-content;
+  max-width: min(100%, 44rem);
+  padding: 14px 16px;
+  border: 1px solid var(--farmstand-border);
+  border-radius: 4px 16px 16px 16px;
   background: var(--brand-surface);
+  color: var(--brand-foreground);
 }
-.assistant-message-assistant {
-  justify-self: start;
+.assistant-message-assistant.assistant-message-continued .assistant-bubble {
+  border-radius: 16px;
 }
-.assistant-message-tool,
-.assistant-message-notice {
-  justify-self: stretch;
-  max-width: none;
-  border-style: dashed;
+.assistant-avatar {
+  display: grid;
+  grid-column: 1;
+  place-items: center;
+  width: var(--assistant-avatar);
+  height: var(--assistant-avatar);
+  border-radius: 10px;
+  background: color-mix(
+    in srgb,
+    var(--brand-primary) 12%,
+    var(--brand-surface)
+  );
+  color: var(--brand-primary);
+}
+.assistant-avatar svg {
+  width: 55%;
+  height: 55%;
+}
+/* Tool results: a tinted snapshot card in the bubble column; tables may use its full width. */
+.assistant-tool-card {
+  min-width: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--farmstand-border);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--brand-primary) 6%, var(--brand-surface));
   color: var(--brand-muted);
   font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.assistant-message-notice {
+  justify-self: center;
+  max-width: min(100%, 36rem);
+  padding: 6px 14px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--brand-muted) 8%, transparent);
+  color: var(--brand-muted);
+  font-size: 13px;
+  text-align: center;
 }
 .assistant-text {
   margin: 0;
   /* Plain text: line breaks kept, nothing interpreted as markup. */
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+/* A revealed reply keeps a screen-reader copy beside the visible text; copy only one. */
+.assistant-text > .sr-only {
+  -webkit-user-select: none;
+  user-select: none;
+}
+.assistant-caret {
+  display: inline-block;
+  width: 2px;
+  height: 1em;
+  margin-left: 1px;
+  vertical-align: text-bottom;
+  background: currentColor;
+}
+/* Status row: the AssistantStatus pill on the assistant side, without an avatar (the pill has
+   its own orb). The row stretches so the pill's max-width: 100% fits narrow hosts. */
+.assistant-message-status {
+  display: flex;
+  justify-content: flex-start;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .assistant-caret {
+    animation: assistant-caret 1s steps(1) infinite;
+  }
+  @keyframes assistant-caret {
+    50% {
+      opacity: 0;
+    }
+  }
+}
+/* Narrow hosts (the floating dock, the layout editor's 360px drawer). */
+@container (max-width: 26rem) {
+  .assistant-message-assistant,
+  .assistant-message-tool {
+    --assistant-avatar: 28px;
+    --assistant-gutter: 8px;
+  }
+  .assistant-message-user .assistant-bubble {
+    padding: 8px 12px;
+  }
+  .assistant-message-assistant .assistant-bubble {
+    padding: 10px 12px;
+  }
+  .assistant-tool-card {
+    padding: 10px;
+  }
 }
 .assistant-tool-line {
   display: flex;
@@ -139,6 +362,7 @@
   padding: 12px;
   border: 1px solid var(--farmstand-border);
   border-radius: 12px;
+  background: var(--brand-surface);
   color: var(--brand-foreground);
   font-size: 14px;
 }
@@ -169,6 +393,7 @@
   margin: 0;
   border: 1px solid var(--farmstand-border);
   border-radius: 12px;
+  background: var(--brand-surface);
   overflow: hidden;
 }
 .assistant-facts > div {
@@ -203,29 +428,175 @@
   flex-wrap: wrap;
   gap: 12px;
 }
+
+/* Composer: one rounded card with the borderless textarea, the count and the actions. */
 .assistant-composer {
   display: grid;
   gap: 8px;
 }
-.assistant-model-controls {
+.assistant-composer-box {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 0.5rem;
+  gap: 4px;
+  padding: 10px 10px 8px 14px;
+  border: 1px solid var(--farmstand-border);
+  border-radius: 16px;
+  background: var(--brand-surface);
+  transition:
+    border-color 150ms ease,
+    box-shadow 150ms ease;
 }
-.assistant-effort-help {
+.assistant-composer-box:focus-within {
+  border-color: color-mix(
+    in srgb,
+    var(--brand-primary) 55%,
+    var(--brand-surface)
+  );
+  box-shadow: 0 0 0 3px
+    color-mix(in srgb, var(--brand-primary) 16%, transparent);
+}
+.assistant-composer .field {
   margin: 0;
 }
-.assistant-composer textarea {
-  resize: vertical;
+/* "Message" stays the textarea's accessible name but is visually hidden (sr-only rules). */
+.assistant-composer-box > .field > label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+/* (0,3,1): outranks the Farmstand (0,3,0) textarea border inside the card. The card's
+   focus-within ring is the focus indicator. */
+.assistant-composer .assistant-composer-box .field textarea {
+  width: 100%;
+  min-height: 2.9em;
+  max-height: 12rem;
+  padding: 4px 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--brand-foreground);
+  font-size: 14px;
+  line-height: 1.45;
+  resize: none;
+  box-shadow: none;
+  field-sizing: content;
+}
+.assistant-composer .assistant-composer-box .field textarea:focus,
+.assistant-composer .assistant-composer-box .field textarea:focus-visible {
+  outline: none;
+}
+@media (forced-colors: active) {
+  .assistant-composer-box:focus-within {
+    outline: 2px solid Highlight;
+  }
 }
 .assistant-composer-actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
   gap: 8px;
 }
 .assistant-composer-actions .assistant-muted {
   margin-right: auto;
+  font-size: 12px;
+}
+.assistant-send > span {
+  line-height: 1;
+}
+/* Model and effort beneath the composer card: the Model select and the "Effort: …" toggle sit
+   side by side when there is room (the toggle on the select's control line) and stack in narrow
+   hosts (dock, 360px editor drawer). The toggle and its panel are separate grid items
+   (display: contents), so opening the slider card below never moves the toggle. */
+.assistant-settings {
+  container: assistant-settings / inline-size;
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  font-size: 12px;
+}
+.assistant-model-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  column-gap: 8px;
+  min-width: 0;
+}
+.assistant-model-controls > .field {
+  grid-column: 1;
+  grid-row: 1;
+  min-width: 0;
+}
+.assistant-model-controls > .effort-dropdown {
+  display: contents;
+}
+.assistant-model-controls .effort-dropdown-button {
+  grid-column: 2;
+  grid-row: 1;
+}
+.assistant-model-controls .effort-dropdown-panel {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  justify-self: end;
+}
+@container assistant-settings (max-width: 26rem) {
+  .assistant-model-controls {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  /* A margin rather than row-gap, so the closed (hidden) panel adds no space. */
+  .assistant-model-controls .effort-dropdown-button {
+    grid-column: 1;
+    grid-row: 2;
+    justify-self: start;
+    margin-top: 6px;
+  }
+  .assistant-model-controls .effort-dropdown-panel {
+    grid-column: 1;
+    grid-row: 3;
+    justify-self: start;
+  }
+}
+.assistant-settings .field {
+  gap: 2px;
+}
+.assistant-settings .field > label {
+  color: var(--brand-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+.assistant-composer
+  .assistant-settings
+  .ui-select.ui-select:not(.farmstand-select) {
+  --ui-control-height: 32px;
+  height: 32px;
+  min-height: 32px;
+  font-size: 13px;
+}
+.assistant-effort-help.assistant-muted {
+  margin: 0;
+  font-size: 12px;
+}
+.assistant-settings .assistant-records {
+  margin-top: 0;
+  color: var(--brand-muted);
+}
+.assistant-disclaimer.assistant-muted {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 12px;
+  text-align: center;
+}
+.assistant-info-glyph {
+  flex: none;
+  width: 13px;
+  height: 13px;
 }
 
 /* P07: typed confirmation for R4 (destructive) approvals. */
