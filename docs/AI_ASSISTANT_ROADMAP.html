@@ -9254,7 +9254,7 @@
       "actor": "Shared",
       "targetPhase": "P07",
       "status": "mapped",
-      "notes": "P13 (2026-12-04): Partially implemented. Consequential · confirm: preview then confirm · Reusable backend op · complexity Medium · confidence Medium. Route: /vendor/email/templates, /market/email/templates. Gate: readOwnCommunications, manageOwnEmailTemplates, manageOwnEmailTemplates, readOwnCommunications. Inferred: publishOwnEmailTemplate changes future sends; sendOwnEmailTemplateTest delivers an email.",
+      "notes": "P13-6c (2026-12-11, D37): design and HTML-mode editing implemented, owner QA A-F passed. P13 (2026-12-04): Partially implemented. Consequential · confirm: preview then confirm · Reusable backend op · complexity Medium · confidence Medium. Route: /vendor/email/templates, /market/email/templates. Gate: readOwnCommunications, manageOwnEmailTemplates, manageOwnEmailTemplates, readOwnCommunications. Inferred: publishOwnEmailTemplate changes future sends; sendOwnEmailTemplateTest delivers an email.",
       "areaId": "shared-account",
       "entry": "action",
       "route": "/vendor/email/templates, /market/email/templates",
@@ -9393,6 +9393,8 @@
         "account.email.templates",
         "account.email.resetTemplateDraft",
         "account.email.templateDraft",
+        "account.email.templateHtmlDraft",
+        "account.email.designDraft",
         "account.email.templatePublish",
         "account.email.campaignDesignCreate",
         "account.email.campaignDesignArchive"
@@ -9400,18 +9402,18 @@
       "riskClass": "R4",
       "toolStatus": "security-tested",
       "p13Outcome": "Partially implemented",
-      "p13Engineering": "Executed in disposable-database suite test:assistant-p13-6 (P13-6b, vendor and market): discovery and @Allow parity, closed section schema refusals (raw image URL, html, design key), native validation refusals, html-mode refusal, draft equal to native with draftRevision +1, STALE after native edits, R4 publish with typed name creating immutable revisions, replay refusal, campaign design create, publish and archive (archived design not selectable), rendered email preview query scope, CSP and refusal cases, and no email reference or HTML reaching the model. test:assistant-p13 covers the shared read and reset. Register parity: test:assistant-register.",
-      "p13OwnerQA": "Reported passed: account.email.templates (P07.13, P13-6b O); account.email.resetTemplateDraft (P07.13); account.email.templateDraft with the rendered preview (P13-6b P); account.email.templatePublish (P13-6b Q); account.email.campaignDesignCreate and account.email.campaignDesignArchive (P13-6b R). Image-keeping draft (S) not run.",
-      "p13Note": "P13-6b (2026-12-10, owner decisions): templates read, draft save (visual sections only; images only kept, never supplied), R4 publish (typed template name), R4 reset, campaign design create and archive are shared (vendor and market). The approval card shows the rendered email (sample data) in a sandboxed frame, bound to the exact settings, never to rendered HTML. HTML-mode templates are read-only for editing but may be published. Test send and image upload stay native.",
+      "p13Engineering": "Executed in disposable-database suite test:assistant-p13-6 (P13-6b, vendor and market): discovery and @Allow parity, closed section schema refusals (raw image URL, html, design key), native validation refusals, html-mode refusal, draft equal to native with draftRevision +1, STALE after native edits, R4 publish with typed name creating immutable revisions, replay refusal, campaign design create, publish and archive (archived design not selectable), rendered email preview query scope, CSP and refusal cases, and no email reference or HTML reaching the model. test:assistant-p13 covers the shared read and reset. P13-6c (2026-12-11): disposable-database suite test:assistant-p13-6c (9 sections): closed schemas, design overlay keeping the logo and other fields, unchanged refusals, HTML find-and-replace exactly once, size caps, kept image list, transactional image refusal, line-numbered native refusals, visual-template refusal, R4 design publish with typed name and STALE, rendered preview hash binding for both new tools, foreign workspace and read-only member refusals, output budget switch and a measured worst-case request under the provider bound. Register parity: test:assistant-register.",
+      "p13OwnerQA": "Reported passed: account.email.templates (P07.13, P13-6b O); account.email.resetTemplateDraft (P07.13); account.email.templateDraft with the rendered preview (P13-6b P); account.email.templatePublish (P13-6b Q); account.email.campaignDesignCreate and account.email.campaignDesignArchive (P13-6b R). Image-keeping draft (S) not run. P13-6c checks A-F passed 2026-12-11: account.email.designDraft, account.email.templateHtmlDraft and publishing the business design.",
+      "p13Note": "P13-6c (2026-12-11, owner decision D37, defaults approved by the owner): account.email.designDraft (R1) edits the business design theme, colours and heading/body fonts laid over the current draft (logo and other fields kept); account.email.templateHtmlDraft (R1) edits templates already in custom HTML by exact find-and-replace (or full source up to 6,000 characters) for sources up to 20,000 characters; templatePublish accepts the business design (typed name). HTML and design work gets the layout output budget. Owner QA A-F passed 2026-12-11. P13-6b (2026-12-10, owner decisions): templates read, draft save (visual sections only; images only kept, never supplied), R4 publish (typed template name), R4 reset, campaign design create and archive are shared (vendor and market). The approval card shows the rendered email (sample data) in a sandboxed frame, bound to the exact settings, never to rendered HTML. HTML-mode templates are read-only for editing but may be published. Test send and image upload stay native.",
       "p13Gap": {
         "priority": "B",
-        "missing": "Business-wide design (theme, colours, fonts) and HTML-mode editing, approved by D37; test send (a communication) and image upload (a file) stay human.",
-        "cause": "Owner decision D37 (2026-12-11) widened the scope beyond visual sections.",
+        "missing": "Test send (a communication) and image upload (a file) stay human (D37). Switching a visual template to custom HTML, the other design fields (text size, header, business name, footer note, logo), per-template design overrides and HTML sources over 20,000 characters stay in the native editor (P13-6c defaults approved 2026-12-11).",
+        "cause": "Owner decision D37 and the P13-6c defaults the owner approved on 2026-12-11.",
         "nativeService": "EmailTemplateService",
         "risk": "R3",
         "prerequisite": "None.",
         "complexity": "Medium",
-        "batch": "P13-6c Template design and HTML mode",
+        "batch": "None: native handoff (D37, P13-6c defaults)",
         "ownerInput": false,
         "decision": "D37"
       }
@@ -12103,6 +12105,10 @@
     {
       "date": "2026-12-11",
       "change": "P13-8c email automations implemented (D35): eight shared tools on row shared-account.email-automations for vendor and market workspaces, with a native dry run (AutomationCommands.validate) behind every preview. Row is Implemented, awaiting specific owner QA. The plan was approved by the owner; legality for the contact-data batch (D36) confirmed by the owner."
+    },
+    {
+      "date": "2026-12-11",
+      "change": "P13-6c email design and HTML mode implemented (D37): account.email.designDraft and account.email.templateHtmlDraft added to row shared-account.email-templates, templatePublish accepts the business design. Owner defaults: theme, colours and fonts only; no visual-to-HTML switching; layout output budget for HTML work. Owner QA A-F passed."
     }
   ],
   "implementationLogPath": "farmers-market-platform-web/docs/AI_ASSISTANT_IMPLEMENTATION.md",
@@ -12794,6 +12800,7 @@
       "P13-9 (C) Provider integrations: provider-qualified order refunds. POS catalog import, POS refund attestation and POS configuration deferred by owner decision D33 until the owner reauthorizes POS.",
       "P13-10 (C) Compliance document deletion boundary: cancelled by owner decision D34 (2026-12-10). The Assistant must not delete compliance documents.",
       "After the 2026-12-11 owner decisions (D35 to D41), the order is: P13-8c automations; P13-6c template design and HTML mode; P13-11 finance export download, rental image upload, dashboard layout and Market Day checklists; P13-9 refunds against Stripe test mode; P13-12 contact data (gated on the D36 conditions); then P09 storefront editing as its own phase (D40). See docs/AI_ASSISTANT_P13_NEXT_PLAN.md.",
+      "P13-8c automations: done and merged 2026-12-11 (owner QA A-H passed). P13-6c email design and HTML mode: implemented 2026-12-11, owner QA A-F passed.",
       "Owner acceptance (D): explicit exclusions, borderline handoffs, vendor-authority limits and P09 rows."
     ],
     "releaseRestrictions": "P09 storefront editing is deferred by owner decision. P12 release gates remain open. No production AI billing, live provider deployment or external pilot. POS AI capabilities are deferred by owner decision D33. Full parity is not claimed.",

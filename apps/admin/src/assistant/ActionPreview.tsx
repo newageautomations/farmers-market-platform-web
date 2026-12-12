@@ -16,6 +16,8 @@ import {
   teamChangeOf,
   automationsPage,
   automationTool,
+  emailTemplatesPage,
+  emailTemplateTool,
   teamPage,
   teamTool,
 } from './team-change';
@@ -180,12 +182,17 @@ export function ActionPreview({
   const teamChange = teamChangeOf(action);
   const teamTo = teamTool(action.tool) ? teamPage() : null;
   const automationsTo = automationTool(action.tool) ? automationsPage() : null;
-  // The native page of a team or automation action, in the workspace this chat is shown in.
+  const templatesTo = emailTemplateTool(action.tool)
+    ? emailTemplatesPage()
+    : null;
+  // The native page of a team, automation or email template action, in the workspace this chat is shown in.
   const page = teamTo
     ? { to: teamTo, label: 'Open Team' }
     : automationsTo
       ? { to: automationsTo, label: 'Open Automations' }
-      : null;
+      : templatesTo
+        ? { to: templatesTo, label: 'Open Email templates' }
+        : null;
   // Only while this session can still approve it: decided, expired or consumed actions never load.
   const email =
     preview.email && open && !!action.previewHash && !unchecked
