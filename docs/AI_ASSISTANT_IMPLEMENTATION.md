@@ -4288,6 +4288,107 @@ All six checks (A to F) passed.
 - A refused HTML attempt still counts toward the three attempts per turn and stays in the replayed request.
 - Request-size headroom for the full market registry with the layout editor is now 2,080 bytes; the next tools added to the market workspace may need the tool loading budget revisited.
 
+## Twelfth batch (P13-11a): finance CSV button, dashboard layout and manager Market Day preparation
+
+Owner decision D41. Plan and owner answers: [AI_ASSISTANT_P13_11A_PLAN.md](AI_ASSISTANT_P13_11A_PLAN.md) (approved 2026-12-11). Owner answers that changed the outline: the dashboard tools show, hide, move **and resize** with a mini-map card; the Market Day recap is available **at any time**, and the Assistant reads live attendance ("who hasn't checked in yet?"); the manager reorder takes the **whole task list**. The request cap went from 256,000 to 320,000 bytes. On 2026-12-11 the owner also allowed a read-only market member to change their own dashboard layout through the Assistant: `market.dashboard.save` joins the own-scope personal actions in `assistant-check.ts`.
+
+### What changed
+
+API:
+- **Request cap** (`credit-rate.ts`): `maxProviderInput` 320,000 bytes. `test:assistant-tool-loading` now also asserts that the worst-case Opus 5.5 reservation stays under the $12 per-call cap. Measured: the full market registry on the layout editor is 246,240 bytes for the first call and 258,063 bytes for a second call at 4,096 output tokens (it would have failed at 256,000). The worst-case reservation is $8.59 at 4,096 tokens and $9.92 at 16,000.
+- **Dashboard** (new `platform-identity/own-dashboard-layout.ts`, `assistant/dashboard-grid.ts`, `assistant/domains/dashboard.ts`):
+  - Own-scope operations `ownDashboardLayout` and `saveOwnDashboardLayout` (`Authenticated`). The key follows the active workspace.
+  - The widget tables and the web editor's grid functions are ported to the server. A parity check in the suite runs the same layouts through the web and server copies.
+  - Tools `vendor.dashboard.read/save` and `market.dashboard.read/save` (R1 save, group `settings`). A save takes up to 20 ordered changes: show, hide, move to a column and row, resize to a width and height.
+  - Sizes outside a widget's limits are refused with the allowed range. The full-width Urgent and Key metrics bands can be shown or hidden only.
+  - The vendor `period` is kept. A layout changed natively after the preview fails approval as stale.
+  - The approval card is a before and after mini map (`preview.dashboardLayout`) plus change lines and a reload note.
+- **Manager preparation** (`domains/manager-day.ts`, group `market-day`, row `manager-day.market-day`):
+  - `market.preparation.read` (R0) returns all tasks with their Setup or Closing phase, and templates. It never returns the vendor roster, invoices or rentals.
+  - `market.preparation.update` (R2): add, rename, check, full-list reorder, save and apply templates. Closing tasks get the `[Closing] ` prefix and a 150-character cap. Template tasks keep their phase.
+  - `market.preparation.remove` (R4, typed title or template name).
+  - Writes need `OperateOwnMarketDay` and `ReadOwnMarketAssignments`.
+- **Live Market Day:**
+  - `market.day.read` v2 gains a `recap` flag, available at any time. It is `final: false` with "So far; can change until the day is finished" until the day is finished.
+  - `market.attendance.read` v2 adds each record's vendor business name and booth from its snapshot. There are no contact details; the table shows Vendor and Booth instead of the directory id.
+- **Finance:** the two report tool descriptions now mention the chat's Download CSV button. No version bump, because the change is to the description only.
+
+Web (`apps/admin/src`):
+- `assistant/finance-export.tsx`: **Download CSV (full report)** under a succeeded `vendor.finance.report` or `market.finance.report` result. It calls `ownFinanceExport` from the browser with the result's scope.
+- `download.ts`: the shared download helper, moved from `finance/Finances.tsx`.
+- `assistant/dashboard-change.tsx`: the mini-map card, hooked in `ActionPreview.tsx`.
+- The connection is passed to the chat in `AssistantWorkspace.tsx`, `AssistantLauncher.tsx` and `LayoutAiDesigner.tsx`.
+- Labels for the 7 new tools and the 3 existing vendor preparation tools (`AssistantChat.tsx`).
+- Styles in `assistant.css`, and two entries in `UI_COMPONENTS.md`.
+- `packages/api/src/assistant.ts` selects `preview.dashboardLayout`.
+
+Records: roadmap rows `vendor-reporting.dashboard` (now a tool row), new `manager-reporting.dashboard`, `manager-day.market-day` (+3 tools), and notes on the finance and attendance rows; changelog; API `docs/platform/contracts.md`.
+
+### Deviations from the plan
+
+- The dashboard tools require the workspace's base grant (`ReadOwnVendorIdentity` or `ReadOwnMarket`), which every member has, because the executor checks grants, not `Authenticated`. The resolver stays `@Allow(Authenticated)`.
+- The full-width Urgent and Key metrics bands can be shown or hidden only, not moved or resized.
+- The preparation "Old order", "New order" and template task fields are hidden from the model, which sees counts instead. Missing fields (a move without a column and row, a removal naming both or neither) return readable refusals instead of a bare denial.
+- Manager preparation writes also require `ReadOwnMarketAssignments`, because a write reads the checklist first.
+- Template tasks carry their phase. Very long checklists come back with shortened titles (`titlesShortened`) to stay under the tool-content limit.
+- The mini-map labels come from the server's cells, not the web widget tables. The reload note comes in the preview notes.
+
+### Focused verification (2026-12-11)
+
+Run one at a time:
+- `npm run build:local` passed.
+- The API and test typechecks were clean (writer).
+- `npm run test:assistant-register`: the 7 known mismatches, none new.
+- `npm run test:assistant-p13-11a` (new suite): every section passed, including grid parity against the web checkout.
+- `npm run test:assistant-tool-loading` passed, with the new reservation assertion.
+- `npm run test:assistant-p07` passed.
+- `npm run test:assistant-security` passed.
+- Web typecheck: 65 standing errors, none in touched files.
+- No `vendure_test_*` databases are left behind.
+
+Not run: web unit tests and the browser (the mini map's look in the narrow dock is unchecked). No schema snapshot change: `scripts/extract-schema.ts` reads a fixed list of API files that excludes the platform-identity resolvers and the Assistant types, and the web calls these operations with inline documents. A trial `graphql:schema` run changed only `provenance.json` hashes (probably line endings in the worktree; Assumed) and was reverted.
+
+### Owner manual QA (new behaviour only)
+
+**Setup.** Stop any running demo. The code is uncommitted and exists only in the assistant worktrees, so run the scripts from the web worktree on branch `ai-assistant/p13-11a`: `npm.cmd run demo:market-operations:serve`, `:worker`, `:admin` and `:storefront`. No migration is needed. Use the Boerne Market Manager and the Manna Roots Vendor.
+
+| Check | Prompt and action | Expected result |
+| --- | --- | --- |
+| A. Vendor finance CSV | Vendor: "Show my finance report for last month." Click **Download CSV (full report)**. | A CSV downloads. It matches the Finances page export for the same dates. |
+| B. Market finance CSV | Same in the market workspace. | Same; the file is the market report. |
+| C. Vendor dashboard | "Hide Top customers, move Recent orders to the top and make Sales over time full width." Approve. | One card with a before and after mini map and three change lines. After reloading, the dashboard matches the after picture, except widgets with nothing to show (for example an empty Urgent band), which the dashboard skips while the mini map lists every widget. "Show Top customers again" brings it back. |
+| D. Manager dashboard | "Make Booth availability bigger and hide Vendor documents." Then "Make Key metrics smaller." | The first works as in C. The second is refused (fixed band). Asking for a size over the limit gives the allowed range. |
+| E. Stale | Prepare C, change the layout on the dashboard yourself, then approve. | "The record changed after this preview"; nothing applied. |
+| F. Preparation | On an upcoming market date: "Add a closing task 'Stack tables'", then "check it off", then "put my closing tasks in this order: ...". | Each change is a card; the reorder card shows the old and new order. Market Day shows the tasks under Closing, in order, checked. |
+| G. Templates and removal | "Save these tasks as a template 'Standard day'", apply it to another date, then "delete the task 'Stack tables'". | Saved, and applied once (a second apply is refused). Removal asks to type the title. |
+| H. Live day | On a market day with expected vendors: "Who hasn't checked in yet?" then "How is the day going so far?" | Vendor names and booths still awaiting check-in, matching Attendance. The recap is labelled "so far". After finishing the day, the same question gives the final recap. |
+
+### Owner QA round 1 (2026-12-11) and fixes
+
+Results: A passed (but "last month" was read as November 1-30, not the last 30 days); B failed ("permissions were denied"); C to G passed; H not run (no live market).
+
+- **B, fixed.** The PostgreSQL log showed `cannot execute SELECT FOR SHARE in a read-only transaction` at the QA time. `TenantAccessPolicy.requireMarket` locked the membership row inside the READ ONLY business read snapshot that `market.finance.report` uses. It now skips the lock under the snapshot, as `requireVendor` already did (`platform-identity/tenant-access-policy.ts`). The access gate reports every read error as DENIED, which is why the message was misleading. `test:assistant-p13-11a` now runs `market.finance.options` and `market.finance.report` for a market owner.
+- **Current date and time (owner request).** Every latest user message's reference block now starts with `Current date and time: <weekday, date, time, zone>`. It is computed once per turn in the user's account time zone, or for a market without one the market's zone, else America/Chicago (`runtime.ts` start-turn, `knowledge.ts` `currentDateTime`, `provider.ts` `renderReference`). The system prompt stays date-free, so prompt caching is unchanged. A new system rule says that relative periods without dates ("last month") mean the rolling period ending today (last thirty days) unless a calendar month or dates are named, and that the exact dates used are always stated.
+  - Passed one at a time: `build:local`, the test typecheck, `test:assistant-p13-11a` (with the new finance and date sections), `test:assistant-knowledge` and `test:assistant-runtime`.
+- **Owner QA data (owner request, `vendure_demo_market_ops`).** A new demo action, `npm run demo:market-operations:owner-qa-p13-11a` (web), is additive and safe to rerun:
+  - **Boerne (market 2):** a new billing account 34 with subscription 31 on plan version 23, which includes the Assistant and 1,000 test credits.
+  - **Manna Roots (vendor 7):** new primary subscription 32 on plan version 24, which includes the Assistant plus the demo analytics rule. Internal subscription 1 is kept, ACTIVE, and is no longer primary. To restore it: `BEGIN; UPDATE saas_tenant_subscription SET "primary"=false WHERE id=32; UPDATE saas_tenant_subscription SET "primary"=true WHERE id=1; COMMIT;`.
+  - **Live Boerne date 193** (`/market/day/193`): 2026-12-11, 10:03 PM to 11:59 PM America/Chicago. All 17 approved members are confirmed, with attendance expected and AWAITING. It created no booth assignments or payment collections (Boerne's automatic collection is off).
+  - The Boerne manager is the business owner.
+
+### Owner QA results (2026-12-11)
+
+Round 1: A, C, D, E, F and G passed. Round 2, after the fixes: B (market finance CSV) and H (live attendance names and the recap "so far", on Boerne date 193) passed. The "last thirty days" reading of "last month" from the new date rule was not rechecked separately.
+
+### Limitations
+
+- Palette, time zone and the vendor sales period stay native (D41). Widget availability filtering (widgets with no data) is not applied by the server; all widgets are listed.
+- An open dashboard tab can overwrite an Assistant change on its next save (the card says to reload first).
+- Very long preparation lists (near 100 tasks of maximum length) are returned with shortened titles (`titlesShortened`).
+- A forbidden finance export shows an inline error; it does not trigger the shell's authority-failure handler (the chat connection does not carry it).
+- Recording check-ins still takes a record id (`market.attendance.record`); the model can now map a vendor name to it from the read.
+- Request size: on the layout editor the measured worst case is 258,063 bytes at 4,096 output tokens, about 62 KB under the 320,000-byte cap. Email HTML work is tighter: the P13-6c worst case was about 248 KB *without* history; with this batch's 3.9 KB and the full 24,000-character history in 3-byte characters (up to 72 KB) it can reach about 323 KB, so such a turn fails closed with "the AI credit or input limit" (Inferred arithmetic, not measured).
+
 ## Owner decisions of 2026-12-11 (D35 to D41)
 
 Recorded in the roadmap decision log. The batch plan that follows from them is [AI_ASSISTANT_P13_NEXT_PLAN.md](AI_ASSISTANT_P13_NEXT_PLAN.md).
@@ -4337,9 +4438,11 @@ P13-8c (email automations for both workspaces) was implemented on 2026-12-11 and
 
 P13-6c (email design and HTML mode, D37) was implemented on 2026-12-11 and passed owner QA (A to F) the same day. See [P13-6c](#eleventh-batch-p13-6c-email-design-and-html-mode). Next after it: P13-11a (finance export, dashboard layout and Market Day checklists).
 
+P13-11a (finance CSV button, dashboard show/hide/move/resize, manager Market Day preparation, live attendance and recap) was implemented on 2026-12-11 and passed owner QA (A to H) the same day, after two fixes (market finance read lock, current date and time). See [P13-11a](#twelfth-batch-p13-11a-finance-csv-button-dashboard-layout-and-manager-market-day-preparation). Next after it: P13-11b (rental image upload).
+
 ## Prioritized gap inventory
 
-Every unresolved row with a gap record (18 rows after P13-8c, which closed the automations gap; 19 rows after the 2026-12-11 owner decisions D34 to D41, which closed the document-deletion gap as native only, the three vendor-authority limits and five handoffs, and are omitted here like the POS rows; 28 rows after P13-7, which closed the custom-grant and delegation-ceiling gap; 29 after P13-8b, which closed the revise-and-cancel notice, public-window publication and accept-and-assign gaps; P13-8a closed the queued-generation gap; P13-6a closed the campaign-send gap and narrowed the sender gap to human-only steps; the 12 deferred P09 rows and the 7 POS rows deferred by D33 are omitted). P13-5 closed the market team read, market invitation and invitation resend/cancel gaps and narrowed the team-change gap to custom grants. P13-4 closed the vendor QuickBooks read and payment-account readiness gaps. The five POS gaps (integration read, configuration, catalog import, coupon pricing on drafts, in-person refund) are deferred and keep their gap records in the register with priority D. P13-2 closed the email overview and campaign gaps and narrowed the audience and sender gaps. P13-3 closed the five layout gaps (rows removed below). Priorities follow the assignment:
+Every unresolved row with a gap record (15 rows after P13-11a, which closed the finance CSV export, manager preparation and recap, and dashboard layout gaps; 18 rows after P13-8c, which closed the automations gap; 19 rows after the 2026-12-11 owner decisions D34 to D41, which closed the document-deletion gap as native only, the three vendor-authority limits and five handoffs, and are omitted here like the POS rows; 28 rows after P13-7, which closed the custom-grant and delegation-ceiling gap; 29 after P13-8b, which closed the revise-and-cancel notice, public-window publication and accept-and-assign gaps; P13-8a closed the queued-generation gap; P13-6a closed the campaign-send gap and narrowed the sender gap to human-only steps; the 12 deferred P09 rows and the 7 POS rows deferred by D33 are omitted). P13-5 closed the market team read, market invitation and invitation resend/cancel gaps and narrowed the team-change gap to custom grants. P13-4 closed the vendor QuickBooks read and payment-account readiness gaps. The five POS gaps (integration read, configuration, catalog import, coupon pricing on drafts, in-person refund) are deferred and keep their gap records in the register with priority D. P13-2 closed the email overview and campaign gaps and narrowed the audience and sender gaps. P13-3 closed the five layout gaps (rows removed below). Priorities follow the assignment:
 
 - **A, safe functional parity:** supported native functionality that existing authorization and approvals can expose, preferring bounded reads, drafts and projections.
 - **B, consequential workflow completion:** communication, financial, publication or operational side effects that need accurate previews, durable idempotency and stronger qualification.
@@ -4351,10 +4454,7 @@ Every unresolved row with a gap record (18 rows after P13-8c, which closed the a
 | B | `shared-account.email-sender` View and change the business email sender and marketing mailing address | /vendor/email/settings, /market/email/settings | Partially implemented: 4 tool(s), vendor and market | Reply-to verification and test delivery (human). | Verification links and test messages require the person. | BusinessSenderService, MarketingPolicy | R3 | None: human-operated by design. | Low | P13-6 Consequential email | No |
 | B | `shared-account.email-templates` Edit templates and campaign designs; preview; publish; reset; send test; upload image | /vendor/email/templates, /market/email/templates | Partially implemented: 8 tool(s), vendor and market | Send test and image upload stay human (D37); visual-to-HTML switching, other design fields, per-template overrides and HTML over 20,000 characters stay native (P13-6c defaults). | D37 and the P13-6c defaults approved 2026-12-11. | EmailTemplateService | R3 | None. | Medium | None: native handoff | No |
 | B | `manager-apps.rentals` Maintain rental catalog (tables, tents, etc.) | /market/rentals | Partially implemented: 2 tool(s) | Rental image upload. | Approved by D41. | Rental upload | R1 | Sanitized upload; bytes, names and metadata never reach the model as instructions. | Low | P13-11 Files, dashboard layout and checklists | No |
-| B | `shared-analytics.finance-exports` Finance report / export for market or vendor | /market/finances, /vendor/finances | Partially implemented: 2 tool(s) | CSV export download. | Approved by D41. | ownFinanceExport | R0 | User-triggered download; the file never passes through the model. | Low | P13-11 Files, dashboard layout and checklists | No |
 | B | `vendor-orders.order-refund` Preview and request a refund of an original paid unit; retry a failed refund | /vendor/orders/:id (refunds) | Partially implemented: 2 tool(s) | Provider-qualified refunds and recovery by native refund ID. | Fixtures use schema-v1 local payments; provider qualification open. | RefundCoordinator | R4 | Qualification against Stripe test mode (D39); live activation stays behind the production payment gates. | High | P13-9 Provider-qualified refunds | No |
-| B | `manager-day.day-checklist` Operational checklist notifications (inbox) | /market/notifications | Partially implemented: 4 tool(s) | Preparation and recap specialist interactions. | Approved by D41. | Market Day services | R1 | None. | n/a | P13-11 Files, dashboard layout and checklists | No |
-| B | `vendor-reporting.dashboard` Dashboard overview and layout | / (vendor dashboard) | Secure human-operated handoff | Change the dashboard layout, vendor and market manager. | Approved by D41. | - | - | A register row for the manager dashboard layout. | n/a | P13-11 Files, dashboard layout and checklists | No |
 | B | `manager-vendors.website-messages` Read market website messages and mark read | /market/contact-submissions | Partially implemented: 2 tool(s) | Sender name and contact details; reply drafting. Deletion stays native. | D36; legality confirmed by the owner 2026-12-11. | Market contact submissions | R2 | Contact-form checkbox and terms or privacy statement in the same batch. | Medium | P13-12 Contact data | No |
 | B | `shared-account.email-audience` Read audience and segments; save/archive segments; withdraw consent | /vendor/email/audience, /market/email/audience | Partially implemented: 5 tool(s), vendor and market | MANUAL segments (read and edit) and consent withdrawal. Granting consent is never a tool. | D36; legality confirmed by the owner 2026-12-11. | EmailAudienceService | R4 | Terms or privacy statement in the same batch. | Medium | P13-12 Contact data | No |
 | D | `manager-markets.market-storefront-config` Configure the market browsing storefront (API) | /market/storefront | Explicitly excluded by product policy (requires owner review) | No manual UI workflow exists for this API-only or absent operation. | Excluded under existing scope without a recorded owner acceptance. | - | - | Owner acceptance as a listed exception. | n/a | Owner acceptance | Yes |

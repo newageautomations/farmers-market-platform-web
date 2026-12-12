@@ -17,6 +17,7 @@ import '@market/ui/farmstand.css';
 import { formatMoney } from '@market/config';
 import { safeError, type FinanceApi, type FinanceScope } from '@market/api';
 import { WorkspaceFrame } from '../WorkspaceFrame';
+import { download } from '../download';
 import { go, ReadState, useRead } from '../vendor/common';
 import '@market/ui/workspace.css';
 import '@market/ui/workspace-records.css';
@@ -67,14 +68,6 @@ const shortDate = (date: string) =>
     year: 'numeric',
     timeZone: 'UTC',
   });
-function download(content: Blob, filename: string) {
-  const url = URL.createObjectURL(content),
-    a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
 function viewFor(path: string, base: string): FinanceView {
   const suffix = path.split('?')[0]!.startsWith(base)
     ? path.split('?')[0]!.slice(base.length)

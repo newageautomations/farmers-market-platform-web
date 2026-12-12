@@ -204,6 +204,7 @@ function Dock({
           <div className="assistant-dock-chat">
             <ConversationView
               chat={chat}
+              financeConnection={connection}
               allowed={allowed}
               rows={2}
               visible={visible}

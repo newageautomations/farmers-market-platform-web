@@ -39,6 +39,7 @@ import {
 } from './ActionPreview';
 import { AssistantStatus, type AssistantStatusProps } from './AssistantStatus';
 import { EffortDropdown } from './EffortSlider';
+import { FinanceExport, financeExportScope } from './finance-export';
 import { FormattedText } from './formatted-text';
 import { InvoiceResults, invoiceResults } from './InvoiceResults';
 import { ResultTable, resultTable } from './ResultTable';
@@ -49,6 +50,7 @@ import {
   offeredEfforts,
   withoutMax,
   type AssistantChatState,
+  type AssistantConnection,
   type AssistantTurn,
   type SendOptions,
 } from './useAssistantChat';
@@ -233,8 +235,14 @@ export function ConversationView({
   visible = true,
   sendOptions,
   onSent,
+  financeConnection,
 }: {
   chat: AssistantChatState;
+  /**
+   * P13-11a: the workspace connection for the finance report's Download CSV control. Without it
+   * the control is not shown.
+   */
+  financeConnection?: AssistantConnection;
   /** Extra data for the next message only, such as a private layout reference image. */
   sendOptions?: SendOptions;
   /** Called after a composer send; `accepted` is false when the turn was blocked. */
@@ -390,6 +398,7 @@ export function ConversationView({
         onDecide={chat.decide}
         onCheck={chat.check}
         loadEmailPreview={chat.actionEmailPreview}
+        financeConnection={financeConnection}
       />,
     );
     run = fromAssistant;
@@ -919,6 +928,16 @@ const toolLabels: Record<string, string> = {
   'account.team.revoke': 'Revoke team access',
   'account.team.resendInvitation': 'Resend invitation',
   'account.team.cancelInvitation': 'Cancel invitation',
+  'vendor.dashboard.read': 'Dashboard layout',
+  'vendor.dashboard.save': 'Dashboard layout change',
+  'market.dashboard.read': 'Dashboard layout',
+  'market.dashboard.save': 'Dashboard layout change',
+  'vendor.preparation.read': 'Preparation',
+  'vendor.preparation.update': 'Preparation change',
+  'vendor.preparation.remove': 'Remove preparation item',
+  'market.preparation.read': 'Preparation',
+  'market.preparation.update': 'Preparation change',
+  'market.preparation.remove': 'Remove preparation item',
 };
 const routine = ['SUCCEEDED', 'APPROVAL_REQUIRED', 'ALREADY_COMPLETED'];
 
@@ -1108,6 +1127,7 @@ function Message({
   onDecide,
   onCheck,
   loadEmailPreview,
+  financeConnection,
 }: {
   message: AssistantChatMessage;
   /** The assistant's display name for the meta line. */
@@ -1128,6 +1148,7 @@ function Message({
   ) => void;
   onCheck: (action: AssistantAction) => void;
   loadEmailPreview?: EmailPreviewLoader;
+  financeConnection?: AssistantConnection;
 }) {
   const continued = head ? '' : ' assistant-message-continued';
   if (message.role === 'tool') {
@@ -1140,6 +1161,7 @@ function Message({
       !invoices && message.toolOutcome === 'SUCCEEDED'
         ? resultTable(message.data)
         : null;
+    const financeScope = financeConnection ? financeExportScope(message) : null;
     const { records, empty } = toolRecords(
       message.toolOutcome === 'SUCCEEDED' && !invoices && !generic
         ? message.data
@@ -1188,6 +1210,12 @@ function Message({
               <ResultTable
                 table={generic}
                 label={toolLabels[message.toolName ?? ''] ?? 'Results'}
+              />
+            )}
+            {financeScope && financeConnection && (
+              <FinanceExport
+                scope={financeScope}
+                connection={financeConnection}
               />
             )}
             {message.action && message.action.preview && (

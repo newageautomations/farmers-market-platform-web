@@ -221,6 +221,7 @@
     "demo:remote:tunnel": "tsx scripts/remote-demo-tunnel.ts",
     "test:remote-demo": "vitest run tests/remote-demo-proxy.test.ts tests/remote-demo-phase-b.test.ts --reporter=default",
     "demo:market-operations:market-day-fixtures": "tsx scripts/demo-market-operations.ts market-day-fixtures",
+    "demo:market-operations:owner-qa-p13-11a": "tsx scripts/demo-market-operations.ts owner-qa-p13-11a",
     "demo:market-operations:market-day-storefront-fixtures": "tsx scripts/demo-market-operations.ts market-day-storefront-fixtures",
     "demo:market-operations:market-day-storefront-ended-fixtures": "tsx scripts/demo-market-operations.ts market-day-storefront-ended-fixtures",
     "demo:market-operations:market-day-storefront-refresh-fixtures": "tsx scripts/demo-market-operations.ts market-day-storefront-refresh-fixtures"

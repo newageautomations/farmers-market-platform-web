@@ -4687,7 +4687,7 @@
       "p13Outcome": "Implemented and verified",
       "p13Engineering": "Executed in disposable-database suites test:assistant-p07 for vendor.finance.report. Contract-level checks only (strict input, identity refusal, grant parity) in test:assistant-p07 for vendor.finance.options. Register parity: test:assistant-register.",
       "p13OwnerQA": "Reported passed: vendor.finance.options (P07.13); vendor.finance.report (P07.13)",
-      "p13Note": "Every listed tool appears in a passed owner checklist."
+      "p13Note": "P13-11a (2026-12-11, D41): the chat shows a Download CSV (full report) button under the report result; the browser calls ownFinanceExport with the result scope, so the file never reaches the model. Every listed tool appears in a passed owner checklist."
     },
     {
       "id": "vendor-reporting.expense",
@@ -4893,37 +4893,48 @@
       "name": "Dashboard overview and layout",
       "actor": "Vendor",
       "targetPhase": "P07",
-      "status": "mapped",
+      "status": "implemented",
       "notes": "P13 (2026-12-04): Secure human-operated handoff. Read-only · confirm: none · Frontend/redirect/file flow · complexity Low · confidence Medium. Route: / (vendor dashboard). Gate: n/a (no single operation). VendorDashboard composes the reads above (dashboard-data.ts); layout is stored in settings-store field vendorDashboard (identity plugin).",
       "areaId": "vendor-reporting",
       "entry": "action",
       "route": "/ (vendor dashboard)",
       "detail": "VendorDashboard composes the reads above (dashboard-data.ts); layout is stored in settings-store field vendorDashboard (identity plugin).",
-      "operations": [],
-      "effect": "read-only",
-      "confirmation": "none",
+      "operations": [
+        {
+          "name": "ownDashboardLayout",
+          "kind": "Query",
+          "api": "admin",
+          "gate": "Authenticated",
+          "owner": "OwnDashboardLayoutResolver plugins/platform-identity/own-dashboard-layout.ts",
+          "clientRefs": []
+        },
+        {
+          "name": "saveOwnDashboardLayout",
+          "kind": "Mutation",
+          "api": "admin",
+          "gate": "Authenticated",
+          "owner": "OwnDashboardLayoutResolver plugins/platform-identity/own-dashboard-layout.ts",
+          "clientRefs": []
+        }
+      ],
+      "effect": "draft-edit",
+      "confirmation": "preview-confirm",
       "integrationClass": "frontend-redirect-or-file",
       "aiComplexity": "Low",
       "confidence": "Medium",
       "p07Outcome": "Secure human-operated handoff",
       "p07Note": "The Assistant guides the owner to the native dashboard layout.",
-      "aiExecution": "guidance-only",
-      "p13Outcome": "Secure human-operated handoff",
-      "p13Engineering": "None (no Assistant contract).",
-      "p13OwnerQA": "None recorded.",
-      "p13Note": "The Assistant guides the owner to the native dashboard layout.",
-      "p13Gap": {
-        "priority": "B",
-        "missing": "Change the dashboard layout, vendor and market manager (D41).",
-        "cause": "Approved by owner decision D41 (2026-12-11).",
-        "nativeService": "-",
-        "risk": "-",
-        "prerequisite": "A register row for the manager dashboard layout.",
-        "complexity": "n/a",
-        "batch": "P13-11 Files, dashboard layout and checklists",
-        "ownerInput": false,
-        "decision": "D41"
-      }
+      "aiExecution": "tool",
+      "toolNames": [
+        "vendor.dashboard.read",
+        "vendor.dashboard.save"
+      ],
+      "riskClass": "R1",
+      "toolStatus": "security-tested",
+      "p13Outcome": "Implemented and verified",
+      "p13Engineering": "Executed in disposable-database suite test:assistant-p13-11a (show, hide, move, resize in order; out-of-limit and band changes refused; unknown widget refused; never-saved layout reads as default; period kept; stale after a native change; vendor and market keys separate; grid parity with the web editor functions). Register parity: test:assistant-register.",
+      "p13OwnerQA": "P13-11a owner QA passed 2026-12-11.",
+      "p13Note": "P13-11a (2026-12-11, D41): read the layout, and show, hide, move and resize widgets on the own dashboard through a mini-map approval card. Own-scope wrapper operations over the vendorDashboard settings-store field; palette, time zone and period stay native."
     },
     {
       "id": "vendor-stores.website-read",
@@ -5300,6 +5311,52 @@
       "p13Engineering": "None (no Assistant contract).",
       "p13OwnerQA": "None recorded.",
       "p13Note": "P09 storefront editing is deferred by the owner while the storefront architecture evolves."
+    },
+    {
+      "id": "manager-reporting.dashboard",
+      "name": "Manager dashboard layout",
+      "actor": "Manager",
+      "targetPhase": "P08",
+      "status": "implemented",
+      "notes": "P13-11a (2026-12-11, D41): Implemented, awaiting specific owner QA. Route: /market (overview dashboard). Gate: Authenticated. Layout is stored in settings-store field managerDashboard (identity plugin); the Assistant reaches it through own-scope wrapper operations.",
+      "areaId": "manager-markets",
+      "entry": "action",
+      "route": "/market (overview dashboard)",
+      "detail": "Own-scope wrapper operations over the managerDashboard settings-store field; key chosen by the active workspace.",
+      "operations": [
+        {
+          "name": "ownDashboardLayout",
+          "kind": "Query",
+          "api": "admin",
+          "gate": "Authenticated",
+          "owner": "OwnDashboardLayoutResolver plugins/platform-identity/own-dashboard-layout.ts",
+          "clientRefs": []
+        },
+        {
+          "name": "saveOwnDashboardLayout",
+          "kind": "Mutation",
+          "api": "admin",
+          "gate": "Authenticated",
+          "owner": "OwnDashboardLayoutResolver plugins/platform-identity/own-dashboard-layout.ts",
+          "clientRefs": []
+        }
+      ],
+      "effect": "draft-edit",
+      "confirmation": "preview-confirm",
+      "integrationClass": "frontend-redirect-or-file",
+      "aiComplexity": "Low",
+      "confidence": "Medium",
+            "aiExecution": "tool",
+      "toolNames": [
+        "market.dashboard.read",
+        "market.dashboard.save"
+      ],
+      "riskClass": "R1",
+      "toolStatus": "security-tested",
+      "p13Outcome": "Implemented and verified",
+      "p13Engineering": "Executed in disposable-database suite test:assistant-p13-11a (show, hide, move, resize in order; out-of-limit and band changes refused; unknown widget refused; never-saved layout reads as default; period kept; stale after a native change; vendor and market keys separate; grid parity with the web editor functions). Register parity: test:assistant-register.",
+      "p13OwnerQA": "P13-11a owner QA passed 2026-12-11.",
+      "p13Note": "P13-11a (2026-12-11, D41): read the layout, and show, hide, move and resize widgets on the own dashboard through a mini-map approval card. Own-scope wrapper operations over the managerDashboard settings-store field; palette, time zone and period stay native."
     },
     {
       "id": "manager-markets.market-read",
@@ -6966,7 +7023,7 @@
       "p13Outcome": "Implemented, awaiting specific owner QA",
       "p13Engineering": "Executed in disposable-database suites test:assistant-p08 for market.attendance.read. Contract-level checks only (strict input, identity refusal, grant parity) in test:assistant-p08 for market.attendance.record, market.attendance.correct, market.attendance.finalize. Register parity: test:assistant-register.",
       "p13OwnerQA": "Reported passed: market.attendance.read (P08 acceptance)",
-      "p13Note": "Owner QA has not exercised: market.attendance.record, market.attendance.correct, market.attendance.finalize."
+      "p13Note": "P13-11a (2026-12-11): the read returns each record's vendor business name and booth from its stored snapshot (no contact details), so \"who has not checked in yet\" can be answered. Owner QA has not exercised: market.attendance.record, market.attendance.correct, market.attendance.finalize."
     },
     {
       "id": "manager-vendors.occurrence-review",
@@ -7504,14 +7561,17 @@
         "market.day.read",
         "market.day.resolveHelp",
         "market.day.finish",
-        "market.day.reopen"
+        "market.day.reopen",
+        "market.preparation.read",
+        "market.preparation.update",
+        "market.preparation.remove"
       ],
       "riskClass": "R4",
       "toolStatus": "adapter-implemented",
-      "p13Outcome": "Implemented, awaiting specific owner QA",
+      "p13Outcome": "Implemented and verified",
       "p13Engineering": "Executed in disposable-database suites test:assistant-security for market.day.read. Contract-level checks only (strict input, identity refusal, grant parity) in test:assistant-p08 for market.day.resolveHelp, market.day.finish, market.day.reopen. Register parity: test:assistant-register.",
       "p13OwnerQA": "Reported passed: market.day.read (P08 acceptance)",
-      "p13Note": "Owner QA has not exercised: market.day.resolveHelp, market.day.finish, market.day.reopen."
+      "p13Note": "P13-11a (2026-12-11, D41): manager preparation tools (read; add, rename, check, full-list reorder, save and apply templates; remove with typed confirmation) and a recap flag on market.day.read (any time, final or so far); test:assistant-p13-11a. Owner QA has not exercised: market.day.resolveHelp, market.day.finish, market.day.reopen."
     },
     {
       "id": "manager-day.day-update",
@@ -7678,22 +7738,10 @@
       ],
       "riskClass": "R4",
       "toolStatus": "adapter-implemented",
-      "p13Outcome": "Partially implemented",
+      "p13Outcome": "Implemented and verified",
       "p13Engineering": "Executed in disposable-database suites test:assistant-p07, test:assistant-security. All listed tools also pass the contract-level checks. Register parity: test:assistant-register.",
       "p13OwnerQA": "Reported passed: account.inbox.read (P07.13); account.inbox.update (P07.13); account.inbox.purge (P07.13)",
-      "p13Note": "Preparation and recap specialist interactions.",
-      "p13Gap": {
-        "priority": "B",
-        "missing": "Preparation and recap specialist interactions.",
-        "cause": "Approved by owner decision D41 (2026-12-11).",
-        "nativeService": "Market Day services",
-        "risk": "R1",
-        "prerequisite": "None.",
-        "complexity": "n/a",
-        "batch": "P13-11 Files, dashboard layout and checklists",
-        "ownerInput": false,
-        "decision": "D41"
-      }
+      "p13Note": "P13-11a (2026-12-11, D41): preparation and recap gap closed by market.preparation.read/update/remove and the market.day.read recap flag (row manager-day.market-day). Owner QA F, G and H passed 2026-12-11. Preparation and recap specialist interactions."
     },
     {
       "id": "manager-layout.layout-read",
@@ -9840,22 +9888,10 @@
       ],
       "riskClass": "R0",
       "toolStatus": "adapter-implemented",
-      "p13Outcome": "Partially implemented",
+      "p13Outcome": "Implemented and verified",
       "p13Engineering": "No automated execution test. Contract-level checks only (strict input, identity refusal, grant parity) in test:assistant-p08 for market.finance.options, market.finance.report. Register parity: test:assistant-register.",
-      "p13OwnerQA": "None recorded.",
-      "p13Note": "CSV export download.",
-      "p13Gap": {
-        "priority": "B",
-        "missing": "CSV export download.",
-        "cause": "Approved by owner decision D41 (2026-12-11).",
-        "nativeService": "ownFinanceExport",
-        "risk": "R0",
-        "prerequisite": "User-triggered download; the file never passes through the model.",
-        "complexity": "Low",
-        "batch": "P13-11 Files, dashboard layout and checklists",
-        "ownerInput": false,
-        "decision": "D41"
-      }
+      "p13OwnerQA": "P13-11a owner QA passed 2026-12-11.",
+      "p13Note": "P13-11a (2026-12-11, D41): CSV export gap closed. The chat shows Download CSV (full report) under vendor.finance.report and market.finance.report results; the browser calls ownFinanceExport with the result scope, so the file never passes through the model. Owner QA A and B passed 2026-12-11. P13-11a (2026-12-11, D41): the chat shows a Download CSV (full report) button under the report result; the browser calls ownFinanceExport with the result scope, so the file never reaches the model. CSV export download."
     },
     {
       "id": "shared-analytics.dashboard-search",
@@ -12109,6 +12145,10 @@
     {
       "date": "2026-12-11",
       "change": "P13-6c email design and HTML mode implemented (D37): account.email.designDraft and account.email.templateHtmlDraft added to row shared-account.email-templates, templatePublish accepts the business design. Owner defaults: theme, colours and fonts only; no visual-to-HTML switching; layout output budget for HTML work. Owner QA A-F passed."
+    },
+    {
+      "date": "2026-12-11",
+      "change": "P13-11a implemented (D41): finance report results get a Download CSV button (browser export, the file never reaches the model); vendor.dashboard.read/save and market.dashboard.read/save show, hide, move and resize own dashboard widgets with a mini-map card (rows vendor-reporting.dashboard and new manager-reporting.dashboard, own-scope wrapper operations); market.preparation.read/update/remove for managers (row manager-day.market-day); market.day.read recap flag (any time, final or so far); market.attendance.read adds vendor name and booth. maxProviderInput 256,000 to 320,000 bytes (owner decision). The Assistant now receives the current date and time each turn; market finance read lock fixed. Owner QA A-H passed."
     }
   ],
   "implementationLogPath": "farmers-market-platform-web/docs/AI_ASSISTANT_IMPLEMENTATION.md",
@@ -12800,7 +12840,7 @@
       "P13-9 (C) Provider integrations: provider-qualified order refunds. POS catalog import, POS refund attestation and POS configuration deferred by owner decision D33 until the owner reauthorizes POS.",
       "P13-10 (C) Compliance document deletion boundary: cancelled by owner decision D34 (2026-12-10). The Assistant must not delete compliance documents.",
       "After the 2026-12-11 owner decisions (D35 to D41), the order is: P13-8c automations; P13-6c template design and HTML mode; P13-11 finance export download, rental image upload, dashboard layout and Market Day checklists; P13-9 refunds against Stripe test mode; P13-12 contact data (gated on the D36 conditions); then P09 storefront editing as its own phase (D40). See docs/AI_ASSISTANT_P13_NEXT_PLAN.md.",
-      "P13-8c automations: done and merged 2026-12-11 (owner QA A-H passed). P13-6c email design and HTML mode: implemented 2026-12-11, owner QA A-F passed.",
+      "P13-8c automations: done and merged 2026-12-11 (owner QA A-H passed). P13-6c email design and HTML mode: done and merged 2026-12-11 (owner QA A-F passed). P13-11a finance CSV button, dashboard layout and manager Market Day preparation: implemented 2026-12-11, owner QA A-H passed.",
       "Owner acceptance (D): explicit exclusions, borderline handoffs, vendor-authority limits and P09 rows."
     ],
     "releaseRestrictions": "P09 storefront editing is deferred by owner decision. P12 release gates remain open. No production AI billing, live provider deployment or external pilot. POS AI capabilities are deferred by owner decision D33. Full parity is not claimed.",
