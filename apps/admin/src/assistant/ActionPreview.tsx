@@ -22,6 +22,14 @@ import {
   teamTool,
 } from './team-change';
 import { DashboardChangeFacts, dashboardLayoutOf } from './dashboard-change';
+import {
+  RentalImageFacts,
+  RentalPictureAttach,
+  attachesPicture,
+  rentalImageOf,
+  type RentalImageAttacher,
+  type RentalImageLoader,
+} from './rental-image';
 
 /**
  * Server-generated preview of one prepared action. New composition: no existing
@@ -150,6 +158,8 @@ export function ActionPreview({
   onDecide,
   onCheck,
   loadEmailPreview,
+  loadRentalImage,
+  attachRentalImage,
 }: {
   action: AssistantAction;
   deciding: string | null;
@@ -162,6 +172,10 @@ export function ActionPreview({
   onCheck: (action: AssistantAction) => void;
   /** P13-6: required to show the rendered email of email template actions. */
   loadEmailPreview?: EmailPreviewLoader;
+  /** P13-11b: reads the private new picture of a rental picture change. */
+  loadRentalImage?: RentalImageLoader;
+  /** P13-11b: the card's Attach picture (upload, then bind to this action); never via the model. */
+  attachRentalImage?: RentalImageAttacher;
 }) {
   const preview = action.preview!;
   const state = states[action.status] ?? {
@@ -182,6 +196,10 @@ export function ActionPreview({
   const product = draftProduct(action);
   const teamChange = teamChangeOf(action);
   const dashboardLayout = dashboardLayoutOf(action);
+  const rentalImage = rentalImageOf(action);
+  // P13-11b: Approve waits for a requested picture and for an upload or attach in flight.
+  const [attaching, setAttaching] = useState(false);
+  const awaitingPicture = !!rentalImage?.awaiting;
   const teamTo = teamTool(action.tool) ? teamPage() : null;
   const automationsTo = automationTool(action.tool) ? automationsPage() : null;
   const templatesTo = emailTemplateTool(action.tool)
@@ -242,6 +260,10 @@ export function ActionPreview({
           ))}
         </dl>
       )}
+      {/* Alongside the fields list: a rental save can also carry price changes. */}
+      {rentalImage && (
+        <RentalImageFacts change={rentalImage} load={loadRentalImage} />
+      )}
       {email && loadEmailPreview && (
         <EmailPreview
           key={action.id}
@@ -300,11 +322,23 @@ export function ActionPreview({
               />
             </label>
           )}
+          {awaitingPicture && (
+            <p className="assistant-muted">Attach a picture to approve.</p>
+          )}
           <div className="assistant-action-buttons">
             {action.expiresAt && (
               <span className="assistant-muted">
                 Approve before {when(action.expiresAt)}
               </span>
+            )}
+            {attachRentalImage && attachesPicture(rentalImage) && (
+              <RentalPictureAttach
+                action={action}
+                attach={attachRentalImage}
+                load={loadRentalImage}
+                disabled={!!deciding}
+                onBusyChange={setAttaching}
+              />
             )}
             <FarmstandButton
               variant="secondary"
@@ -316,7 +350,12 @@ export function ActionPreview({
             <FarmstandButton
               variant="primary"
               loading={deciding === action.id}
-              disabled={(!!deciding && deciding !== action.id) || !typedMatches}
+              disabled={
+                (!!deciding && deciding !== action.id) ||
+                !typedMatches ||
+                awaitingPicture ||
+                attaching
+              }
               onClick={() =>
                 onDecide(action, true, confirmText ? typed : undefined)
               }

@@ -1,13 +1,5 @@
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
-  useEffect,
-  useId,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
-import {
-  AppError,
   assistantLayoutReferenceMessages,
   createAssistantApi,
   type AssistantAction,
@@ -16,14 +8,13 @@ import {
 import {
   Alert,
   Button,
-  Field,
-  Input,
   compileLayoutRecipe,
   type Drawing,
   type LayoutRecipeResult,
 } from '@market/ui';
 import { ConversationView } from '../../assistant/AssistantChat';
 import type { AssistantHost } from '../../assistant/assistant-host';
+import { ImageAttach, type AttachedImage } from '../../assistant/image-attach';
 import {
   LayoutProposalContext,
   layoutPlan,
@@ -39,7 +30,8 @@ import { PanelSection } from './LayoutEditorChrome';
  * "Design with AI" drawer of the layout editor (P10/P11). New composition: no existing editor
  * panel holds a conversation, and the assistant's own surfaces (page, floating panel) cannot
  * preview or apply a plan on this editor's map. It reuses the shared ConversationView (composer,
- * credits, messages, ActionPreview cards), PanelSection, Field/Input, Button and Alert. It adds no
+ * credits, messages, ActionPreview cards), the shared assistant ImageAttach control (Field/Input),
+ * PanelSection, Button and Alert. It adds no
  * map rendering: proposals preview on the editor's own MapCanvas and are built by
  * `compileLayoutRecipe` from the existing smart-design tools.
  *
@@ -100,15 +92,8 @@ export function LayoutAiDesigner(props: LayoutAiDesignerProps) {
     () => createAssistantApi(host.connection),
     [host.connection],
   );
-  const fileId = useId();
-  const fileInput = useRef<HTMLInputElement>(null);
-  const [reference, setReference] = useState<{
-    id: string;
-    filename: string;
-    dataUrl?: string;
-  } | null>(null);
+  const [reference, setReference] = useState<AttachedImage | null>(null);
   const [uploading, setUploading] = useState(false);
-  const [uploadError, setUploadError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [applyError, setApplyError] = useState<string | null>(null);
   // The accept flow awaits the approval, then applies to the editor state current at that moment.
@@ -211,35 +196,12 @@ export function LayoutAiDesigner(props: LayoutAiDesignerProps) {
   // A preview never outlives its conversation card.
   useEffect(() => () => latest.current.onPreview(null), []);
 
-  const upload = async (file: File | undefined) => {
-    if (!file) return;
-    setUploading(true);
-    setUploadError(null);
-    try {
-      const uploaded = await api.uploadLayoutReference(file);
-      setReference({ id: uploaded.id, filename: uploaded.filename });
-      // Shown beside the conversation; read back from private storage, never from the local file.
-      const image = await api.layoutReference(uploaded.id).catch(() => null);
-      if (image)
-        setReference({
-          id: uploaded.id,
-          filename: uploaded.filename,
-          dataUrl: image.dataUrl,
-        });
-    } catch (error) {
-      setUploadError(
-        (error instanceof AppError &&
-          error.code &&
-          assistantLayoutReferenceMessages[error.code]) ||
-          (error instanceof AppError && error.kind === 'forbidden'
-            ? 'Only managers who can edit layouts in this market can upload a reference image.'
-            : 'The image could not be uploaded. Nothing was sent to the assistant.'),
-      );
-    } finally {
-      setUploading(false);
-      if (fileInput.current) fileInput.current.value = '';
-    }
+  /** The server's filename is the caption, as before the control was shared. */
+  const upload = async (file: File) => {
+    const uploaded = await api.uploadLayoutReference(file);
+    return { id: uploaded.id, name: uploaded.filename };
   };
+  const view = (id: string) => api.layoutReference(id);
   const start = (kind: keyof typeof starters) =>
     void chat
       .send({
@@ -257,35 +219,25 @@ export function LayoutAiDesigner(props: LayoutAiDesignerProps) {
         press Save.
       </p>
       <PanelSection title="Start" defaultOpen={!chat.conversation}>
-        <Field
-          id={fileId}
+        <ImageAttach
+          layout="field"
           label="Reference image (JPG, PNG or WebP; private, up to 10 MB)"
-        >
-          <Input
-            ref={fileInput}
-            id={fileId}
-            type="file"
-            accept=".jpg,.jpeg,.png,.webp"
-            disabled={locked || !props.editable}
-            onChange={(event) => void upload(event.currentTarget.files?.[0])}
-          />
-        </Field>
-        {uploading && (
-          <p className="designer-ai-status" role="status">
-            Uploading and scanning. The image stays private to this workspace.
-          </p>
-        )}
-        {uploadError && <Alert severity="error">{uploadError}</Alert>}
-        {reference && (
-          <figure className="designer-ai-reference">
-            {reference.dataUrl && (
-              <img src={reference.dataUrl} alt="Uploaded reference" />
-            )}
-            <figcaption>
-              {reference.filename} is attached to your next message.
-            </figcaption>
-          </figure>
-        )}
+          accept=".jpg,.jpeg,.png,.webp"
+          disabled={locked || !props.editable}
+          upload={upload}
+          view={view}
+          value={reference}
+          onChange={setReference}
+          onUploadingChange={setUploading}
+          uploadingText="Uploading and scanning. The image stays private to this workspace."
+          messages={assistantLayoutReferenceMessages}
+          forbiddenText="Only managers who can edit layouts in this market can upload a reference image."
+          failedText="The image could not be uploaded. Nothing was sent to the assistant."
+          imageAlt="Uploaded reference"
+          caption={(name) => `${name} is attached to your next message.`}
+          statusClassName="designer-ai-status"
+          previewClassName="designer-ai-reference"
+        />
         <div className="designer-ai-starters">
           <Button
             variant="secondary"
