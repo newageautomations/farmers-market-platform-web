@@ -1,6 +1,6 @@
 # AI Assistant: next batches after the 2026-12-11 owner decisions (plan)
 
-Status: **Approved by the owner 2026-12-11, in the order of section 1; the answers are in section 9. P13-8c is in progress.** It turns owner decisions D35 to D41 (recorded in [AI_ASSISTANT_ROADMAP.html](AI_ASSISTANT_ROADMAP.html) and [AI_ASSISTANT_IMPLEMENTATION.md](AI_ASSISTANT_IMPLEMENTATION.md#owner-decisions-of-2026-12-11-d35-to-d41)) into an ordered set of batches. Each batch gets its own short contract (tools, inputs, card, tests, owner QA checklist) when it starts, as P13-7 did.
+Status: **Approved by the owner 2026-12-11, in the order of section 1; the answers are in section 9. P13-8c is merged; P13-6c passed owner QA.** It turns owner decisions D35 to D41 (recorded in [AI_ASSISTANT_ROADMAP.html](AI_ASSISTANT_ROADMAP.html) and [AI_ASSISTANT_IMPLEMENTATION.md](AI_ASSISTANT_IMPLEMENTATION.md#owner-decisions-of-2026-12-11-d35-to-d41)) into an ordered set of batches. Each batch gets its own short contract (tools, inputs, card, tests, owner QA checklist) when it starts, as P13-7 did.
 
 Facts below were read in code on 2026-12-11 at API `2b62516` and web `28b377e` unless marked **Assumed**.
 
@@ -91,6 +91,8 @@ Rules that apply to every batch:
 - Costs: one extra model round when a group is not preloaded; fewer prompt-cache hits within a turn, against much smaller input.
 
 ## 3. P13-6c Email design and HTML mode (D37)
+
+**Status (2026-12-11): implemented; owner QA A-F passed.** Approved with the defaults theme, colours and fonts only; no visual-to-HTML switching; layout output budget for HTML work. See [AI_ASSISTANT_IMPLEMENTATION.md](AI_ASSISTANT_IMPLEMENTATION.md#eleventh-batch-p13-6c-email-design-and-html-mode).
 
 **What exists.** The template tools refuse anything but visual mode and refuse the business design (`src/plugins/assistant/domains/email-templates.ts:178, 205, 314`). The native `EmailTemplateService.save` already handles the business design (key `design`) and HTML mode (`email-design/service.ts:216-220, 541-586`). HTML is checked against an allow-list and rejected, not stripped: at most 50,000 characters and 12 images, no images in transactional templates (`config.ts:499-516`, `sanitize.ts:268-272`).
 

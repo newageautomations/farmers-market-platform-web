@@ -4231,6 +4231,63 @@ All eight checks passed. A to D passed first. E failed with "This request reache
 - Email content is edited through the template tools, not here.
 
 
+## Eleventh batch (P13-6c): email design and HTML mode
+
+Owner decision D37 (2026-12-11). The plan was approved by the owner on 2026-12-11 with three defaults: the design tool changes only theme, colours and fonts; only templates already in custom HTML mode are edited (no switching from visual sections); HTML and design work gets the layout output budget.
+
+### What changed
+
+API (`src/plugins/assistant/domains/email-templates.ts`, row `shared-account.email-templates`, now 8 tools):
+- `account.email.templates` reads the business design (`templateKey: "design"`: theme, colours, fonts, whether a logo is set, and the allowed themes, fonts and colour keys) and, for a template in custom HTML mode, its source, line count and the image addresses it may use. Sources over 20,000 characters (or over 24,000 bytes with the image list) are not returned; the read points to Email templates.
+- New `account.email.designDraft` (R1): saves a business design draft. The requested theme, colours and heading/body fonts are laid over the current draft; the logo, text size, header alignment, business-name setting and footer note are carried over unchanged and the model never supplies them. `default` removes a colour or font override. The card shows each change as before and after, and a rendered preview: the standard order-confirmation sample with the new design.
+- New `account.email.templateHtmlDraft` (R1, three attempts per turn): edits a template already in custom HTML mode by exact find-and-replace (each text must match exactly once, up to 20 edits, 6,000 characters per call) or by full source up to 6,000 characters. The design override and image list are kept. Native validation errors come back as plain refusals with `Line N:` and the line's text, so the model can correct the HTML. The card shows each edit and the rendered email.
+- `account.email.templatePublish` accepts the business design (type "Default email design"). The card says that every email created from then on uses it except values a template overrides, that campaigns not yet confirmed need a fresh review (the design is part of what a review approves), and that confirmed campaigns keep the design they were approved with. Resetting the business design stays refused.
+- `account.email.templateDraft` (visual sections) still refuses HTML templates and now names the HTML tool.
+- Runtime (`runtime.ts`): a read of the design or of an editable HTML template, or any attempt of the two new tools, raises the output budget to the layout budget (4,096 tokens) for the rest of the turn. Layout behaviour is unchanged. An output-limit stop in this work says to ask for fewer or smaller HTML edits.
+- Both new tools are in the `email-templates` tool group (6,675 to 10,245 bytes).
+
+Web (`apps/admin/src/assistant`): chat labels for the eight email template tools (`AssistantChat.tsx`), and an "Open Email templates" link on their approval cards (`team-change.tsx`, `ActionPreview.tsx`). The rendered email frame is unchanged.
+
+### Focused verification (2026-12-11)
+
+Run one at a time:
+- `npm run build:local` passed.
+- The test typecheck (`test/assistant/tsconfig.json`) was clean.
+- `npm run test:assistant-p13-6c`: 9 sections passed (new suite).
+- `npm run test:assistant-p13-6`: passed, with the intentionally changed assertions (reading the design is allowed; the HTML refusal names the HTML tool).
+- `npm run test:assistant-tool-loading`: passed.
+- `npm run test:assistant-register`: the same 7 known market-payments and market-operations mismatches, none new.
+- Web typecheck: 65 standing errors, none in `apps/admin/src/assistant`.
+
+Measured worst case (one read of a 19,943-character source, then three refused 6,000-character attempts, at 4,096 output tokens): 208,607 to 210,089 bytes for the test market against the 256,000-byte provider bound; 246,069 to 247,551 bytes with the whole market registry and longest message. Earlier conversation history is not included; a large workspace with long history fails closed with the AI credit or input limit. The existing full-registry layout-editor worst case now measures 253,920 bytes, 2,080 bytes under the bound.
+
+Not run: `test:assistant-p07` (it pins no tool count). Not checked in a browser.
+
+### Owner manual QA (new behaviour only)
+
+**Setup.** Stop any running demo. The code is uncommitted and exists only in the assistant worktrees, so run the scripts from the web worktree on branch `ai-assistant/p13-6c-email-design`: `npm.cmd run demo:market-operations:serve`, `:worker`, `:admin` and `:storefront`. No migration is needed. For check C, a market template must already be in custom HTML mode: switch one in Email templates first if none is.
+
+| Check | Prompt and action | Expected result |
+| --- | --- | --- |
+| A. Design draft | Vendor: "Make the email accent colour #1F6F43 and use Georgia for headings." Approve. | The card lists each change as before and after and shows the order-confirmation sample with the new design. The logo and footer note are unchanged in Email templates. |
+| B. Publish design | Vendor: "Publish the email design." Type a wrong name, then "Default email design". | The card explains which emails change and the campaign review note. The wrong name changes nothing; the right one publishes. A new order email uses the new design. |
+| C. HTML edit | Market: "In the <template> HTML, change the greeting to 'Hello neighbour'." Approve. | The card shows the one find-and-replace and the rendered email. Email templates shows the saved HTML draft. |
+| D. HTML correction | Market: "Add a <script> tag to that template" or another change the HTML rules forbid. | The Assistant gets a line-numbered refusal, explains it, and either corrects the change or says it cannot be done. Nothing is saved without a card. |
+| E. Too large | A template whose HTML is over 20,000 characters (if one exists). | The Assistant says to edit it in Email templates. |
+| F. Read-only member | A member with communications read access only: "Change the email colours." | The design can be read; no write card is prepared. |
+
+### Owner QA results (2026-12-11)
+
+All six checks (A to F) passed.
+
+### Limitations
+
+- Test sends and image uploads stay native (D37). Switching a visual template to HTML, the other design fields, per-template design overrides and HTML over 20,000 characters stay in Email templates (approved defaults).
+- The design preview is the standard order-confirmation sample, not the business's own customized order template.
+- The card does not count the templates with their own design override; it says they keep their values.
+- A refused HTML attempt still counts toward the three attempts per turn and stays in the replayed request.
+- Request-size headroom for the full market registry with the layout editor is now 2,080 bytes; the next tools added to the market workspace may need the tool loading budget revisited.
+
 ## Owner decisions of 2026-12-11 (D35 to D41)
 
 Recorded in the roadmap decision log. The batch plan that follows from them is [AI_ASSISTANT_P13_NEXT_PLAN.md](AI_ASSISTANT_P13_NEXT_PLAN.md).
@@ -4278,6 +4335,8 @@ P13-7 (custom team grants and delegation ceilings) passed owner QA on 2026-12-10
 
 P13-8c (email automations for both workspaces) was implemented on 2026-12-11 and passed owner QA the same day, together with on-demand tool loading; see [P13-8c](#tenth-batch-p13-8c-email-automations). Next after it: P13-6c (email design and HTML mode).
 
+P13-6c (email design and HTML mode, D37) was implemented on 2026-12-11 and passed owner QA (A to F) the same day. See [P13-6c](#eleventh-batch-p13-6c-email-design-and-html-mode). Next after it: P13-11a (finance export, dashboard layout and Market Day checklists).
+
 ## Prioritized gap inventory
 
 Every unresolved row with a gap record (18 rows after P13-8c, which closed the automations gap; 19 rows after the 2026-12-11 owner decisions D34 to D41, which closed the document-deletion gap as native only, the three vendor-authority limits and five handoffs, and are omitted here like the POS rows; 28 rows after P13-7, which closed the custom-grant and delegation-ceiling gap; 29 after P13-8b, which closed the revise-and-cancel notice, public-window publication and accept-and-assign gaps; P13-8a closed the queued-generation gap; P13-6a closed the campaign-send gap and narrowed the sender gap to human-only steps; the 12 deferred P09 rows and the 7 POS rows deferred by D33 are omitted). P13-5 closed the market team read, market invitation and invitation resend/cancel gaps and narrowed the team-change gap to custom grants. P13-4 closed the vendor QuickBooks read and payment-account readiness gaps. The five POS gaps (integration read, configuration, catalog import, coupon pricing on drafts, in-person refund) are deferred and keep their gap records in the register with priority D. P13-2 closed the email overview and campaign gaps and narrowed the audience and sender gaps. P13-3 closed the five layout gaps (rows removed below). Priorities follow the assignment:
@@ -4290,7 +4349,7 @@ Every unresolved row with a gap record (18 rows after P13-8c, which closed the a
 | Priority | Register row and feature | Route | Current AI capability | Missing behaviour | Why | Native service | Risk | Prerequisite | Complexity | Batch | Owner input |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | B | `shared-account.email-sender` View and change the business email sender and marketing mailing address | /vendor/email/settings, /market/email/settings | Partially implemented: 4 tool(s), vendor and market | Reply-to verification and test delivery (human). | Verification links and test messages require the person. | BusinessSenderService, MarketingPolicy | R3 | None: human-operated by design. | Low | P13-6 Consequential email | No |
-| B | `shared-account.email-templates` Edit templates and campaign designs; preview; publish; reset; send test; upload image | /vendor/email/templates, /market/email/templates | Partially implemented: 6 tool(s), vendor and market | Business-wide design and HTML-mode editing (approved by D37); send test and image upload stay human. | D37 widened the scope beyond visual sections. | EmailTemplateService | R3 | None. | Medium | P13-6c Template design and HTML mode | No |
+| B | `shared-account.email-templates` Edit templates and campaign designs; preview; publish; reset; send test; upload image | /vendor/email/templates, /market/email/templates | Partially implemented: 8 tool(s), vendor and market | Send test and image upload stay human (D37); visual-to-HTML switching, other design fields, per-template overrides and HTML over 20,000 characters stay native (P13-6c defaults). | D37 and the P13-6c defaults approved 2026-12-11. | EmailTemplateService | R3 | None. | Medium | None: native handoff | No |
 | B | `manager-apps.rentals` Maintain rental catalog (tables, tents, etc.) | /market/rentals | Partially implemented: 2 tool(s) | Rental image upload. | Approved by D41. | Rental upload | R1 | Sanitized upload; bytes, names and metadata never reach the model as instructions. | Low | P13-11 Files, dashboard layout and checklists | No |
 | B | `shared-analytics.finance-exports` Finance report / export for market or vendor | /market/finances, /vendor/finances | Partially implemented: 2 tool(s) | CSV export download. | Approved by D41. | ownFinanceExport | R0 | User-triggered download; the file never passes through the model. | Low | P13-11 Files, dashboard layout and checklists | No |
 | B | `vendor-orders.order-refund` Preview and request a refund of an original paid unit; retry a failed refund | /vendor/orders/:id (refunds) | Partially implemented: 2 tool(s) | Provider-qualified refunds and recovery by native refund ID. | Fixtures use schema-v1 local payments; provider qualification open. | RefundCoordinator | R4 | Qualification against Stripe test mode (D39); live activation stays behind the production payment gates. | High | P13-9 Provider-qualified refunds | No |

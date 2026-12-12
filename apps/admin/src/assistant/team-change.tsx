@@ -23,6 +23,19 @@ export const automationTool = (tool: string) =>
   tool.startsWith('account.email.automation');
 export const automationsPage = () =>
   teamPage()?.replace(/\/team$/, '/email/automations') ?? null;
+/** P13-6c: the email template and design tools link to the Email templates page of the same workspace. */
+const emailTemplateTools = new Set([
+  'account.email.templateDraft',
+  'account.email.templateHtmlDraft',
+  'account.email.designDraft',
+  'account.email.templatePublish',
+  'account.email.resetTemplateDraft',
+  'account.email.campaignDesignCreate',
+  'account.email.campaignDesignArchive',
+]);
+export const emailTemplateTool = (tool: string) => emailTemplateTools.has(tool);
+export const emailTemplatesPage = () =>
+  teamPage()?.replace(/\/team$/, '/email/templates') ?? null;
 
 /** The Team page of the workspace this chat is shown in, or null when it cannot be told. */
 export function teamPage(): string | null {
