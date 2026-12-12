@@ -82,7 +82,7 @@ Rules that apply to every batch:
 - Tests: grouping completeness, catalog matches the authorized set per role, load then call, a group the member cannot use, the byte budget, follow-up preloading, and no change to which tools can execute.
 - After it passes, the cap can return to 128,000 bytes; that is decided with the owner.
 
-**Built 2026-12-11; owner QA passed 2026-12-11 (P13-8c checks E to H on a live model).** Revised the same day: the tool list is fixed for the whole turn (hidden tools carry `defer_loading`, mid-turn loads append a `tool_addition` system message, beta `mid-conversation-tool-changes-2026-07-01`), because editing it mid-turn made the 5.5 models reject replayed thinking. The 256,000-byte cap is now permanent: every request declares all offered definitions. API `src/plugins/assistant/tool-groups.ts` (26 groups, explicit lists, load-time validation), `runtime.ts`, `provider.ts`, `anthropic-provider.ts`, `fake-provider.ts`, `config.ts`; suite `npm run test:assistant-tool-loading`.
+**Built 2026-12-11; owner QA passed 2026-12-11 (P13-8c checks E to H on a live model).** Revised the same day: the tool list is fixed for the whole turn (hidden tools carry `defer_loading`, mid-turn loads append a `tool_addition` system message, beta `mid-conversation-tool-changes-2026-07-01`), because editing it mid-turn made the 5.5 models reject replayed thinking. The 256,000-byte cap is now permanent: every request declares all offered definitions. P13-11a (2026-12-11, owner decision) raised it to 320,000 bytes. API `src/plugins/assistant/tool-groups.ts` (26 groups, explicit lists, load-time validation), `runtime.ts`, `provider.ts`, `anthropic-provider.ts`, `fake-provider.ts`, `config.ts`; suite `npm run test:assistant-tool-loading`.
 - First request of a turn: vendor 101,025 to 12,002 bytes; market 123,338 to 16,661 bytes. Worst case with the full 48,000-byte definition budget loaded: about 65 KB.
 - Preload: up to 3 groups and 24,000 bytes from the last 3 turns. A called tool's group loads automatically for the next call. No eviction: a load over budget is refused.
 - `maxToolIterations` 8 to 10, because a load uses one round. The loader is not stored as a chat message; it appears only in run usage activity.
@@ -104,6 +104,8 @@ Rules that apply to every batch:
 **Limits.** Test send and image upload stay with the person (D37).
 
 ## 4. P13-11a Finance export, dashboard layout and Market Day checklists (D41)
+
+**Status (2026-12-11): contract approved by the owner in [AI_ASSISTANT_P13_11A_PLAN.md](AI_ASSISTANT_P13_11A_PLAN.md) (answers in its section 7). Implemented 2026-12-11; owner QA A-H passed 2026-12-11.** It supersedes the outline below. Two findings changed it: the web draws the dashboard from its grid, not from `order`, so reordering needs a server copy of the grid logic; and the batch does not fit the 2,080 bytes of request-size headroom left after P13-6c.
 
 **Finance CSV export.**
 - Native `ownFinanceExport` returns `{ filename, content }`; cells are already guarded against spreadsheet formula injection (API `src/plugins/financial-reporting/service.ts:445-450`, `calculations.ts:287-288`). The Finances page builds the download in the browser (web `apps/admin/src/finance/Finances.tsx:70-77, 300-323`).

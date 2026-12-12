@@ -318,6 +318,7 @@ export function LayoutAiDesigner(props: LayoutAiDesignerProps) {
         <LayoutProposalContext.Provider value={proposals}>
           <ConversationView
             chat={chat}
+            financeConnection={host.connection}
             allowed={host.allowed}
             rows={2}
             sendOptions={reference ? { referenceId: reference.id } : undefined}

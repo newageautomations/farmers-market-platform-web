@@ -21,6 +21,7 @@ import {
   teamPage,
   teamTool,
 } from './team-change';
+import { DashboardChangeFacts, dashboardLayoutOf } from './dashboard-change';
 
 /**
  * Server-generated preview of one prepared action. New composition: no existing
@@ -180,6 +181,7 @@ export function ActionPreview({
   const closed = unchecked ? null : outcome(action);
   const product = draftProduct(action);
   const teamChange = teamChangeOf(action);
+  const dashboardLayout = dashboardLayoutOf(action);
   const teamTo = teamTool(action.tool) ? teamPage() : null;
   const automationsTo = automationTool(action.tool) ? automationsPage() : null;
   const templatesTo = emailTemplateTool(action.tool)
@@ -228,6 +230,8 @@ export function ActionPreview({
       )}
       {teamChange ? (
         <TeamChangeFacts change={teamChange} />
+      ) : dashboardLayout ? (
+        <DashboardChangeFacts layout={dashboardLayout} />
       ) : (
         <dl className="assistant-facts">
           {preview.fields.map((field) => (

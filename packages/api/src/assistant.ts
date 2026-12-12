@@ -30,6 +30,33 @@ export interface AssistantPreview {
    * sorted; the card labels and groups them like the Team page. Part of the hashed preview.
    */
   teamChange?: AssistantPreviewTeamChange | null;
+  /**
+   * P13-11a: present for dashboard layout saves (`vendor.dashboard.save`, `market.dashboard.save`).
+   * The whole workspace's widgets before and after, plus the plain-language change lines. Part of
+   * the hashed preview, never sent to the model.
+   */
+  dashboardLayout?: AssistantPreviewDashboardLayout | null;
+}
+/** P13-11a: one dashboard widget cell. `column` and `row` are 1-based. */
+export interface AssistantPreviewDashboardCell {
+  id: string;
+  label: string;
+  column: number;
+  row: number;
+  width: number;
+  height: number;
+  hidden: boolean;
+}
+/**
+ * P13-11a: a dashboard layout change. `columns` is the grid width (8). `before` and `after` list
+ * every widget (hidden ones with `hidden: true`) in grid reading order; `changes` are in the
+ * order applied.
+ */
+export interface AssistantPreviewDashboardLayout {
+  columns: number;
+  before: AssistantPreviewDashboardCell[];
+  after: AssistantPreviewDashboardCell[];
+  changes: string[];
 }
 /** P13-7: the structured diff of one team member change. */
 export interface AssistantPreviewTeamChange {
@@ -299,7 +326,7 @@ export interface AssistantUsageRecord {
 
 const document = <R, V>(s: string) => parse(s) as TypedDocumentNode<R, V>;
 const action =
-  'id tool status previewHash expiresAt outcomeCode result preview { title effect risk notes confirmText layoutPlan fields { label value } email { templateKey draftRevision contentHash } teamChange { employee roleBefore roleAfter added removed unchanged ceilingEffect ceilingAdded ceilingRemoved ceilingAfter assistantAccess } }';
+  'id tool status previewHash expiresAt outcomeCode result preview { title effect risk notes confirmText layoutPlan fields { label value } email { templateKey draftRevision contentHash } teamChange { employee roleBefore roleAfter added removed unchanged ceilingEffect ceilingAdded ceilingRemoved ceilingAfter assistantAccess } dashboardLayout { columns before { id label column row width height hidden } after { id label column row width height hidden } changes } }';
 const message = `id seq role text createdAt toolName toolOutcome data action { ${action} }`;
 /** A turn may wait for the model provider; the backend bounds it well below this. */
 const turnTimeoutMs = 150_000;

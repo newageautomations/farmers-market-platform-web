@@ -500,6 +500,84 @@
   margin: 0;
   font-size: 14px;
 }
+/* P13-11a finance report: Download CSV (full report) under the result. */
+.assistant-finance-export {
+  display: grid;
+  gap: 8px;
+  margin-top: 10px;
+}
+/* P13-11a dashboard change: Before and After mini maps of the 8-column grid, then the change lines. */
+.assistant-dashboard-change {
+  display: grid;
+  gap: 10px;
+}
+.assistant-dashboard-maps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: 10px;
+}
+.assistant-dashboard-map {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  margin: 0;
+}
+.assistant-dashboard-map figcaption {
+  color: var(--brand-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+.assistant-dashboard-map .assistant-muted {
+  margin: 0;
+  font-size: 12px;
+}
+.assistant-dashboard-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--dashboard-columns, 8), minmax(0, 1fr));
+  grid-auto-rows: 22px;
+  gap: 3px;
+  margin: 0;
+  padding: 4px;
+  border: 1px solid var(--farmstand-border);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--brand-primary) 4%, var(--brand-surface));
+  list-style: none;
+}
+.assistant-dashboard-grid li {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  padding: 0 4px;
+  overflow: hidden;
+  border: 1px solid var(--farmstand-border);
+  border-radius: 4px;
+  background: var(--brand-surface);
+  color: var(--brand-foreground);
+  font-size: 10px;
+  line-height: 1.2;
+}
+.assistant-dashboard-grid li > span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.assistant-dashboard-grid li.is-changed {
+  border-color: var(--brand-primary);
+  background: color-mix(
+    in srgb,
+    var(--brand-primary) 16%,
+    var(--brand-surface)
+  );
+  font-weight: 600;
+}
+.assistant-dashboard-change h4 {
+  margin: 0 0 4px;
+  font-size: 14px;
+}
+.assistant-dashboard-changes {
+  margin: 0;
+  padding-left: 1.1em;
+}
 .assistant-sources {
   display: grid;
   gap: 4px;

@@ -75,6 +75,7 @@ export function AssistantWorkspace({
         >
           <ConversationView
             chat={chat}
+            financeConnection={connection}
             allowed={allowed}
             empty={
               <p>
