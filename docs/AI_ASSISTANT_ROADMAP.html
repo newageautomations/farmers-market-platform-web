@@ -1205,13 +1205,14 @@
       "p13Gap": {
         "priority": "D",
         "missing": "Owner acceptance of the handoff.",
-        "cause": "Not strictly device- or credential-bound.",
+        "cause": "Owner decision D41 (2026-12-11): the person does this on the native page.",
         "nativeService": "-",
         "risk": "-",
-        "prerequisite": "Owner acceptance as a listed exception.",
+        "prerequisite": "None: accepted.",
         "complexity": "n/a",
-        "batch": "Owner acceptance",
-        "ownerInput": true
+        "batch": "Accepted handoff by owner decision D41",
+        "ownerInput": false,
+        "decision": "D41"
       }
     },
     {
@@ -3573,17 +3574,18 @@
       "p13Outcome": "Partially implemented",
       "p13Engineering": "No automated execution test. Contract-level checks only (strict input, identity refusal, grant parity) in test:assistant-p07 for vendor.document.edit, vendor.document.share, vendor.document.revoke. Register parity: test:assistant-register.",
       "p13OwnerQA": "None recorded.",
-      "p13Note": "Delete a compliance document.",
+      "p13Note": "Owner decision D34 (2026-12-10): the Assistant must not delete compliance documents. Deletion stays on the Documents page and no deletion tool is to be built. Edit, share and revoke are unchanged.",
       "p13Gap": {
-        "priority": "C",
-        "missing": "Delete a compliance document.",
-        "cause": "Needs a durable boundary between committed revocation and encrypted storage cleanup.",
+        "priority": "D",
+        "missing": "Delete a compliance document (native only by owner decision D34).",
+        "cause": "Owner decision 2026-12-10 (D34): the Assistant must not delete compliance documents.",
         "nativeService": "complianceDocumentCommand DELETE",
         "risk": "R4",
-        "prerequisite": "Two-phase deletion with recoverable storage cleanup.",
-        "complexity": "High",
-        "batch": "P13-10 Files and deletion",
-        "ownerInput": false
+        "prerequisite": "None: not to be built. Only a new owner decision can reopen it.",
+        "complexity": "n/a",
+        "batch": "Native only by owner decision D34 (was P13-10 Files and deletion)",
+        "ownerInput": false,
+        "decision": "D34"
       }
     },
     {
@@ -4007,15 +4009,16 @@
       "p13OwnerQA": "Reported passed: vendor.order.refundsRead (P07.13)",
       "p13Note": "Provider-qualified refunds and recovery by native refund ID.",
       "p13Gap": {
-        "priority": "C",
+        "priority": "B",
         "missing": "Provider-qualified refunds and recovery by native refund ID.",
         "cause": "Fixtures use schema-v1 local payments; provider qualification open.",
         "nativeService": "RefundCoordinator",
         "risk": "R4",
-        "prerequisite": "Simulated provider recovery and qualification; D06 payment gates.",
+        "prerequisite": "Qualification against Stripe test mode with controlled-provider suites and owner sandbox QA (D39). Live activation stays behind the production payment gates.",
         "complexity": "High",
-        "batch": "P13-9 Provider integrations",
-        "ownerInput": false
+        "batch": "P13-9 Provider-qualified refunds",
+        "ownerInput": false,
+        "decision": "D39"
       }
     },
     {
@@ -4910,15 +4913,16 @@
       "p13OwnerQA": "None recorded.",
       "p13Note": "The Assistant guides the owner to the native dashboard layout.",
       "p13Gap": {
-        "priority": "D",
-        "missing": "Owner acceptance of the handoff.",
-        "cause": "Not strictly device- or credential-bound.",
+        "priority": "B",
+        "missing": "Change the dashboard layout, vendor and market manager (D41).",
+        "cause": "Approved by owner decision D41 (2026-12-11).",
         "nativeService": "-",
         "risk": "-",
-        "prerequisite": "Owner acceptance as a listed exception.",
+        "prerequisite": "A register row for the manager dashboard layout.",
         "complexity": "n/a",
-        "batch": "Owner acceptance",
-        "ownerInput": true
+        "batch": "P13-11 Files, dashboard layout and checklists",
+        "ownerInput": false,
+        "decision": "D41"
       }
     },
     {
@@ -6188,15 +6192,16 @@
       "p13OwnerQA": "Reported passed: market.rentals.read (P08 acceptance)",
       "p13Note": "Rental image upload.",
       "p13Gap": {
-        "priority": "C",
+        "priority": "B",
         "missing": "Rental image upload.",
-        "cause": "Needs user-selected file bytes.",
+        "cause": "Approved by owner decision D41 (2026-12-11).",
         "nativeService": "Rental upload",
         "risk": "R1",
-        "prerequisite": "Secure file handoff (accept as handoff).",
+        "prerequisite": "Sanitized upload; file bytes, names and metadata never reach the model as instructions.",
         "complexity": "Low",
-        "batch": "Owner acceptance",
-        "ownerInput": true
+        "batch": "P13-11 Files, dashboard layout and checklists",
+        "ownerInput": false,
+        "decision": "D41"
       }
     },
     {
@@ -6707,13 +6712,14 @@
       "p13Gap": {
         "priority": "D",
         "missing": "Vendor consent and creating a new pending relationship.",
-        "cause": "These belong to vendor authority.",
+        "cause": "Owner decision D38 (2026-12-11): managers cannot act for vendors through the Assistant, and the Assistant never reaches another account's data or controls.",
         "nativeService": "setMarketVendorMembership",
         "risk": "R3",
-        "prerequisite": "Owner acceptance that managers cannot act for vendors.",
+        "prerequisite": "None: accepted limit.",
         "complexity": "n/a",
-        "batch": "Owner acceptance",
-        "ownerInput": true
+        "batch": "Accepted limit by owner decision D38",
+        "ownerInput": false,
+        "decision": "D38"
       }
     },
     {
@@ -6811,13 +6817,14 @@
       "p13Gap": {
         "priority": "D",
         "missing": "Canonical vendor-side participation configuration.",
-        "cause": "Vendor authority.",
+        "cause": "Owner decision D38 (2026-12-11): managers cannot act for vendors through the Assistant, and the Assistant never reaches another account's data or controls.",
         "nativeService": "configureMarketParticipation",
         "risk": "R4",
-        "prerequisite": "Owner acceptance.",
+        "prerequisite": "None: accepted limit.",
         "complexity": "n/a",
-        "batch": "Owner acceptance",
-        "ownerInput": true
+        "batch": "Accepted limit by owner decision D38",
+        "ownerInput": false,
+        "decision": "D38"
       }
     },
     {
@@ -6883,13 +6890,14 @@
       "p13Gap": {
         "priority": "D",
         "missing": "Vendor-owned offering configuration, publication and restock.",
-        "cause": "Vendor authority.",
+        "cause": "Owner decision D38 (2026-12-11): managers cannot act for vendors through the Assistant, and the Assistant never reaches another account's data or controls.",
         "nativeService": "configureMarketOffering",
         "risk": "R3",
-        "prerequisite": "Owner acceptance.",
+        "prerequisite": "None: accepted limit.",
         "complexity": "n/a",
-        "batch": "Owner acceptance",
-        "ownerInput": true
+        "batch": "Accepted limit by owner decision D38",
+        "ownerInput": false,
+        "decision": "D38"
       }
     },
     {
@@ -7071,14 +7079,15 @@
       "p13Note": "Private contact details, responses and deletion.",
       "p13Gap": {
         "priority": "B",
-        "missing": "Private contact details, responses and deletion.",
-        "cause": "Privacy: contact details stay in the native inbox; replies are personal.",
+        "missing": "Sender name and contact details; reply drafting. Deletion stays native (D36).",
+        "cause": "Owner decision D36 (2026-12-11). The owner confirmed the sharing is lawful; senders tick a required checkbox and purchasers are told in the terms or privacy policy.",
         "nativeService": "Market contact submissions",
         "risk": "R2",
-        "prerequisite": "Owner decision on contact disclosure and reply drafting.",
+        "prerequisite": "Contact-form checkbox and the terms or privacy statement ship in the same batch.",
         "complexity": "Medium",
-        "batch": "Owner acceptance",
-        "ownerInput": true
+        "batch": "P13-12 Contact data",
+        "ownerInput": false,
+        "decision": "D36"
       }
     },
     {
@@ -7674,15 +7683,16 @@
       "p13OwnerQA": "Reported passed: account.inbox.read (P07.13); account.inbox.update (P07.13); account.inbox.purge (P07.13)",
       "p13Note": "Preparation and recap specialist interactions.",
       "p13Gap": {
-        "priority": "D",
+        "priority": "B",
         "missing": "Preparation and recap specialist interactions.",
-        "cause": "Specialist native interactions.",
+        "cause": "Approved by owner decision D41 (2026-12-11).",
         "nativeService": "Market Day services",
         "risk": "R1",
-        "prerequisite": "Owner acceptance.",
+        "prerequisite": "None.",
         "complexity": "n/a",
-        "batch": "Owner acceptance",
-        "ownerInput": true
+        "batch": "P13-11 Files, dashboard layout and checklists",
+        "ownerInput": false,
+        "decision": "D41"
       }
     },
     {
@@ -9122,15 +9132,16 @@
       "p13OwnerQA": "Reported passed: account.email.audience (P07.13); account.email.archiveSegment (P07.13); account.email.segmentCriteria, account.email.segmentPreview, account.email.saveSegment (P13-1 vendor checklist reported passed by the owner (2026-12-04; individual check outcomes were not itemized)). Market workspace: account.email.segmentCriteria, account.email.segmentPreview, account.email.saveSegment (P13-2 market checklist reported passed by the owner (2026-12-05; individual check outcomes were not itemized), check C).",
       "p13Note": "P13-2 (2026-12-05): all five audience contracts are shared. Market CUSTOMERS, VENDORS and EXTERNAL audiences with their native filters, purposes and source grants; DYNAMIC segment create/edit/archive for each; an edit keeps the saved audience. Remaining: individually selected (MANUAL) segments and consent withdrawal stay native pending the owner decision.",
       "p13Gap": {
-        "priority": "D",
-        "missing": "Individually selected (MANUAL) segments and consent withdrawal stay native (vendor and market).",
-        "cause": "MANUAL segments name individual contacts; consent withdrawal is personal.",
+        "priority": "B",
+        "missing": "Individually selected (MANUAL) segments, read and edit, and consent withdrawal. Granting or recording consent is never an Assistant tool (D36).",
+        "cause": "Owner decision D36 (2026-12-11). The owner confirmed the sharing is lawful; senders tick a required checkbox and purchasers are told in the terms or privacy policy.",
         "nativeService": "EmailAudienceService",
         "risk": "R4",
-        "prerequisite": "Owner decision on contact-level disclosure for MANUAL segments.",
+        "prerequisite": "The terms or privacy statement for purchasing customers ships in the same batch.",
         "complexity": "Medium",
-        "batch": "Owner acceptance",
-        "ownerInput": true
+        "batch": "P13-12 Contact data",
+        "ownerInput": false,
+        "decision": "D36"
       }
     },
     {
@@ -9138,8 +9149,8 @@
       "name": "View and manage email automations (create/edit/enable/disable/duplicate/archive)",
       "actor": "Shared",
       "targetPhase": "P07",
-      "status": "mapped",
-      "notes": "P13 (2026-12-04): Partially implemented. Consequential · confirm: explicit approval · Reusable backend op · complexity Medium · confidence Medium. Route: /vendor/email/automations, /market/email/automations. Gate: readOwnCommunications, manageOwnEmailAutomations, readOwnCommunications, manageOwnEmailAutomations. ManageOwnEmailAutomations; EmailAutomationOperation CREATE, EDIT, ENABLE, DISABLE, DUPLICATE, ARCHIVE. Inferred: enabling causes future automatic sends. P02: no assistant adapter. If plan-restricted, the shared create/enable service and scheduled dispatch must enforce the entitlement after downgrade before tool activation (S-18).",
+      "status": "implemented",
+      "notes": "P13-8c (2026-12-11): Implemented, awaiting specific owner QA. Consequential · confirm: explicit approval · Reusable backend op · complexity Medium · confidence Medium. Route: /vendor/email/automations, /market/email/automations. Gate: readOwnCommunications, manageOwnEmailAutomations, readOwnCommunications, manageOwnEmailAutomations. ManageOwnEmailAutomations; EmailAutomationOperation CREATE, EDIT, ENABLE, DISABLE, DUPLICATE, ARCHIVE. Inferred: enabling causes future automatic sends. P13-8c (2026-12-11, D35): nothing is plan-restricted; eight shared tools implemented, S-18 not needed.",
       "areaId": "shared-account",
       "entry": "action",
       "route": "/vendor/email/automations, /market/email/automations",
@@ -9218,28 +9229,24 @@
       "aiComplexity": "Medium",
       "confidence": "Medium",
       "p07Outcome": "Partially implemented",
-      "p07Note": "Read definitions and runtime status. Creating/enabling remains blocked on Q-07 and the S-18 service/dispatch checks if plan restrictions apply.",
+      "p07Note": "Read definitions and runtime status. Creating and enabling waited on Q-07 until owner decision D35 (2026-12-11); see p13Note.",
       "aiExecution": "tool",
       "toolNames": [
-        "account.email.automations"
+        "account.email.automations",
+        "account.email.automationOptions",
+        "account.email.automationSave",
+        "account.email.automationEditEnabled",
+        "account.email.automationDuplicate",
+        "account.email.automationEnable",
+        "account.email.automationDisable",
+        "account.email.automationArchive"
       ],
-      "riskClass": "R0",
-      "toolStatus": "adapter-implemented",
-      "p13Outcome": "Partially implemented",
-      "p13Engineering": "No automated execution test. Contract-level checks only (strict input, identity refusal, grant parity) in test:assistant-p07 for account.email.automations. Register parity: test:assistant-register.",
+      "riskClass": "R4",
+      "toolStatus": "security-tested",
+      "p13Outcome": "Implemented and verified",
+      "p13Engineering": "Executed in disposable-database suite test:assistant-p13-8c (10 sections: discovery in vendor and market, options, create, edit, stale version, enable with typed confirmation and replay, missing publish permission, edit of an enabled automation, disable and cancelled steps, duplicate, archive, the 20-enabled limit, foreign business, market-only trigger refused for a vendor, no address in model requests or previews, dry run equals the native command). Native regression: test:communications:email-automations. Contract checks in test:assistant-p07. Register parity: test:assistant-register.",
       "p13OwnerQA": "None recorded.",
-      "p13Note": "Create, edit, enable, disable, duplicate and archive automations.",
-      "p13Gap": {
-        "priority": "C",
-        "missing": "Create, edit, enable, disable, duplicate and archive automations; market workspace reads (contracts remain vendor-only).",
-        "cause": "Q-07 plan restrictions and S-18 dispatch enforcement are open.",
-        "nativeService": "ownEmailAutomationCommand",
-        "risk": "R3",
-        "prerequisite": "Q-07 decision and S-18 enforcement at create, enable and dispatch.",
-        "complexity": "High",
-        "batch": "P13-8 Automations (after Q-07)",
-        "ownerInput": true
-      }
+      "p13Note": "Owner QA A-H passed 2026-12-11. P13-8c (2026-12-11, owner decision D35): eight shared tools for vendor and market workspaces. Reads, trigger options, save (not enabled), edit of an enabled automation (R4, typed name), duplicate, enable (R4, typed name), disable (R3) and archive (R4, typed name). Previews come from a native dry run that shares its checks with the command. Recipients are named by definition label only. Owner QA pending."
     },
     {
       "id": "shared-account.email-templates",
@@ -9398,14 +9405,15 @@
       "p13Note": "P13-6b (2026-12-10, owner decisions): templates read, draft save (visual sections only; images only kept, never supplied), R4 publish (typed template name), R4 reset, campaign design create and archive are shared (vendor and market). The approval card shows the rendered email (sample data) in a sandboxed frame, bound to the exact settings, never to rendered HTML. HTML-mode templates are read-only for editing but may be published. Test send and image upload stay native.",
       "p13Gap": {
         "priority": "B",
-        "missing": "Business-wide design (theme, colours, fonts) and HTML-mode editing stay native by owner decision; test send (a communication) and image upload (a file) stay human.",
-        "cause": "Owner decision 2026-12-10 (visual sections only); test send and upload need the person.",
+        "missing": "Business-wide design (theme, colours, fonts) and HTML-mode editing, approved by D37; test send (a communication) and image upload (a file) stay human.",
+        "cause": "Owner decision D37 (2026-12-11) widened the scope beyond visual sections.",
         "nativeService": "EmailTemplateService",
         "risk": "R3",
-        "prerequisite": "Owner decision to widen the scope.",
+        "prerequisite": "None.",
         "complexity": "Medium",
-        "batch": "P13-6 Consequential email",
-        "ownerInput": true
+        "batch": "P13-6c Template design and HTML mode",
+        "ownerInput": false,
+        "decision": "D37"
       }
     },
     {
@@ -9835,15 +9843,16 @@
       "p13OwnerQA": "None recorded.",
       "p13Note": "CSV export download.",
       "p13Gap": {
-        "priority": "C",
+        "priority": "B",
         "missing": "CSV export download.",
-        "cause": "User-authorized file download.",
+        "cause": "Approved by owner decision D41 (2026-12-11).",
         "nativeService": "ownFinanceExport",
         "risk": "R0",
-        "prerequisite": "Secure file handoff (accept as handoff).",
+        "prerequisite": "User-triggered download; the file never passes through the model.",
         "complexity": "Low",
-        "batch": "Owner acceptance",
-        "ownerInput": true
+        "batch": "P13-11 Files, dashboard layout and checklists",
+        "ownerInput": false,
+        "decision": "D41"
       }
     },
     {
@@ -9878,13 +9887,14 @@
       "p13Gap": {
         "priority": "D",
         "missing": "Unified manager search.",
-        "cause": "No native unified search service exists.",
+        "cause": "Owner decision D41 (2026-12-11): the person does this on the native page.",
         "nativeService": "None",
         "risk": "R0",
-        "prerequisite": "A native search service first.",
+        "prerequisite": "None: accepted.",
         "complexity": "n/a",
-        "batch": "Owner acceptance",
-        "ownerInput": true
+        "batch": "Accepted handoff by owner decision D41",
+        "ownerInput": false,
+        "decision": "D41"
       }
     },
     {
@@ -10194,13 +10204,14 @@
       "p13Gap": {
         "priority": "C",
         "missing": "Billing profile, provider settings and payment configuration changes.",
-        "cause": "Owner-operated provider configuration.",
+        "cause": "Owner decision D41 (2026-12-11): the person does this on the native page.",
         "nativeService": "Billing services",
         "risk": "R3",
-        "prerequisite": "Provider configuration handoff (accept).",
+        "prerequisite": "None: accepted.",
         "complexity": "n/a",
-        "batch": "Owner acceptance",
-        "ownerInput": true
+        "batch": "Accepted handoff by owner decision D41",
+        "ownerInput": false,
+        "decision": "D41"
       }
     },
     {
@@ -10246,13 +10257,14 @@
       "p13Gap": {
         "priority": "C",
         "missing": "Connected-account OAuth and redirects.",
-        "cause": "External provider authorization.",
+        "cause": "Owner decision D41 (2026-12-11): the person does this on the native page.",
         "nativeService": "Payment account services",
         "risk": "R3",
-        "prerequisite": "Secure handoff (accept).",
+        "prerequisite": "None: accepted.",
         "complexity": "n/a",
-        "batch": "Owner acceptance",
-        "ownerInput": true
+        "batch": "Accepted handoff by owner decision D41",
+        "ownerInput": false,
+        "decision": "D41"
       }
     },
     {
@@ -10820,13 +10832,14 @@
       "p13Gap": {
         "priority": "D",
         "missing": "Owner acceptance of the handoff.",
-        "cause": "Not strictly device- or credential-bound.",
+        "cause": "Owner decision D41 (2026-12-11): the person does this on the native page.",
         "nativeService": "-",
         "risk": "-",
-        "prerequisite": "Owner acceptance as a listed exception.",
+        "prerequisite": "None: accepted.",
         "complexity": "n/a",
-        "batch": "Owner acceptance",
-        "ownerInput": true
+        "batch": "Accepted handoff by owner decision D41",
+        "ownerInput": false,
+        "decision": "D41"
       }
     },
     {
@@ -11055,6 +11068,46 @@
       "id": "D33",
       "status": "fixed",
       "statement": "Owner decision 2026-12-05: Farmerlane’s POS integrations are not sufficiently tested or production-ready. POS will not be included in the initial production launch, and all POS-specific AI capabilities must remain unavailable until the owner explicitly authorizes them. Applied in P13-4: the five vendor.pos.* contracts stay in source and in the register but are unavailable to discovery, preparation, approval and execution in every environment, with no configuration switch; the vendor system prompt says POS is unavailable. The seven POS register rows are Deferred by owner decision (not excluded and not owner-verified); P13-7 POS pricing and the POS parts of P13-9 stay deferred unless the owner reauthorizes them. Native POS pages and services are unchanged."
+    },
+    {
+      "id": "D34",
+      "status": "fixed",
+      "statement": "Owner decision 2026-12-10: the AI Assistant must not be able to delete a compliance document. Deletion (complianceDocumentCommand DELETE) stays on the native Documents page, and no Assistant tool for it is to be built. Batch P13-10 (compliance document deletion boundary) is cancelled. Row vendor-documents.document-manage stays Partially implemented with edit, share and revoke; its deletion gap is closed as native only. `npm run test:assistant-register` fails if any tool declares complianceDocumentCommand.DELETE. Only a new owner decision can reopen this."
+    },
+    {
+      "id": "D35",
+      "status": "fixed",
+      "statement": "Owner decision 2026-12-11 (resolves Q-07): no feature is plan-restricted today. Build every email automation tool (create, edit, enable, disable, duplicate, archive) for vendor and market workspaces. S-18 is not required. This supersedes the 2026-12-10 P13-6 choice that kept automations vendor-only. If plan restrictions are introduced later, they must be enforced natively at create, enable and dispatch before the tools rely on them."
+    },
+    {
+      "id": "D36",
+      "status": "fixed",
+      "statement": "Owner decision 2026-12-11, conditional. Website messages: the Assistant may see the sender name and contact details and may draft a reply; it must never delete messages. Email audience: the Assistant may read and edit individually selected (MANUAL) segments and see their contacts, and may withdraw a contact's consent; it must never grant or record consent. Conditions for seeing contact details: contact submissions carry a notice that the information is shared with third-party providers such as Anthropic, and the owner confirms the sharing is lawful. If it is not lawful, contact details are not exposed. Until the owner confirms, nothing that exposes contact details is built (see U-02 and S-12). The owner did not tie consent withdrawal to that condition, but it needs the contact to be identified, so it is planned with the same batch. Update 2026-12-11: the owner confirmed the sharing is lawful. Senders must tick a checkbox stating that third-party tools may see their information and that those providers have stated they will not share it; for purchasing customers the statement goes in the terms and conditions or privacy policy. All messages are treated alike (test data, production not started), the vendor storefront inbox gets the same treatment, and consent withdrawal stays in the same batch (P13-12)."
+    },
+    {
+      "id": "D37",
+      "status": "fixed",
+      "statement": "Owner decision 2026-12-11: the Assistant may edit the business-wide email design (theme, colours, fonts) and templates in HTML mode. This widens the 2026-12-10 visual-sections-only scope. Test sends and image upload stay with the person."
+    },
+    {
+      "id": "D38",
+      "status": "fixed",
+      "statement": "Owner decision 2026-12-11: managers cannot act for vendors through the Assistant. The Assistant must not be able to access another account's data or controls. The vendor-authority limits on manager-vendors.offerings-manager, participation-manager and vendor-membership are accepted and closed."
+    },
+    {
+      "id": "D39",
+      "status": "fixed",
+      "statement": "Owner decision 2026-12-11: vendor order refunds through the Assistant must work with Stripe test mode. Payments already run as they would in production, in the Stripe sandbox. Build and qualify provider-backed refunds and recovery now (P13-9). Live activation stays behind the production payment gates. POS refunds stay deferred (D33)."
+    },
+    {
+      "id": "D40",
+      "status": "fixed",
+      "statement": "Owner decision 2026-12-11: storefront website editing (P09) is authorized as its own later implementation step. Constraints: the Assistant edits only within the chosen theme and only what the vendor or manager can do through the website editor; it never edits product cards, the payment flow or themes themselves. Editing happens only through an assistant dedicated to the storefront editor. In the Assistant page or dock, a website edit request is refused with a prompt to use the website editor and a button linking to the Websites page."
+    },
+    {
+      "id": "D41",
+      "status": "fixed",
+      "statement": "Owner decision 2026-12-11 on handoffs. Stay with the person on the native page: QuickBooks connect, mapping and sync; Stripe connected-account setup; billing and payment configuration; time zone and palette preferences; unified search. To be built: finance CSV export download; rental image upload, with every upload sanitized and defended against prompt injection; dashboard layout for vendor and market manager; Market Day preparation and recap checklists. The nine exclusions labelled Requires owner review stay undecided: the owner deferred them because they need work outside the Assistant first."
     }
   ],
   "risks": [
@@ -12038,6 +12091,18 @@
     {
       "date": "2026-12-10",
       "change": "P13-7 passed owner QA (A to H: add, remove, Use Assistant, promotion and delegation ceiling, preset notes, stale approval, administrator limits, vendor workspace). Row shared-account.team-change is Implemented and verified."
+    },
+    {
+      "date": "2026-12-10",
+      "change": "Owner decision D34: the Assistant must not delete compliance documents. P13-10 is cancelled; row vendor-documents.document-manage keeps edit, share and revoke, and deletion stays native. No engineering batch remains that needs no owner input."
+    },
+    {
+      "date": "2026-12-11",
+      "change": "Owner decisions D35 to D41 recorded: automations unrestricted (Q-07 resolved, S-18 not needed); website-message contact details, reply drafts, MANUAL segments and consent withdrawal approved on condition of a public notice and the owner confirming legality; template design and HTML mode approved; managers never act for vendors; refunds to be qualified against Stripe test mode; P09 authorized as its own later phase with constraints; handoffs accepted or approved for building. The nine exclusions stay deferred. Plan: docs/AI_ASSISTANT_P13_NEXT_PLAN.md."
+    },
+    {
+      "date": "2026-12-11",
+      "change": "P13-8c email automations implemented (D35): eight shared tools on row shared-account.email-automations for vendor and market workspaces, with a native dry run (AutomationCommands.validate) behind every preview. Row is Implemented, awaiting specific owner QA. The plan was approved by the owner; legality for the contact-data batch (D36) confirmed by the owner."
     }
   ],
   "implementationLogPath": "farmers-market-platform-web/docs/AI_ASSISTANT_IMPLEMENTATION.md",
@@ -12727,7 +12792,8 @@
       "P13-7 (B) Custom team grants. POS coupon pricing review deferred by owner decision D33 until the owner reauthorizes POS.",
       "P13-8 (B) Frozen audience projection and atomic queued generation; automations after Q-07/S-18.",
       "P13-9 (C) Provider integrations: provider-qualified order refunds. POS catalog import, POS refund attestation and POS configuration deferred by owner decision D33 until the owner reauthorizes POS.",
-      "P13-10 (C) Compliance document deletion boundary.",
+      "P13-10 (C) Compliance document deletion boundary: cancelled by owner decision D34 (2026-12-10). The Assistant must not delete compliance documents.",
+      "After the 2026-12-11 owner decisions (D35 to D41), the order is: P13-8c automations; P13-6c template design and HTML mode; P13-11 finance export download, rental image upload, dashboard layout and Market Day checklists; P13-9 refunds against Stripe test mode; P13-12 contact data (gated on the D36 conditions); then P09 storefront editing as its own phase (D40). See docs/AI_ASSISTANT_P13_NEXT_PLAN.md.",
       "Owner acceptance (D): explicit exclusions, borderline handoffs, vendor-authority limits and P09 rows."
     ],
     "releaseRestrictions": "P09 storefront editing is deferred by owner decision. P12 release gates remain open. No production AI billing, live provider deployment or external pilot. POS AI capabilities are deferred by owner decision D33. Full parity is not claimed.",

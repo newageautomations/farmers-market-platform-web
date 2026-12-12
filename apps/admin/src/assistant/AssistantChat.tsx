@@ -39,6 +39,7 @@ import {
 } from './ActionPreview';
 import { AssistantStatus, type AssistantStatusProps } from './AssistantStatus';
 import { EffortDropdown } from './EffortSlider';
+import { FormattedText } from './formatted-text';
 import { InvoiceResults, invoiceResults } from './InvoiceResults';
 import { ResultTable, resultTable } from './ResultTable';
 import { guidanceSources } from './links';
@@ -894,6 +895,14 @@ const toolLabels: Record<string, string> = {
   'account.workspaces.read': 'Workspaces',
   'account.inbox.read': 'Inbox',
   'account.emailCredits.read': 'Email credits',
+  'account.email.automations': 'Automations',
+  'account.email.automationOptions': 'Automation options',
+  'account.email.automationSave': 'Automation draft',
+  'account.email.automationEditEnabled': 'Live automation change',
+  'account.email.automationDuplicate': 'Duplicate automation',
+  'account.email.automationEnable': 'Enable automation',
+  'account.email.automationDisable': 'Disable automation',
+  'account.email.automationArchive': 'Archive automation',
   'account.team.read': 'Team',
   'account.team.invite': 'Team invitation',
   'account.team.setPreset': 'Team access',
@@ -1016,8 +1025,10 @@ function Meta({ who, at }: { who: string; at: string }) {
 }
 
 /**
- * Plain text revealed word by word on the client (never markup). The growing copy is hidden
- * from assistive technology and the full text is present once, so the reply is announced once.
+ * Reply text revealed word by word on the client, with light formatting from FormattedText
+ * (React elements, never HTML). The reveal shows the parsed reply up to a source offset, so
+ * partly revealed markers never flash. The growing copy is hidden from assistive technology
+ * and the full text is present once, so the reply is announced once.
  * Progress follows elapsed time, so any reply finishes within about four seconds even when
  * timers are throttled.
  */
@@ -1059,13 +1070,20 @@ function RevealedText({
     if (active) callbacks.current.onGrow();
   }, [active, length]);
   return (
-    <p className="assistant-text">
-      <span aria-hidden="true">
-        {active ? text.slice(0, length) : text}
-        {active && <span className="assistant-caret" />}
-      </span>
-      <span className="sr-only">{text}</span>
-    </p>
+    <div className="assistant-text assistant-formatted">
+      <div aria-hidden="true">
+        <FormattedText
+          text={text}
+          limit={active ? length : undefined}
+          caret={
+            active ? <span key="caret" className="assistant-caret" /> : null
+          }
+        />
+      </div>
+      <div className="sr-only">
+        <FormattedText text={text} />
+      </div>
+    </div>
   );
 }
 
@@ -1198,7 +1216,9 @@ function Message({
                 onGrow={onGrow}
               />
             ) : (
-              <p className="assistant-text">{message.text}</p>
+              <div className="assistant-text assistant-formatted">
+                <FormattedText text={message.text} />
+              </div>
             )}
             {reveal !== 'active' && (
               <Sources data={message.data} allowed={allowed} />

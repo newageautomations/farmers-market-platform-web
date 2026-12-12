@@ -14,6 +14,8 @@ import {
 import {
   TeamChangeFacts,
   teamChangeOf,
+  automationsPage,
+  automationTool,
   teamPage,
   teamTool,
 } from './team-change';
@@ -176,7 +178,14 @@ export function ActionPreview({
   const closed = unchecked ? null : outcome(action);
   const product = draftProduct(action);
   const teamChange = teamChangeOf(action);
-  const team = teamTool(action.tool) ? teamPage() : null;
+  const teamTo = teamTool(action.tool) ? teamPage() : null;
+  const automationsTo = automationTool(action.tool) ? automationsPage() : null;
+  // The native page of a team or automation action, in the workspace this chat is shown in.
+  const page = teamTo
+    ? { to: teamTo, label: 'Open Team' }
+    : automationsTo
+      ? { to: automationsTo, label: 'Open Automations' }
+      : null;
   // Only while this session can still approve it: decided, expired or consumed actions never load.
   const email =
     preview.email && open && !!action.previewHash && !unchecked
@@ -244,8 +253,8 @@ export function ActionPreview({
               </RouteLink>
             ) : action.tool === 'vendor.product.createDraft' ? (
               <RouteLink to="/vendor/products">Open Products</RouteLink>
-            ) : team ? (
-              <RouteLink to={team}>Open Team</RouteLink>
+            ) : page ? (
+              <RouteLink to={page.to}>{page.label}</RouteLink>
             ) : null}
             <FarmstandButton
               variant="primary"
@@ -344,9 +353,9 @@ export function ActionPreview({
           </RouteLink>
         </div>
       )}
-      {action.status === 'succeeded' && team && (
+      {action.status === 'succeeded' && page && (
         <div className="assistant-link-row">
-          <RouteLink to={team}>Open Team</RouteLink>
+          <RouteLink to={page.to}>{page.label}</RouteLink>
         </div>
       )}
       {product && (
