@@ -83,7 +83,7 @@
   "roadmapId": "farmerlane-ai-assistant-roadmap",
   "schemaVersion": "1.0",
   "edition": "1.1",
-  "lastUpdated": "2026-12-10",
+  "lastUpdated": "2026-12-12",
   "title": "Farmerlane AI Assistant — Implementation Roadmap",
   "canonicalStorage": "Single version-controlled HTML file. Download an updated HTML after each browser editing session and replace/commit the canonical repository file. Browser edits are not auto-saved.",
   "recommendedRepoPath": "farmers-market-platform-web/docs/AI_ASSISTANT_ROADMAP.html",
@@ -3418,6 +3418,55 @@
       "p13Note": "The vendor pays the booth invoice through the existing provider payment screen."
     },
     {
+      "id": "vendor-apps.booth-invoices-read",
+      "name": "View own booth invoices, payments and refund status",
+      "actor": "Vendor",
+      "targetPhase": "P13",
+      "status": "verified",
+      "notes": "P13-9 (2026-12-12, owner decision): read-only Assistant view of the vendor's own booth invoices. Read-only · confirm: none · Reusable backend op · complexity Low · confidence Medium. Route: /vendor/booths. Gate: readOwnVendorIdentity (assignments), Authenticated with businessAuthority (invoice detail).",
+      "areaId": "vendor-apps",
+      "entry": "action",
+      "route": "/vendor/booths",
+      "detail": "Lists invoices through ownVendorBoothAssignments and reads each through ownBoothInvoice (StripeInvoiceService.detail). Drafts excluded. Allowlisted fields only: no actor ids, provider references, card details, private notes or the manager's refund reason.",
+      "operations": [
+        {
+          "name": "ownVendorBoothAssignments",
+          "kind": "Query",
+          "api": "admin",
+          "gate": "readOwnVendorIdentity",
+          "owner": "MarketOperationsAdminResolver plugins/market-operations/api.ts",
+          "clientRefs": [
+            "packages/api/src/market-operations.ts"
+          ]
+        },
+        {
+          "name": "ownBoothInvoice",
+          "kind": "Query",
+          "api": "admin",
+          "gate": "Authenticated",
+          "owner": "PaymentsAdminResolver plugins/payments/api.ts",
+          "clientRefs": [
+            "packages/api/src/booth-invoice.ts"
+          ]
+        }
+      ],
+      "effect": "read-only",
+      "confirmation": "none",
+      "integrationClass": "reusable-backend",
+      "aiComplexity": "Low",
+      "confidence": "Medium",
+      "aiExecution": "tool",
+      "toolNames": [
+        "vendor.boothInvoices.read"
+      ],
+      "riskClass": "R0",
+      "toolStatus": "owner-verified",
+      "p13Outcome": "Implemented and verified",
+      "p13Engineering": "Executed in disposable-database suite test:assistant-p13-9 (own invoices only, foreign vendor and market refused, pending and review refunds shown, no provider references, actor fields or refund reason, no provider calls). Register parity: test:assistant-register.",
+      "p13OwnerQA": "Reported passed: vendor.boothInvoices.read (P13-9 F, 2026-12-12)",
+      "p13Note": "Shows refunds that are still in progress or under review, unlike the native vendor invoice page, which lists completed refunds only (deliberate). Owner sandbox QA passed 2026-12-12."
+    },
+    {
       "id": "vendor-documents.documents-read",
       "name": "View compliance summary, requirements and uploaded documents",
       "actor": "Vendor",
@@ -3936,7 +3985,7 @@
       "name": "Preview and request a refund of an original paid unit; retry a failed refund",
       "actor": "Vendor",
       "targetPhase": "P07",
-      "status": "mapped",
+      "status": "verified",
       "notes": "P13 (2026-12-04): Partially implemented. Consequential · confirm: explicit approval · Reusable backend op · complexity High · confidence Medium. Route: /vendor/orders/:id (refunds). Gate: requestOwnVendorRefund, readOwnVendorFinance. RequestOwnVendorRefund; moves money through Stripe. Preview exists; ownPaidPortion/retry have no client reference found. FinancialAdminResolver is exempted from the interceptor transaction.",
       "areaId": "vendor-orders",
       "entry": "action",
@@ -4000,26 +4049,15 @@
       "aiExecution": "tool",
       "toolNames": [
         "vendor.order.refundsRead",
-        "vendor.order.refund"
+        "vendor.order.refund",
+        "vendor.order.refundRetry"
       ],
       "riskClass": "R4",
-      "toolStatus": "adapter-implemented",
-      "p13Outcome": "Partially implemented",
-      "p13Engineering": "Executed in disposable-database suites test:assistant-p07 for vendor.order.refund. Contract-level checks only (strict input, identity refusal, grant parity) in test:assistant-p07 for vendor.order.refundsRead. Register parity: test:assistant-register.",
-      "p13OwnerQA": "Reported passed: vendor.order.refundsRead (P07.13)",
-      "p13Note": "Provider-qualified refunds and recovery by native refund ID.",
-      "p13Gap": {
-        "priority": "B",
-        "missing": "Provider-qualified refunds and recovery by native refund ID.",
-        "cause": "Fixtures use schema-v1 local payments; provider qualification open.",
-        "nativeService": "RefundCoordinator",
-        "risk": "R4",
-        "prerequisite": "Qualification against Stripe test mode with controlled-provider suites and owner sandbox QA (D39). Live activation stays behind the production payment gates.",
-        "complexity": "High",
-        "batch": "P13-9 Provider-qualified refunds",
-        "ownerInput": false,
-        "decision": "D39"
-      }
+      "toolStatus": "owner-verified",
+      "p13Outcome": "Implemented and verified",
+      "p13Engineering": "Executed in disposable-database suite test:assistant-p13-9 against the real RefundCoordinator through the controlled Stripe checkout transport: success and replay, decline (needs review), timeout then worker recovery then sweep, pending refund blocks a second, check now by the requester, check now refused for another member, a completed refund and a foreign order. Earlier: test:assistant-p07. Register parity: test:assistant-register.",
+      "p13OwnerQA": "Reported passed: vendor.order.refundsRead (P07.13); vendor.order.refund, vendor.order.refundRetry (P13-9 A1-A4, B, 2026-12-12)",
+      "p13Note": "P13-9 (2026-12-12, D39): refunds are qualified against the controlled Stripe transport. A refund the provider has not finished reads as pending (REFUND_PENDING) and the every-minute Assistant sweep settles the card from the native record without calling Stripe. vendor.order.refundsRead v2 adds progress, plain-words reconciliation, fee state and a checkable flag. New R3 vendor.order.refundRetry (\"Check refund now\") resumes the requester's own pending refund; the owner decides after QA whether it is redundant with worker recovery. Owner sandbox QA passed 2026-12-12. QA step B found a native gap (a refund Stripe fails after first reporting success stays settled); logged in the API backlog, outside the Assistant."
     },
     {
       "id": "vendor-orders.customers-read",
@@ -5346,7 +5384,7 @@
       "integrationClass": "frontend-redirect-or-file",
       "aiComplexity": "Low",
       "confidence": "Medium",
-            "aiExecution": "tool",
+      "aiExecution": "tool",
       "toolNames": [
         "market.dashboard.read",
         "market.dashboard.save"
@@ -7176,7 +7214,7 @@
       "p13Outcome": "Implemented and verified",
       "p13Engineering": "Executed in disposable-database suites test:assistant-p07, test:assistant-p08, test:assistant-security, test:assistant-pilot, test:assistant-runtime, test:assistant-knowledge. All listed tools also pass the contract-level checks. Register parity: test:assistant-register.",
       "p13OwnerQA": "Reported passed: market.invoices.list (P07.13, P08 acceptance, P12 QA); market.invoice.read (P08 acceptance, P12 QA)",
-      "p13Note": "Every listed tool appears in a passed owner checklist."
+      "p13Note": "Every listed tool appears in a passed owner checklist. P13-9 (2026-12-12): market.invoice.read v2 adds overchargedMinor (amount overcharged for removed items); the version change is covered by test:assistant-p13-9."
     },
     {
       "id": "manager-invoices.invoice-issue",
@@ -7334,9 +7372,9 @@
       "riskClass": "R4",
       "toolStatus": "owner-verified",
       "p13Outcome": "Implemented and verified",
-      "p13Engineering": "Executed in disposable-database suites test:assistant-p08. All listed tools also pass the contract-level checks. Register parity: test:assistant-register.",
-      "p13OwnerQA": "Reported passed: market.invoice.refund (P08 acceptance)",
-      "p13Note": "Every listed tool appears in a passed owner checklist."
+      "p13Engineering": "Executed in disposable-database suites test:assistant-p13-9 (real invoice refund services through the controlled Stripe invoice transport: card refund, fee leg pending then sweep, offline refund, REVIEW stays uncertain, resolveOvercharge refused and completed) and test:assistant-p08. Saved-card off-session refunds share the same native path; covered natively in test/market-operations/chargeable-units.ts and by owner QA on the persistent test database. Register parity: test:assistant-register.",
+      "p13OwnerQA": "Reported passed: market.invoice.refund (P08 acceptance, cash refund only). Stripe and saved-card refunds and Refund removed items: Owner sandbox QA pending (P13-9 plan section 5).; market.invoice.refund with on-page, saved-card and Refund removed items (P13-9 C-E, 2026-12-12)",
+      "p13Note": "P13-9 (2026-12-12): market.invoice.refund v2 adds resolveOvercharge (\"Refund removed items\"), which lowers the invoice total once the refund completes so the invoice stays settled. Pending provider refunds read as pending and settle through the sweep. Refunds stuck in REVIEW stay frozen (native issue deferred by the owner, shared backlog). Owner sandbox QA passed 2026-12-12."
     },
     {
       "id": "manager-invoices.invoice-reminders",
@@ -12142,6 +12180,10 @@
     {
       "date": "2026-12-11",
       "change": "P13-11b implemented (D41): rental pictures are attached on the approval card (never through the model) and go through a hardened private intake (signature, ClamAV, metadata-free JPEG, encrypted until approval); the model never receives the picture or its id. New market.rental.image; market.rental.save takes a picture so one card covers one rental; market.rentals.read returns hasImage instead of picture URLs. Native SAVE_RENTAL now validates picture keys and drops unknown keys. Shared attach control for the card and the layout designer. Owner QA A-J and K-O passed 2026-12-12."
+    },
+    {
+      "date": "2026-12-12",
+      "change": "P13-9 implemented (D39): vendor order and booth invoice refunds qualified against controlled Stripe transports (test:assistant-p13-9). Pending provider refunds read as pending (REFUND_PENDING, view status refund_pending) and the every-minute sweep settles the card from the native record without calling Stripe. New R3 vendor.order.refundRetry (Check refund now), vendor.order.refundsRead v2, market.invoice.read v2 (overcharged amount), market.invoice.refund v2 (resolveOvercharge, Refund removed items), new R0 vendor.boothInvoices.read (row vendor-apps.booth-invoices-read). Owner decisions 2026-12-12: Assistant saved-card collection deferred to a later batch; booth invoice refunds stuck in REVIEW deferred as a native issue (shared backlog). Owner sandbox QA pending."
     }
   ],
   "implementationLogPath": "farmers-market-platform-web/docs/AI_ASSISTANT_IMPLEMENTATION.md",
@@ -12834,6 +12876,7 @@
       "P13-10 (C) Compliance document deletion boundary: cancelled by owner decision D34 (2026-12-10). The Assistant must not delete compliance documents.",
       "After the 2026-12-11 owner decisions (D35 to D41), the order is: P13-8c automations; P13-6c template design and HTML mode; P13-11 finance export download, rental image upload, dashboard layout and Market Day checklists; P13-9 refunds against Stripe test mode; P13-12 contact data (gated on the D36 conditions); then P09 storefront editing as its own phase (D40). See docs/AI_ASSISTANT_P13_NEXT_PLAN.md.",
       "P13-8c automations: done and merged 2026-12-11 (owner QA A-H passed). P13-6c email design and HTML mode: done and merged 2026-12-11 (owner QA A-F passed). P13-11a finance CSV button, dashboard layout and manager Market Day preparation: implemented 2026-12-11, owner QA A-H passed. P13-11b rental image upload: implemented 2026-12-11, owner QA A-J and K-O passed 2026-12-12.",
+      "P13-9 refunds against Stripe test mode: implemented 2026-12-12, owner sandbox QA pending (web docs/AI_ASSISTANT_P13_9_PLAN.md). Marked for later by the owner 2026-12-12: Assistant collection from saved vendor cards (individual, bulk, scheduled, expense approvals), its own batch with an approval-charge design; and booth invoice refunds stuck in REVIEW, a native payments issue logged in the shared backlog.",
       "Owner acceptance (D): explicit exclusions, borderline handoffs, vendor-authority limits and P09 rows."
     ],
     "releaseRestrictions": "P09 storefront editing is deferred by owner decision. P12 release gates remain open. No production AI billing, live provider deployment or external pilot. POS AI capabilities are deferred by owner decision D33. Full parity is not claimed.",

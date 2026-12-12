@@ -43,6 +43,8 @@ const states: Record<
   pending: { label: 'Waiting for approval', tone: 'info' },
   executing: { label: 'Processing', tone: 'info' },
   queued: { label: 'Queued', tone: 'info' },
+  // P13-9: an approved provider refund that the payment provider has not finished yet; it settles on its own.
+  refund_pending: { label: 'Refund pending', tone: 'info' },
   uncertain: { label: 'Needs reconciliation', tone: 'warning' },
   expired: { label: 'Expired', tone: 'neutral' },
   succeeded: { label: 'Approved', tone: 'success' },
@@ -228,7 +230,7 @@ export function ActionPreview({
       confirmText.normalize('NFKC').trim().toLowerCase();
   const headline =
     !plan &&
-    action.status === 'succeeded' &&
+    (action.status === 'succeeded' || action.status === 'refund_pending') &&
     typeof action.result?.headline === 'string'
       ? action.result.headline
       : null;
@@ -291,6 +293,31 @@ export function ActionPreview({
             ) : null}
             <FarmstandButton
               variant="primary"
+              loading={deciding === action.id}
+              disabled={!!deciding}
+              onClick={() => onCheck(action)}
+            >
+              Check status
+            </FarmstandButton>
+          </div>
+        </>
+      )}
+      {action.status === 'refund_pending' && !unchecked && (
+        <>
+          <Alert severity="info">
+            The payment provider has not finished this refund yet. It completes
+            on its own; use Check status to see the latest result.
+          </Alert>
+          <div className="assistant-action-buttons">
+            {invoice ? (
+              <RouteLink to="/market/finances/invoices">
+                Open Booth invoices
+              </RouteLink>
+            ) : action.tool.startsWith('vendor.order.') ? (
+              <RouteLink to="/vendor/orders">Open Orders</RouteLink>
+            ) : null}
+            <FarmstandButton
+              variant="secondary"
               loading={deciding === action.id}
               disabled={!!deciding}
               onClick={() => onCheck(action)}
