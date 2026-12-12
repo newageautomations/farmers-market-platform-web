@@ -279,9 +279,59 @@
 }
 .assistant-text {
   margin: 0;
-  /* Plain text: line breaks kept, nothing interpreted as markup. */
+  /* Line breaks kept. Assistant replies add light formatting (formatted-text.tsx) as React
+     elements; nothing is ever interpreted as HTML. */
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+/* Formatted assistant replies: paragraphs, bold headings and lists sized for the bubble.
+   The transcript list sets list-style: none, which lists inherit, so set markers here. */
+.assistant-formatted :is(p, ul, ol) {
+  margin: 0;
+}
+.assistant-formatted :is(p, ul, ol) + :is(p, ul, ol) {
+  margin-top: 0.65em;
+}
+.assistant-formatted :is(ul, ol) {
+  padding-left: 1.4em;
+}
+.assistant-formatted ul {
+  list-style: disc outside;
+}
+.assistant-formatted ul ul {
+  list-style-type: circle;
+}
+.assistant-formatted ul ul ul {
+  list-style-type: square;
+}
+.assistant-formatted ol {
+  list-style: decimal outside;
+}
+.assistant-formatted li {
+  display: list-item;
+  margin: 0;
+  padding: 0;
+}
+.assistant-formatted li + li,
+.assistant-formatted li > :is(ul, ol) {
+  margin-top: 0.25em;
+}
+.assistant-formatted li::marker {
+  color: var(--brand-muted);
+}
+.assistant-formatted-heading strong {
+  font-weight: 700;
+}
+.assistant-formatted code {
+  padding: 0.05em 0.35em;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--brand-muted) 12%, transparent);
+  font:
+    0.9em ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    Consolas,
+    monospace;
 }
 /* A revealed reply keeps a screen-reader copy beside the visible text; copy only one. */
 .assistant-text > .sr-only {

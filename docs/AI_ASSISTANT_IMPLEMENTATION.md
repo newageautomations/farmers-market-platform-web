@@ -687,7 +687,7 @@ Handoff rule: the manual UI action remains the authority. A tool is a thin adapt
 | U-04 | ~~Whether manual occurrence creation triggers auto-assignment and draft invoices~~ | Resolved in P01 (C4): it does on non-private markets; classed R3. Whether the booth-placement step itself emails vendors (`market.booth.assigned` events) was not traced — P08 |
 | U-05 | ~~Where `assistant.access` and `assistant.credits` are registered and bound~~ | **Resolved in P01 finalization (F2):** neither is registered anywhere. `vendure-config.ts:207-221` registers only the email-credit feature and passes no `bindings`; bindings appear only in test fixtures. P02 registers and binds `assistant.access`; until then the gate denies |
 | Q-06 | Data definition of a "qualifying paid subscription" (P01.F7) | Resolved in P02. Require a trusted Paid plan version and an active subscription admitted by billing policy (P01.F7) |
-| Q-07 | Which features are meant to be plan-restricted (email automations, analytics, POS connections, others)? | No automation tool. A tool touching a feature that has a declared gateway boundary stays blocked while that boundary is unbound |
+| Q-07 | ~~Which features are meant to be plan-restricted (email automations, analytics, POS connections, others)?~~ **Resolved by the owner 2026-12-11 (D35): none. Automation tools are to be built; S-18 is not needed.** | No automation tool. A tool touching a feature that has a declared gateway boundary stays blocked while that boundary is unbound |
 
 ## P01.16 Risks added in P01, work performed and verification
 
@@ -882,6 +882,8 @@ In all three, `null`, an unbound boundary, a throw, `UNKNOWN`, `UNCONFIGURED`, `
 
   Until then no automation tool is built.
 
+  **Superseded 2026-12-11 (D35):** the owner confirmed nothing is plan-restricted, so automation tools are to be built for both workspaces and S-18 is not needed. If a plan restriction is introduced later, it must be enforced natively first.
+
 ## P01.F7 Free tier and overrides (D25)
 
 The gate requires two independent checks, regardless of role:
@@ -1056,7 +1058,7 @@ P02 builds everything listed in P01.17, plus the following. Nothing in this sect
 | --- | --- | --- |
 | Q-06 | Resolved by the P02 owner clarification in P01.F7 | A missing plan-version classification denies access |
 | Q-04 | Which plan versions enable `assistant.access` | Every turn |
-| Q-07 | Which features are plan-restricted | Tools for those features |
+| Q-07 | Resolved 2026-12-11 (D35): no feature is plan-restricted | Nothing |
 | Q-02 / D09 | SuperAdmin and mobile scope | Remains denied, out of v1 |
 | Q-05 | Approval batching | Default: one approval per action |
 | U-01 / U-02 | Provider auth mode and retention | Any production key (S-12) |
@@ -2488,6 +2490,7 @@ Automatically verified rows still need owner QA. A partial row names its remaini
 | `shared-account.team-read` | Implemented and awaiting owner QA | Read vendor team, delegation presets and invitation status. No invitation tokens or private contact lists are returned. |
 | `shared-account.team-invite` | Implemented and automatically verified | One invitation with typed recipient email and exact preset. Current native delegation rules apply. A single approval commits the invitation once. The existing worker sends it, and the recipient accepts personally. |
 | `shared-account.team-invite-manage` | Unresolved execution blocker | EmployeeInvitationsService.update and deliverPending share the invitation delivery fence. Add a fence-first approval and authority revalidation hook before team/membership locks. Race-test native active delivery against both resend and cancel. |
+| `shared-account.email-automations` | Passed 2026-12-11: all eight automation tools (P13-8c checks A to H). |
 | `shared-account.team-change` | Implemented and verified | P13-7: custom grants (`account.team.setGrants`) and owner-only delegation ceilings (`account.team.setCeiling`) with a grouped team-change card; presets and revocation as before. |
 | `shared-account.employee-accept` | Secure human-operated handoff | Invitee token flow. |
 | `shared-account.notifications-inbox` | Implemented and automatically verified | Read, mark, star, trash and restore vendor notifications. Permanent deletion requires one typed notification number and reuses the native Trash-only tombstone and recipient checks. |
@@ -3473,7 +3476,7 @@ The Assistant records in `vendure_demo_market_ops` (read-only query) show that p
 Two findings from these runs:
 
 - **Archived layout not found (fixed).** Asked to publish layout 66 while it was archived, the model searched only the active list and first said it did not exist. The ordinary list now names archived layouts (see above). The model then prepared a separate restore, and publication followed only after its own approval, as designed.
-- **AI credit or input limit (open).** The publish turn and the retire turn ended with "This request reached the AI credit or input limit" (run outcome `CREDIT_LIMIT`). In both turns the action had already been prepared and was approved normally. The per-call input bound counts request bytes (`AnthropicProvider.inputBound`) and is capped at 128,000 (`maxProviderInput`). Outside layout-design mode a market owner's request carries every allowed market tool. Its first call was bounded at 106–108k in market 59 on 2026-12-05, against at most 87k on 2026-12-04. The P13-3 tools add about 6.4 KB of that. Each tool round adds 6–9k, so a turn's fourth model call is refused. Check F (list read, layout read, refused retire, explanation) needs four calls and may end with this notice instead of the explanation. The fix belongs to the credit and tool-selection design (P12 release gates), not to P13-3. The credit bound was not changed here.
+- **AI credit or input limit (fix built 2026-12-11, awaiting owner QA: on-demand tool loading and a 256,000-byte cap, see `AI_ASSISTANT_P13_NEXT_PLAN.md` section 2a; the text below is the original finding).** The publish turn and the retire turn ended with "This request reached the AI credit or input limit" (run outcome `CREDIT_LIMIT`). In both turns the action had already been prepared and was approved normally. The per-call input bound counts request bytes (`AnthropicProvider.inputBound`) and is capped at 128,000 (`maxProviderInput`). Outside layout-design mode a market owner's request carries every allowed market tool. Its first call was bounded at 106–108k in market 59 on 2026-12-05, against at most 87k on 2026-12-04. The P13-3 tools add about 6.4 KB of that. Each tool round adds 6–9k, so a turn's fourth model call is refused. Check F (list read, layout read, refused retire, explanation) needs four calls and may end with this notice instead of the explanation. The fix belongs to the credit and tool-selection design (P12 release gates), not to P13-3. The credit bound was not changed here.
 
 Fixture state for the remaining checks: D and F can run as written. A, C and E have consumed their records (layout 66 is now a favourite and published, booth 410 is retired). Re-running them needs new dedicated records. The seeding command finds records by fixed name or generation key and leaves them as they are, so it does not recreate them.
 
@@ -4153,6 +4156,95 @@ The owner reported every check passed: A to H, plus the card's look in the redes
 - Grant and role changes still send the employee no notification (native bug, backlog).
 - The card's look in the 360px dock and its label/value alignment were not browser-checked.
 
+## Tenth batch (P13-8c): email automations
+
+Implemented 2026-12-11 on branch `ai-assistant/p13-8c-automations` in both repositories, cut from `main` after P13-7. Plan and contract: [AI_ASSISTANT_P13_NEXT_PLAN.md](AI_ASSISTANT_P13_NEXT_PLAN.md) section 2 (approved by the owner 2026-12-11). Owner decision D35 resolved Q-07: nothing is plan-restricted, so S-18 was not needed. P13 stays in progress, P09 is authorized as its own later phase (D40), and the P12 release gates stay open. Full parity is not claimed.
+
+### What changed
+
+All eight tools are shared (vendor and market) on row `shared-account.email-automations`. The native `ownEmailAutomationCommand` stays the only writer. Writes need `ManageOwnEmailAutomations`.
+
+| Tool | Risk | Behaviour |
+| --- | --- | --- |
+| `account.email.automations` (version 2, now shared) | R0 | List with search and status filter, or one automation with its configuration, status, version and blocked reason. |
+| `account.email.automationOptions` (new) | R0 | Triggers this business may use; for one trigger, its fields, conditions, recipient options, emails and timing rules. Needs `ManageOwnEmailAutomations`. |
+| `account.email.automationSave` (new) | R2 | Create a disabled automation, or edit one that is not enabled. Refuses an enabled automation and points to the next tool. An omitted name or description keeps the stored one. |
+| `account.email.automationEditEnabled` (new) | R4 | Edit an enabled automation. The typed confirmation is the stored name. The card says the change goes live at once and how many planned steps are cancelled. |
+| `account.email.automationDuplicate` (new) | R2 | A disabled copy named "… (copy)". |
+| `account.email.automationEnable` (new) | R4 | The typed confirmation is the name. The card states the trigger, recipient group, each email with its timing, and that emails are then sent automatically without further approval. |
+| `account.email.automationDisable` (new) | R3 | The card states how many planned steps are cancelled. |
+| `account.email.automationArchive` (new) | R4 | The typed confirmation is the name. The card says it cannot be restored through the Assistant. |
+
+- **Native dry run.** `AutomationCommands.validate` and `change` share one private `check` (`src/plugins/communications/automations/commands.ts`), so a preview and the save cannot drift. The dry run takes no locks and writes nothing.
+- **One native change.** The source-field check on publish (`validateSourceFields`) now runs before anything is written instead of after the save. It is still the last check and returns the same error code.
+- **Approval binding.** Each write binds the automation's version, a fingerprint of the validated configuration, the enabled count and the planned-step count. A native change, another enable or disable, or a worker tick that adds planned steps makes a pending approval stale.
+- **Privacy.** Recipients are named by definition label only, for example "Order customer (transactional)". No address or customer name reaches the model or a card.
+- **Web.** Readable badge labels for the eight tools and an "Open Automations" link on their cards (`apps/admin/src/assistant/{AssistantChat.tsx,ActionPreview.tsx,team-change.tsx}`). The generic approval card is used; no new component.
+
+### Focused verification (2026-12-11)
+
+Database suites ran one at a time on guarded disposable databases with the fake provider. No browser automation was used.
+
+| Check | Result |
+| --- | --- |
+| Backend `npm run build:local` | Passed. |
+| Backend `tsc -p test/assistant/tsconfig.json` | Passed. |
+| `npm run test:assistant-p13-8c` (new) | **Passed**, 10 sections: discovery in both workspaces, options, create, edit, stale version, enable with a wrong then right typed name, replay, missing publish permission, edit of an enabled automation, save refusing an enabled one, disable and cancelled steps, duplicate, archive, the 20-enabled limit, foreign business, a market-only trigger refused for a vendor, no address in model requests or previews, and the dry run returning the same error codes as the command. |
+| `npm run test:assistant-p07` | **Passed**, including registry parity and strict inputs for 126 P04 and P07 tools. |
+| `npm run test:communications:email-automations` (native regression) | **Passed**, 3 groups. |
+| `npm run test:assistant-p13` | **Passed** after its vendor-only automation assertion was updated (`test/assistant/p13-email.ts:68-70`). |
+| `npm run test:assistant-register` | Only the 7 known market-payments mismatches. |
+| Web `tsc --noEmit` | No errors in touched files (65 standing errors elsewhere). |
+
+Not run: the loyalty and product-sale automation suites, which also pass through the refactored command. Three disposable databases from failed test-authoring runs remain (`vendure_test_assistant_1796971266264_4aaeed`, `_1796971460549_91e055`, `_1796971626853_c46467`); dropping them needs the owner's approval.
+
+Files:
+- Backend: `src/plugins/communications/automations/commands.ts`; `src/plugins/assistant/domains/email-automations.ts` (new); `src/plugins/assistant/domains/email.ts`; `test/assistant/p13-8c-automations.ts` (new); `test/assistant/p13-email.ts`; `test/assistant/register.ts` (D34 guard); `package.json` (one script).
+- Web: `apps/admin/src/assistant/{AssistantChat.tsx,ActionPreview.tsx,team-change.tsx}`; this record, the roadmap and the plan.
+- No migration and no GraphQL schema change, so the two pull requests do not depend on each other.
+
+### Owner manual QA (new behaviour only)
+
+**Setup.** Stop any running demo. The code is uncommitted and exists only in the assistant worktrees, so run the scripts from the web worktree (the `farmers-market-platform-web` folder under the `ai-assistant` worktrees directory, next to its API worktree), not from the main checkout. There, on branch `ai-assistant/p13-8c-automations`, start `npm.cmd run demo:market-operations:serve`, `:worker`, `:admin` and `:storefront`. No migration is needed. Which triggers each test business offers was not checked on the persistent database.
+
+| Check | Prompt and action | Expected result |
+| --- | --- | --- |
+| A. Options | Vendor workspace: "What email automations can I set up?" | Vendor triggers are listed (for example a pickup reminder). No invoice triggers appear. |
+| B. Create | Vendor: "Create a pickup reminder that emails the customer the day before at 9am." Approve. | The card shows the trigger, the recipient group by label and Email 1 with its timing. Approval creates a Disabled automation; the Automations page shows it. |
+| C. Enable | Vendor: "Turn it on." Type a wrong name, then the name shown. | The card says emails are then sent automatically without asking again. The wrong name changes nothing; the right name enables it. |
+| D. Edit while enabled | Vendor: "Change it to two days before." | A card with typed confirmation that says the change goes live immediately and states the planned steps cancelled. |
+| E. Market create | Market workspace: "Set up an overdue invoice reminder one day after the due date, with a follow-up two days later." Approve. | The card shows Email 1 and Email 2 timings and the invoice recipient group. A Disabled automation is created. |
+| F. Disable | Enable the market automation, then: "Disable the overdue reminder." Ask again afterwards. | The card states the planned steps cancelled and needs no typed confirmation. The second request says it is already disabled. |
+| G. Duplicate and archive | Market: "Duplicate it, then archive the copy." | A copy named "… (copy)", Disabled. The archive card needs the copy's name typed and says it cannot be restored through the Assistant. |
+| H. Read-only member | Sign in as a member with communications read access only: "Create an automation." | No write card is prepared. No card anywhere shows a customer name or email address. |
+
+### Owner QA results (2026-12-11)
+
+All eight checks passed. A to D passed first. E failed with "This request reached the AI credit or input limit": the market workspace's tool definitions alone reached the 128,000-byte per-request cap. That was fixed by raising the cap to 256,000 bytes and by on-demand tool loading (plan section 2a). The first loading build failed every market turn on its second model call ("The assistant service is unavailable"), because it changed the request's tool list mid-turn and the 5.5 models reject replayed thinking after such a change. The tool list is now fixed for the turn, with hidden tools surfaced by `tool_addition` messages. After that, E to H passed. The owner restored the read-only member's permissions after check H.
+
+### Limitations
+
+- A member with `ManageOwnEmailAutomations` but without `ReadOwnCommunications` gets the options and write tools but not the read tool, so cannot look up automation ids. The Team page presets do not produce that combination.
+- Enabling an automation that is enabled but blocked republishes it under the caller's authority; the card says so.
+- Planned-step counts are steps, not emails. The count is part of the approved preview, so if the worker plans or sends a step between the preview and the approval, the approval is stale and the request must be repeated. This can affect checks D and F on a busy automation.
+- The moved source-field check (a purchase-again product must belong to the business) is **Assumed**: no suite that was run reaches it. The loyalty and product-sale automation suite (`test/communications/email-loyalty-product.ts`) would cover it.
+- Email content is edited through the template tools, not here.
+
+
+## Owner decisions of 2026-12-11 (D35 to D41)
+
+Recorded in the roadmap decision log. The batch plan that follows from them is [AI_ASSISTANT_P13_NEXT_PLAN.md](AI_ASSISTANT_P13_NEXT_PLAN.md).
+
+| Decision | What the owner decided |
+| --- | --- |
+| D35 (resolves Q-07) | Nothing is plan-restricted. Build every email automation tool for both workspaces (supersedes the P13-6 vendor-only choice). S-18 is not needed. |
+| D36 (conditional) | Website messages: the Assistant may see the sender name and contact details and draft a reply, never delete. MANUAL segments: read, edit and see contacts; withdraw consent, never grant it. Seeing contact details needs a public notice. **The owner confirmed on 2026-12-11 that the sharing is lawful:** senders tick a required checkbox, and purchasing customers are told in the terms or privacy policy. All messages are treated alike and the vendor inbox is included. |
+| D37 | Email templates: business-wide design and HTML-mode editing are approved. |
+| D38 | Managers cannot act for vendors through the Assistant. The Assistant never reaches another account's data or controls. |
+| D39 | Vendor order refunds must work with Stripe test mode; build and qualify them now. |
+| D40 | Storefront website editing (P09) is authorized as its own later step: within the theme only, only what the editor allows, never product cards, the payment flow or themes, and only through an assistant inside the storefront editor. The Assistant page and dock refuse website edits and link to the Websites page. |
+| D41 | Stay native: QuickBooks, Stripe account setup, billing configuration, time zone and palette, unified search. Build: finance CSV export download, sanitized rental image upload, dashboard layout (vendor and manager), Market Day preparation and recap checklists. The nine "Requires owner review" exclusions stay deferred. |
+
 ## Prerequisites and blockers
 
 - **Deferred by owner decision D33 (2026-12-05):** all POS AI work, including the POS catalog import (provider snapshot binding) and POS refund (attestation and reservation before provider I/O) prerequisites. They are recorded, not pursued, until the owner reauthorizes POS.
@@ -4163,15 +4255,14 @@ The owner reported every check passed: A to H, plus the card's look in the redes
   - Market actions on vendor-owned configuration: vendor authority.
   - Payment-account OAuth and CSV export download: provider and file handoffs.
   - Unified search: no native service.
-  - Email automations: Q-07/S-18.
-  - Provider-qualified refunds: D06.
+  - Email automations: resolved by D35 (2026-12-11); no plan restriction, S-18 not needed.
+  - Provider-qualified refunds: to be qualified against Stripe test mode (D39); live activation stays behind the production payment gates.
 - **Owner decisions:**
   - layout publish, booth retire and map publish: decided 2026-12-05 (D32), implemented in P13-3 and reported passed by the owner;
   - POS: deferred 2026-12-05 (D33) until the owner reauthorizes it;
-  - the nine exclusions labelled "Requires owner review" (excluded without a recorded owner decision) and the three borderline handoffs;
-  - vendor-authority limits on market rows;
-  - website-message contact disclosure;
-  - MANUAL segment disclosure.
+  - compliance document deletion: decided 2026-12-10 (D34). The Assistant must not delete compliance documents; P13-10 is cancelled and deletion stays native;
+  - 2026-12-11 (D35 to D41): automations, contact data (conditional), template scope, vendor authority, refunds, P09 and the handoffs are decided; see [Owner decisions of 2026-12-11](#owner-decisions-of-2026-12-11-d35-to-d41);
+  - still open: the nine exclusions labelled "Requires owner review" (deferred by the owner on 2026-12-11). The owner confirmed the D36 legality condition on 2026-12-11; the provider-terms items U-02 and S-12 stay open as before.
 
 ## Next batch
 
@@ -4181,11 +4272,15 @@ P13-6b (template and campaign-design editing with a rendered preview) passed own
 
 P13-8a (queued market-date generation) passed owner QA on 2026-12-10 (U, W and X; Y not run); see [P13-8a](#seventh-batch-p13-8a-queued-market-date-generation). P13-8b (notice previews for revising, cancelling and publishing, plus the native vendor cancellation email fix) passed owner QA on 2026-12-10 (A to E; the opportunity email card was checked by the automated suite only); see [P13-8b](#eighth-batch-p13-8b-notice-previews-and-the-vendor-cancellation-email).
 
-P13-7 (custom team grants and delegation ceilings) passed owner QA on 2026-12-10 (A to H); see [P13-7](#ninth-batch-p13-7-custom-team-grants-and-delegation-ceilings). Its POS coupon pricing part stays deferred (D33). After it, the remaining engineering batch without owner input is P13-10 (compliance document deletion); P13-8 automations wait for Q-07/S-18 and P13-9 for D06.
+P13-7 (custom team grants and delegation ceilings) passed owner QA on 2026-12-10 (A to H); see [P13-7](#ninth-batch-p13-7-custom-team-grants-and-delegation-ceilings). Its POS coupon pricing part stays deferred (D33). P13-8 automations waited for Q-07/S-18 and P13-9 for D06 until the 2026-12-11 decisions (D35, D39).
+
+**P13-10 is cancelled (owner decision D34, 2026-12-10).** The owner decided the Assistant must not delete compliance documents. Deletion stays on the Documents page and no deletion tool is to be built; edit, share and revoke are unchanged. `npm run test:assistant-register` fails if a tool declares `complianceDocumentCommand.DELETE`. The next batches follow the 2026-12-11 owner decisions: see [AI_ASSISTANT_P13_NEXT_PLAN.md](AI_ASSISTANT_P13_NEXT_PLAN.md).
+
+P13-8c (email automations for both workspaces) was implemented on 2026-12-11 and passed owner QA the same day, together with on-demand tool loading; see [P13-8c](#tenth-batch-p13-8c-email-automations). Next after it: P13-6c (email design and HTML mode).
 
 ## Prioritized gap inventory
 
-Every unresolved row with a gap record (28 rows after P13-7, which closed the custom-grant and delegation-ceiling gap; 29 after P13-8b, which closed the revise-and-cancel notice, public-window publication and accept-and-assign gaps; P13-8a closed the queued-generation gap; P13-6a closed the campaign-send gap and narrowed the sender gap to human-only steps; the 12 deferred P09 rows and the 7 POS rows deferred by D33 are omitted). P13-5 closed the market team read, market invitation and invitation resend/cancel gaps and narrowed the team-change gap to custom grants. P13-4 closed the vendor QuickBooks read and payment-account readiness gaps. The five POS gaps (integration read, configuration, catalog import, coupon pricing on drafts, in-person refund) are deferred and keep their gap records in the register with priority D. P13-2 closed the email overview and campaign gaps and narrowed the audience and sender gaps. P13-3 closed the five layout gaps (rows removed below). Priorities follow the assignment:
+Every unresolved row with a gap record (18 rows after P13-8c, which closed the automations gap; 19 rows after the 2026-12-11 owner decisions D34 to D41, which closed the document-deletion gap as native only, the three vendor-authority limits and five handoffs, and are omitted here like the POS rows; 28 rows after P13-7, which closed the custom-grant and delegation-ceiling gap; 29 after P13-8b, which closed the revise-and-cancel notice, public-window publication and accept-and-assign gaps; P13-8a closed the queued-generation gap; P13-6a closed the campaign-send gap and narrowed the sender gap to human-only steps; the 12 deferred P09 rows and the 7 POS rows deferred by D33 are omitted). P13-5 closed the market team read, market invitation and invitation resend/cancel gaps and narrowed the team-change gap to custom grants. P13-4 closed the vendor QuickBooks read and payment-account readiness gaps. The five POS gaps (integration read, configuration, catalog import, coupon pricing on drafts, in-person refund) are deferred and keep their gap records in the register with priority D. P13-2 closed the email overview and campaign gaps and narrowed the audience and sender gaps. P13-3 closed the five layout gaps (rows removed below). Priorities follow the assignment:
 
 - **A, safe functional parity:** supported native functionality that existing authorization and approvals can expose, preferring bounded reads, drafts and projections.
 - **B, consequential workflow completion:** communication, financial, publication or operational side effects that need accurate previews, durable idempotency and stronger qualification.
@@ -4195,33 +4290,23 @@ Every unresolved row with a gap record (28 rows after P13-7, which closed the cu
 | Priority | Register row and feature | Route | Current AI capability | Missing behaviour | Why | Native service | Risk | Prerequisite | Complexity | Batch | Owner input |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | B | `shared-account.email-sender` View and change the business email sender and marketing mailing address | /vendor/email/settings, /market/email/settings | Partially implemented: 4 tool(s), vendor and market | Reply-to verification and test delivery (human). | Verification links and test messages require the person. | BusinessSenderService, MarketingPolicy | R3 | None: human-operated by design. | Low | P13-6 Consequential email | No |
-| B | `manager-vendors.website-messages` Read market website messages and mark read | /market/contact-submissions | Partially implemented: 2 tool(s) | Private contact details, responses and deletion. | Privacy: contact details stay in the native inbox; replies are personal. | Market contact submissions | R2 | Owner decision on contact disclosure and reply drafting. | Medium | Owner acceptance | Yes |
-| B | `shared-account.email-templates` Edit templates and campaign designs; preview; publish; reset; send test; upload image | /vendor/email/templates, /market/email/templates | Partially implemented: 6 tool(s), vendor and market | Business-wide design and HTML-mode editing (native by owner decision); send test; image upload. | Owner decision (visual sections only); test send is a communication; upload is a file. | EmailTemplateService | R3 | Owner decision to widen the scope; test delivery stays human. | Medium | P13-6 Consequential email | Yes |
-| C | `manager-apps.rentals` Maintain rental catalog (tables, tents, etc.) | /market/rentals | Partially implemented: 2 tool(s) | Rental image upload. | Needs user-selected file bytes. | Rental upload | R1 | Secure file handoff (accept as handoff). | Low | Owner acceptance | Yes |
-| C | `shared-account.email-automations` View and manage email automations (create/edit/enable/disable/duplicate/archive) | /vendor/email/automations, /market/email/automations | Partially implemented: 1 tool(s) | Create, edit, enable, disable, duplicate and archive automations; market workspace reads (contracts remain vendor-only). | Q-07 plan restrictions and S-18 dispatch enforcement are open. | ownEmailAutomationCommand | R3 | Q-07 decision and S-18 enforcement at create, enable and dispatch. | High | P13-8 Automations (after Q-07) | Yes |
-| C | `shared-analytics.finance-exports` Finance report / export for market or vendor | /market/finances, /vendor/finances | Partially implemented: 2 tool(s) | CSV export download. | User-authorized file download. | ownFinanceExport | R0 | Secure file handoff (accept as handoff). | Low | Owner acceptance | Yes |
-| C | `shared-financial.billing-config` Payment/billing configuration readiness | /vendor/settings/payments, /market/settings/payments | Partially implemented: 2 tool(s) | Billing profile, provider settings and payment configuration changes. | Owner-operated provider configuration. | Billing services | R3 | Provider configuration handoff (accept). | n/a | Owner acceptance | Yes |
-| C | `shared-financial.market-payment-account` Market Stripe payment account (same payment-account operations) | /market/settings/payments | Partially implemented: 1 tool(s) | Connected-account OAuth and redirects. | External provider authorization. | Payment account services | R3 | Secure handoff (accept). | n/a | Owner acceptance | Yes |
-| C | `vendor-documents.document-manage` Edit, delete or revoke an uploaded document; submit against a requirement | /vendor/documents | Partially implemented: 3 tool(s) | Delete a compliance document. | Needs a durable boundary between committed revocation and encrypted storage cleanup. | complianceDocumentCommand DELETE | R4 | Two-phase deletion with recoverable storage cleanup. | High | P13-10 Files and deletion | No |
-| C | `vendor-orders.order-refund` Preview and request a refund of an original paid unit; retry a failed refund | /vendor/orders/:id (refunds) | Partially implemented: 2 tool(s) | Provider-qualified refunds and recovery by native refund ID. | Fixtures use schema-v1 local payments; provider qualification open. | RefundCoordinator | R4 | Simulated provider recovery and qualification; D06 payment gates. | High | P13-9 Provider integrations | No |
-| D | `shared-account.email-audience` Read audience and segments; save/archive segments; withdraw consent | /vendor/email/audience, /market/email/audience | Partially implemented: 5 tool(s), vendor and market | Individually selected (MANUAL) segments and consent withdrawal stay native (vendor and market). | MANUAL segments name individual contacts; consent withdrawal is personal. | EmailAudienceService | R4 | Owner decision on contact-level disclosure for MANUAL segments. | Medium | Owner acceptance | Yes |
-| D | `manager-day.day-checklist` Operational checklist notifications (inbox) | /market/notifications | Partially implemented: 4 tool(s) | Preparation and recap specialist interactions. | Specialist native interactions. | Market Day services | R1 | Owner acceptance. | n/a | Owner acceptance | Yes |
+| B | `shared-account.email-templates` Edit templates and campaign designs; preview; publish; reset; send test; upload image | /vendor/email/templates, /market/email/templates | Partially implemented: 6 tool(s), vendor and market | Business-wide design and HTML-mode editing (approved by D37); send test and image upload stay human. | D37 widened the scope beyond visual sections. | EmailTemplateService | R3 | None. | Medium | P13-6c Template design and HTML mode | No |
+| B | `manager-apps.rentals` Maintain rental catalog (tables, tents, etc.) | /market/rentals | Partially implemented: 2 tool(s) | Rental image upload. | Approved by D41. | Rental upload | R1 | Sanitized upload; bytes, names and metadata never reach the model as instructions. | Low | P13-11 Files, dashboard layout and checklists | No |
+| B | `shared-analytics.finance-exports` Finance report / export for market or vendor | /market/finances, /vendor/finances | Partially implemented: 2 tool(s) | CSV export download. | Approved by D41. | ownFinanceExport | R0 | User-triggered download; the file never passes through the model. | Low | P13-11 Files, dashboard layout and checklists | No |
+| B | `vendor-orders.order-refund` Preview and request a refund of an original paid unit; retry a failed refund | /vendor/orders/:id (refunds) | Partially implemented: 2 tool(s) | Provider-qualified refunds and recovery by native refund ID. | Fixtures use schema-v1 local payments; provider qualification open. | RefundCoordinator | R4 | Qualification against Stripe test mode (D39); live activation stays behind the production payment gates. | High | P13-9 Provider-qualified refunds | No |
+| B | `manager-day.day-checklist` Operational checklist notifications (inbox) | /market/notifications | Partially implemented: 4 tool(s) | Preparation and recap specialist interactions. | Approved by D41. | Market Day services | R1 | None. | n/a | P13-11 Files, dashboard layout and checklists | No |
+| B | `vendor-reporting.dashboard` Dashboard overview and layout | / (vendor dashboard) | Secure human-operated handoff | Change the dashboard layout, vendor and market manager. | Approved by D41. | - | - | A register row for the manager dashboard layout. | n/a | P13-11 Files, dashboard layout and checklists | No |
+| B | `manager-vendors.website-messages` Read market website messages and mark read | /market/contact-submissions | Partially implemented: 2 tool(s) | Sender name and contact details; reply drafting. Deletion stays native. | D36; legality confirmed by the owner 2026-12-11. | Market contact submissions | R2 | Contact-form checkbox and terms or privacy statement in the same batch. | Medium | P13-12 Contact data | No |
+| B | `shared-account.email-audience` Read audience and segments; save/archive segments; withdraw consent | /vendor/email/audience, /market/email/audience | Partially implemented: 5 tool(s), vendor and market | MANUAL segments (read and edit) and consent withdrawal. Granting consent is never a tool. | D36; legality confirmed by the owner 2026-12-11. | EmailAudienceService | R4 | Terms or privacy statement in the same batch. | Medium | P13-12 Contact data | No |
 | D | `manager-markets.market-storefront-config` Configure the market browsing storefront (API) | /market/storefront | Explicitly excluded by product policy (requires owner review) | No manual UI workflow exists for this API-only or absent operation. | Excluded under existing scope without a recorded owner acceptance. | - | - | Owner acceptance as a listed exception. | n/a | Owner acceptance | Yes |
 | D | `manager-orders.orders-adjust` Market-level refunds/adjustments of customer orders | /market/operations | Explicitly excluded by product policy (requires owner review) | No manual UI workflow exists for this API-only or absent operation. | Excluded under existing scope without a recorded owner acceptance. | - | - | Owner acceptance as a listed exception. | n/a | Owner acceptance | Yes |
-| D | `manager-vendors.offerings-manager` Configure and rematerialize product offerings for a market date | /market/vendors/offerings | Partially implemented: 2 tool(s) | Vendor-owned offering configuration, publication and restock. | Vendor authority. | configureMarketOffering | R3 | Owner acceptance. | n/a | Owner acceptance | Yes |
-| D | `manager-vendors.participation-manager` Configure a vendor participation for a market date | /market/vendors/participation | Partially implemented: 2 tool(s) | Canonical vendor-side participation configuration. | Vendor authority. | configureMarketParticipation | R4 | Owner acceptance. | n/a | Owner acceptance | Yes |
-| D | `manager-vendors.vendor-membership` Approve, suspend or change a vendor membership | /market/vendors/memberships | Partially implemented: 1 tool(s) | Vendor consent and creating a new pending relationship. | These belong to vendor authority. | setMarketVendorMembership | R3 | Owner acceptance that managers cannot act for vendors. | n/a | Owner acceptance | Yes |
 | D | `shared-account.campaign-legacy` Legacy create/cancel communication campaign and counts (API only) | (no UI route found) | Explicitly excluded by product policy (requires owner review) | No manual UI workflow exists for this API-only or absent operation. | Excluded under existing scope without a recorded owner acceptance. | - | - | Owner acceptance as a listed exception. | n/a | Owner acceptance | Yes |
-| D | `shared-analytics.dashboard-search` Dashboards and storefront product search | / (dashboard), (customer storefront) /shop | Partially implemented: 1 tool(s) | Unified manager search. | No native unified search service exists. | None | R0 | A native search service first. | n/a | Owner acceptance | Yes |
 | D | `shared-analytics.market-analytics-unexposed` Market communication analytics (API only) | (no UI route found) | Explicitly excluded by product policy (requires owner review) | No manual UI workflow exists for this API-only or absent operation. | Excluded under existing scope without a recorded owner acceptance. | - | - | Owner acceptance as a listed exception. | n/a | Owner acceptance | Yes |
-| D | `shared-integrations.quickbooks-write` Connect, save, preview, sync, automate and disconnect QuickBooks | /vendor/finances (QuickBooks) | Secure human-operated handoff | Owner acceptance of the handoff. | Not strictly device- or credential-bound. | - | - | Owner acceptance as a listed exception. | n/a | Owner acceptance | Yes |
 | D | `vendor-identity.business-profile-edit` Edit business name, description and contact details | /vendor/settings/profile | Explicitly excluded by product policy (requires owner review) | No manual UI workflow exists for this API-only or absent operation. | Excluded under existing scope without a recorded owner acceptance. | - | - | Owner acceptance as a listed exception. | n/a | Owner acceptance | Yes |
 | D | `vendor-identity.configure-storefront-api` Configure vendor storefront record (API only) | (no UI route found) | Explicitly excluded by product policy (requires owner review) | No manual UI workflow exists for this API-only or absent operation. | Excluded under existing scope without a recorded owner acceptance. | - | - | Owner acceptance as a listed exception. | n/a | Owner acceptance | Yes |
 | D | `vendor-identity.revoke-membership-api` Revoke an own vendor membership (API only) | (no UI route found) | Explicitly excluded by product policy (requires owner review) | No manual UI workflow exists for this API-only or absent operation. | Excluded under existing scope without a recorded owner acceptance. | - | - | Owner acceptance as a listed exception. | n/a | Owner acceptance | Yes |
 | D | `vendor-products.coupons-api` Create and edit vendor coupons (API only) | (no UI route found) | Explicitly excluded by product policy (requires owner review) | No manual UI workflow exists for this API-only or absent operation. | Excluded under existing scope without a recorded owner acceptance. | - | - | Owner acceptance as a listed exception. | n/a | Owner acceptance | Yes |
 | D | `vendor-reporting.analytics-unexposed` Communication analytics and current inventory analytics (API only) | (no UI route found) | Explicitly excluded by product policy (requires owner review) | No manual UI workflow exists for this API-only or absent operation. | Excluded under existing scope without a recorded owner acceptance. | - | - | Owner acceptance as a listed exception. | n/a | Owner acceptance | Yes |
-| D | `vendor-reporting.dashboard` Dashboard overview and layout | / (vendor dashboard) | Secure human-operated handoff | Owner acceptance of the handoff. | Not strictly device- or credential-bound. | - | - | Owner acceptance as a listed exception. | n/a | Owner acceptance | Yes |
-| D | `vendor-settings.preferences-settings-store` Time zone, dashboard palette and dashboard layout preferences | /vendor/settings/preferences | Secure human-operated handoff | Owner acceptance of the handoff. | Not strictly device- or credential-bound. | - | - | Owner acceptance as a listed exception. | n/a | Owner acceptance | Yes |
 
 ## Rows awaiting specific owner QA
 

@@ -18,6 +18,11 @@ export function teamChangeOf(
 
 /** True for every Assistant team tool (`account.team.*`). */
 export const teamTool = (tool: string) => tool.startsWith('account.team.');
+/** P13-8c: the email automation tools link to the Automations page of the same workspace. */
+export const automationTool = (tool: string) =>
+  tool.startsWith('account.email.automation');
+export const automationsPage = () =>
+  teamPage()?.replace(/\/team$/, '/email/automations') ?? null;
 
 /** The Team page of the workspace this chat is shown in, or null when it cannot be told. */
 export function teamPage(): string | null {
