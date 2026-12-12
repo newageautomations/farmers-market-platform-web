@@ -2,7 +2,9 @@ import { defineConfig } from 'astro/config';
 import react from '@astrojs/react';
 import node from '@astrojs/node';
 import tailwind from '@tailwindcss/vite';
+import { realpathSync } from 'node:fs';
 import { writeFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import {
   validateEnvironment,
@@ -67,9 +69,16 @@ export default defineConfig({
           // Build-time type sync also optimizes client dependencies. Keep its
           // production React runtime out of the running dev server's cache.
           if (command === 'dev') {
+            // A git worktree can resolve its integrations through a linked node_modules in another checkout. Vite refuses
+            // files outside the workspace (403), which left every island unhydrated. Also allow the real node_modules the
+            // React integration resolved from; development only. Setting `allow` replaces Vite's default, so the
+            // workspace root stays listed.
+            const integration = realpathSync(createRequire(import.meta.url).resolve('@astrojs/react'));
+            const modules = integration.slice(0, integration.lastIndexOf('node_modules') + 'node_modules'.length);
             updateConfig({
               vite: {
                 cacheDir: fileURLToPath(new URL('./node_modules/.vite-dev/', config.root)),
+                server: { fs: { allow: [fileURLToPath(new URL('../../', config.root)), modules] } },
               },
             });
           }

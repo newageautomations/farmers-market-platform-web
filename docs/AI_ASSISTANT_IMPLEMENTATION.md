@@ -2355,6 +2355,8 @@ The original market invoice tool remains registered.
 | `vendor.preparation.remove` | R4 | `vendor-apps.preparation` |
 | `vendor.order.refundsRead` | R0 | `vendor-orders.order-refund` |
 | `vendor.order.refund` | R4 | `vendor-orders.order-refund` |
+| `vendor.order.refundRetry` | R3 | `vendor-orders.order-refund` (P13-9) |
+| `vendor.boothInvoices.read` | R0 | `vendor-apps.booth-invoices-read` (P13-9) |
 | `vendor.packing.read` | R0 | `vendor-orders.packing` |
 | `vendor.packing.update` | R2 | `vendor-orders.packing` |
 | `vendor.contactMessages.read` | R0 | `vendor-orders.contact-messages` |
@@ -2469,7 +2471,7 @@ Automatically verified rows still need owner QA. A partial row names its remaini
 | `vendor-orders.order-fulfil` | Implemented and automatically verified | Successfully fulfilled a native checkout order through the approval executor. |
 | `vendor-orders.order-cancel` | Implemented and automatically verified | Successfully cancelled an eligible unit and reversed fulfillment through typed approval. Refunds are separate. |
 | `vendor-orders.packing` | Implemented and automatically verified | Verified variant totals, order-line checks, packed-stock assignment and packing-group completion and reopening. Order-line views omit customer names and contact details. |
-| `vendor-orders.order-refund` | Partially implemented | One original paid unit per approval. Type the displayed order number. The approval binds the order, unit, native allocation and live quote. Simulated reservation, replay and uncertain outcome checks passed. Provider qualification and recovery by native refund ID remain open. |
+| `vendor-orders.order-refund` | Partially implemented | One original paid unit per approval. Type the displayed order number. The approval binds the order, unit, native allocation and live quote. Simulated reservation, replay and uncertain outcome checks passed. Provider qualification and recovery by native refund ID remain open. P13-9 (2026-12-12): implemented against controlled Stripe transports; owner sandbox QA pending. |
 | `vendor-orders.customers-read` | Implemented and automatically verified | Shows first name and the last initial with nativeCommerce and customerRelationships enabled. |
 | `vendor-orders.contact-messages` | Implemented and awaiting owner QA | Read scoped contact message metadata and change read state. The existing reply opens mailto and the user sends the reply personally. |
 | `vendor-orders.pos-sale` | Partially implemented | Read and draft actions include setting a native eligible market context or independent sale, and typed cancellation of one unpaid draft. Coupon apply/removal still needs a pricing review adapter. Customer association, rewards and payments stay in the register. |
@@ -4478,6 +4480,129 @@ A to J passed. The owner then asked for the attach button to move from the chat 
 - Staging uploads stay blocked until storage and scanning are qualified (API `docs/platform/backlog.md`).
 - The absolute-URL branch of the rebuilt `image` (an approval over GraphQL) was not exercised by the suite; owner QA A and H cover it.
 
+## Fourteenth batch (P13-9): refunds against Stripe test mode
+
+Owner decision D39. Plan and owner answers: [AI_ASSISTANT_P13_9_PLAN.md](AI_ASSISTANT_P13_9_PLAN.md) (2026-12-12). It replaces section 6 of the P13 next plan, written before the Stripe Express migration and saved-card collection were merged.
+
+Owner answers (2026-12-12):
+1. **Assistant collection from saved cards:** deferred and marked for later as its own batch.
+2. **Check now tool:** build it. The owner decides after QA whether it duplicates worker recovery.
+3. **Booth invoice refunds stuck in REVIEW:** deferred to a later step. Logged as a native issue in the API repository's `docs/platform/backlog.md`.
+4. **"Refund removed items" and a vendor booth invoice read:** build both.
+
+### What changed
+
+- **Vendor order refunds (API `domains/refunds.ts`).**
+  - `vendor.order.refundsRead` (version 2) adds `providerReview`, plain-words reconciliation, the application-fee state, `progress`, `createdAt` and a server-computed `checkable` flag.
+  - New `vendor.order.refundRetry` ("Check refund now", R3, no typed confirmation) resumes the signed-in user's own pending refund through `RefundCoordinator.resume` in the reserve-then-finish refund mode. It is refused for a completed refund, one needing review, or one requested by another team member.
+  - `registry.ts` allows exactly two vendor refund shapes: the R4 request and the R3 retry.
+  - Native `refund-coordinator.ts` read projection only: `orderRefunds` history gains `requestedByCaller` (additive; the actor id is never exposed). `refundFinancialState()` is extracted unchanged.
+- **Refunds that settle later (API `tool-executor.ts`, `runtime.ts`, `contract.ts`).**
+  - After the finish call returns or throws, the executor re-reads the native refund record:
+    - complete: `succeeded` / `SUCCEEDED`
+    - accepted but not final: new outcome `REFUND_PENDING`, view status `refund_pending`
+    - review or failed: `REFUND_NEEDS_REVIEW`, shown as "Needs reconciliation"
+  - The every-minute `assistant-queued-job-recovery` task also settles `REFUND_PENDING`, `REFUND_NEEDS_REVIEW` and stale `REFUND_RESERVED` receipts from the native record. It never calls Stripe.
+  - A repeated approval never re-runs a refund.
+  - No migration (`outcomeCode` is a varchar).
+- **Booth invoice refunds (API `domains/manager-invoices.ts`).**
+  - `market.invoice.read` (version 2) adds `overchargedMinor`.
+  - `market.invoice.refund` (version 2) adds optional `resolveOvercharge` ("Refund removed items"). It is passed to native `PREVIEW_INVOICE_REFUND` and `REFUND_PAYMENT`. The card shows the overcharged amount and the invoice total after the refund, which is lowered when a card refund completes.
+- **Vendor booth invoices (API new `domains/vendor-booth-invoices.ts`, row `vendor-apps.booth-invoices-read`).**
+  - New R0 `vendor.boothInvoices.read`: own issued invoices with status, totals, payments and refunds, including refunds in progress or under review.
+  - The native vendor page shows completed refunds only; this difference is deliberate.
+  - It omits actor ids, provider references, card details, private notes and the manager's refund reason.
+- **Tests (API).**
+  - `CheckoutTransport` and `InvoiceTransport` moved unchanged into `test/payments-stripe/checkout-transport.ts` and `invoice-transport.ts`. `phase-e.ts` and `invoice-lifecycle.ts` import them.
+  - New suite `test:assistant-p13-9` (vendor and invoice parts on two disposable databases).
+  - `test/assistant/p08.ts`: its fake uncertain invoice refund now expects `REFUND_PENDING`, because its native row stays PENDING.
+- **Web (`apps/admin/src/assistant/ActionPreview.tsx`).** New state "Refund pending" with the result headline, a note that the refund completes on its own, **Check status**, and a link to Booth invoices or Orders.
+
+### Deviations from the plan
+
+- **Saved-card (off-session) invoice refunds are not covered by the new suite.** Real saved-card setup only works on the persistent demo database. The refund path has no saved-card branch (`invoice.service.ts` `refundQuote`/`executeRefund`), and native `test/market-operations/chargeable-units.ts` already refunds a batch-collected saved-card payment. Owner QA D covers it.
+- **Card versions changed.** `vendor.order.refundsRead`, `market.invoice.read` and `market.invoice.refund` moved to version 2, so cards prepared before the update show as expired.
+- **Who can read refunds.** A vendor team member also needs ReadOwnOrders to read refunds. This existing native check is unchanged.
+
+### Focused verification
+
+Run one at a time on 2026-12-12:
+- `npm run build:local` passed (writer, twice; the second run after the last source change).
+- `npm run test:assistant-p13-9` passed, 14 checks, then `--vendor-only` with one added check (8 checks). Both used the real refund services through the controlled Stripe transports. Covered:
+  - **Vendor refunds:**
+    - success and replay
+    - decline (needs review)
+    - timeout, then worker recovery, then the sweep marks the card complete
+    - a finish that throws before any provider call
+    - the grace period for stale reservations
+    - a pending refund blocks a second refund
+    - check now by the requester, and refused for another member and for a completed refund
+    - foreign order and foreign refund refused
+  - **Invoice refunds:**
+    - card refund
+    - fee leg pending, then settled by the sweep
+    - offline refund
+    - a REVIEW refund stays uncertain
+  - **Refund removed items:**
+    - refused when the invoice is not overcharged, and when the amount is too large
+    - on success the invoice stays Paid, and its total drops only when the Stripe refund completes
+  - **Vendor booth invoice read:** own invoices only; refunds in progress and under review shown; no provider references, actor fields or reason.
+  - **Provider calls:** none from any sweep or replay.
+- Scoped `tsc --noEmit` on the Phase E, Phase G (covers `invoice-lifecycle.ts`) and P13-9 test configurations: 0 errors.
+- `npm run test:assistant-register`: the 7 known mismatches, none new.
+- Web typecheck: 65 standing errors, none in touched files.
+- After review, one at a time: `test:assistant-p08` passed (with its updated pending expectation), `test:assistant-p07` passed, `test:assistant-tool-loading` passed (full market registry worst case 260,858 B at 4,096 output tokens; cap 320,000 B). Each dropped its database.
+
+Not run:
+- the existing Stripe suites after the transport move (moved unchanged; their test configurations typecheck)
+- web unit tests and the browser
+
+Group byte sizes were checked statically: invoices 7,437 B, orders 6,590 B.
+
+Three disposable databases from failed writer iterations remain:
+- `vendure_test_assistant_vref_1797101918054_906a7f`
+- `vendure_test_assistant_iref_1797102326781_b9ea21`
+- `vendure_test_assistant_iref_1797102514308_73841c`
+
+### Owner manual QA (Stripe sandbox, `vendure_demo_market_ops`)
+
+**Setup.**
+- The code is uncommitted and exists only in the assistant worktrees (branch `ai-assistant/p13-9`).
+- Restart all four demo terminals from the web worktree (`npm.cmd run demo:market-operations:serve`, `:worker`, `:admin`, `:storefront`).
+- No migration is needed.
+- You run every sandbox payment and refund. Do not change Pecan invoice 236.
+- **Do not use Stripe's refund-failure test card on booth invoices.** A refund that ends in review freezes the invoice; that is the deferred native issue. For C to E use invoices you can afford to lose, such as the Fee D fixture slots (`npm run demo:market-operations:invoice-refund-fixtures` prints them), never Pecan invoice 236.
+- Stripe test cards (from Stripe's testing documentation, read 2026-12-12): 4242 4242 4242 4242 refunds at once; **4000 0000 0000 7726 gives a refund that starts pending and later succeeds**; 4000 0000 0000 5126 gives a refund that first reports succeeded and fails a few minutes later. In sandboxes a pending refund never expires.
+
+| Check | Prompt and action | Expected result |
+| --- | --- | --- |
+| A1. Vendor refund | As a customer, buy a fresh storefront order from a Stripe-connected vendor with a sandbox test card (for example 4242 4242 4242 4242). As that vendor: "What can I refund on order #N?", then "Refund one unit." Type the order number and approve. | The read lists the units. The card shows the amount split (merchandise, tax, shipping, preorder fees). After approval it reads Approved, or **Refund pending**. The order page shows the refund. In the vendor's connected account in the Stripe sandbox dashboard there is a refund on the original charge. In the platform account there is a separate application-fee refund. |
+| A2. Pending refund | Buy another fresh order paid with **4000 0000 0000 7726** and refund one unit as in A1. | The card shows **Refund pending** with Check status. When Stripe finishes it (timing set by Stripe), the native worker completes the refund and within about a minute of that, **Check status** shows Approved with "Refund completed." |
+| A3. History | "Show the refund history for order #N." | Plain words for state, provider progress and fee state. No codes or provider ids. |
+| **A4. Check now (your decision 2)** | **This is where you see the tool.** While the A2 refund still shows **Refund pending**, ask "Check on that refund now" and approve the **Check refund now** card. Then ask the same for the A1 refund, which already completed. | Pending: the check asks Stripe again through the native refund path and reports the latest state (still pending if Stripe has not finished). Completed: the Assistant says there is nothing to check. **Your call:** compare it with simply pressing Check status on the A2 card after a minute. If waiting gives the same answer, the tool is redundant and can be removed. |
+| B. Vendor refund failure | Buy another fresh order with Stripe's refund-failure test card (4000 0000 0000 5126; per Stripe the refund first reports succeeded and fails a few minutes later). Refund one unit as in A1. Five minutes later, check the order page and press Check status on the card. | Record what the card and order page show. If the card stays Approved while Stripe shows the refund failed, the native order refund recovery does not notice a late failure. That is a native gap to report; it is not fixed in P13-9. |
+| C. Booth invoice, card | As a Fee D or Boerne manager, pick a booth invoice the vendor paid by card. "Refund $10 of the card payment on invoice N, reason: test." Type the confirmation and approve. | The card shows the customer and fee split. Approved or Refund pending, then completed. The invoice history shows the refund, and the invoice reopens $10 as owed. In the Stripe dashboard: a connected-account refund and an application-fee refund. |
+| D. Booth invoice, saved card | Same as C, on an invoice paid by automatic saved-card collection (for example Boerne, not Pecan invoice 236). | Same as C. The refund comes back from the same connected account as an on-page card payment. |
+| E. Refund removed items | As a manager, remove a booth or rental item from a vendor's market date after its invoice was paid by card, so the invoice shows an overcharge. "Refund the removed items on invoice N." Approve. | The card is titled **Refund removed items** and shows the overcharged amount and the total after the refund. Once Stripe completes the refund, the invoice total drops by that amount and the invoice stays Paid. |
+| F. Vendor booth invoices | As the vendor from C or D: "Show my booth invoices and any refunds." | Invoices with status, totals, payments and refunds, including one still in progress. No manager names, provider ids or card details. |
+| G. Permissions | A restricted vendor staff member asks to refund or check a refund. A vendor asks about another vendor's order. A manager asks to refund another market's invoice. | No refund or check-now tool for the restricted member; the other requests are refused. |
+
+### Owner QA results (2026-12-12)
+
+- **A1 to A4 passed.** The owner keeps the "Check refund now" tool for now.
+- **B: native gap confirmed.** Stripe failed the refund (card 4000 0000 0000 5126) after first reporting success. The native order refund, the Assistant card and a follow-up Assistant answer all still said completed. This is logged in the shared backlog (API `docs/platform/backlog.md`) and is not fixed in P13-9.
+- **C: blocked, then fixed.** Invoice 267 (Boerne to Manna Roots) showed "The market is not ready to accept this online payment". Cause: the Stripe recovery sweep refreshed account readings only after readiness already called them stale, leaving a gap of about a minute every six. API `src/plugins/payments/recovery.service.ts` now refreshes them early. C is to be rerun on invoice 266.
+- **D passed.**
+- **C, E, F and G passed** after the API and worker restart (owner report): C on invoice 266, E on invoice 268 (Refund removed items, $30), F on Manna Roots booth invoices, G refusals for another vendor's order (410) and another market's invoice (81). The three rows are now Implemented and verified.
+- **Setup fix.** In the worktree, the storefront dev server refused the React client file (403) because it resolved from the main checkout's `node_modules`, so no island hydrated. `apps/storefront/config.ts` now allows that folder in development only.
+
+### Limitations
+
+- Booth invoice refunds that end in REVIEW freeze the invoice. They have no retry or close action in the Assistant or native pages; this is deferred, see the backlog.
+- "Refund pending" cards update on **Check status** or a reload. They are not pushed live.
+- Live Stripe activation stays behind the production payment gates. POS refunds stay deferred (D33).
+- Assistant collection from saved cards is deferred to its own batch.
+
 ## Owner decisions of 2026-12-11 (D35 to D41)
 
 Recorded in the roadmap decision log. The batch plan that follows from them is [AI_ASSISTANT_P13_NEXT_PLAN.md](AI_ASSISTANT_P13_NEXT_PLAN.md).
@@ -4531,6 +4656,8 @@ P13-11a (finance CSV button, dashboard show/hide/move/resize, manager Market Day
 
 P13-11b (rental image upload, D41) was implemented on 2026-12-11 and passed owner QA (A to J, then K to O after the attach button moved onto the card) on 2026-12-12; see [P13-11b](#thirteenth-batch-p13-11b-rental-image-upload). Next after it: P13-9 (refunds against Stripe test mode).
 
+P13-9 (refunds against Stripe test mode, D39) was implemented on 2026-12-12 and awaits owner sandbox QA; see [P13-9](#fourteenth-batch-p13-9-refunds-against-stripe-test-mode). Next after it: P13-12 (contact data).
+
 ## Prioritized gap inventory
 
 Every unresolved row with a gap record (14 rows after P13-11b, which closed the rental image upload gap; 15 rows after P13-11a, which closed the finance CSV export, manager preparation and recap, and dashboard layout gaps; 18 rows after P13-8c, which closed the automations gap; 19 rows after the 2026-12-11 owner decisions D34 to D41, which closed the document-deletion gap as native only, the three vendor-authority limits and five handoffs, and are omitted here like the POS rows; 28 rows after P13-7, which closed the custom-grant and delegation-ceiling gap; 29 after P13-8b, which closed the revise-and-cancel notice, public-window publication and accept-and-assign gaps; P13-8a closed the queued-generation gap; P13-6a closed the campaign-send gap and narrowed the sender gap to human-only steps; the 12 deferred P09 rows and the 7 POS rows deferred by D33 are omitted). P13-5 closed the market team read, market invitation and invitation resend/cancel gaps and narrowed the team-change gap to custom grants. P13-4 closed the vendor QuickBooks read and payment-account readiness gaps. The five POS gaps (integration read, configuration, catalog import, coupon pricing on drafts, in-person refund) are deferred and keep their gap records in the register with priority D. P13-2 closed the email overview and campaign gaps and narrowed the audience and sender gaps. P13-3 closed the five layout gaps (rows removed below). Priorities follow the assignment:
@@ -4544,7 +4671,7 @@ Every unresolved row with a gap record (14 rows after P13-11b, which closed the 
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | B | `shared-account.email-sender` View and change the business email sender and marketing mailing address | /vendor/email/settings, /market/email/settings | Partially implemented: 4 tool(s), vendor and market | Reply-to verification and test delivery (human). | Verification links and test messages require the person. | BusinessSenderService, MarketingPolicy | R3 | None: human-operated by design. | Low | P13-6 Consequential email | No |
 | B | `shared-account.email-templates` Edit templates and campaign designs; preview; publish; reset; send test; upload image | /vendor/email/templates, /market/email/templates | Partially implemented: 8 tool(s), vendor and market | Send test and image upload stay human (D37); visual-to-HTML switching, other design fields, per-template overrides and HTML over 20,000 characters stay native (P13-6c defaults). | D37 and the P13-6c defaults approved 2026-12-11. | EmailTemplateService | R3 | None. | Medium | None: native handoff | No |
-| B | `vendor-orders.order-refund` Preview and request a refund of an original paid unit; retry a failed refund | /vendor/orders/:id (refunds) | Partially implemented: 2 tool(s) | Provider-qualified refunds and recovery by native refund ID. | Fixtures use schema-v1 local payments; provider qualification open. | RefundCoordinator | R4 | Qualification against Stripe test mode (D39); live activation stays behind the production payment gates. | High | P13-9 Provider-qualified refunds | No |
+| B | `vendor-orders.order-refund` Preview and request a refund of an original paid unit; retry a failed refund | /vendor/orders/:id (refunds) | Implemented 2026-12-12 (P13-9), owner sandbox QA passed 2026-12-12: 3 tool(s) | Owner sandbox QA. | Implemented in P13-9 against controlled Stripe transports; closes after owner QA. | RefundCoordinator | R4 | Qualification against Stripe test mode (D39); live activation stays behind the production payment gates. | High | P13-9 Provider-qualified refunds | No |
 | B | `manager-vendors.website-messages` Read market website messages and mark read | /market/contact-submissions | Partially implemented: 2 tool(s) | Sender name and contact details; reply drafting. Deletion stays native. | D36; legality confirmed by the owner 2026-12-11. | Market contact submissions | R2 | Contact-form checkbox and terms or privacy statement in the same batch. | Medium | P13-12 Contact data | No |
 | B | `shared-account.email-audience` Read audience and segments; save/archive segments; withdraw consent | /vendor/email/audience, /market/email/audience | Partially implemented: 5 tool(s), vendor and market | MANUAL segments (read and edit) and consent withdrawal. Granting consent is never a tool. | D36; legality confirmed by the owner 2026-12-11. | EmailAudienceService | R4 | Terms or privacy statement in the same batch. | Medium | P13-12 Contact data | No |
 | D | `manager-markets.market-storefront-config` Configure the market browsing storefront (API) | /market/storefront | Explicitly excluded by product policy (requires owner review) | No manual UI workflow exists for this API-only or absent operation. | Excluded under existing scope without a recorded owner acceptance. | - | - | Owner acceptance as a listed exception. | n/a | Owner acceptance | Yes |
