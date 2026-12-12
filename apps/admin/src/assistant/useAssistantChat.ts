@@ -19,6 +19,7 @@ import {
   type AssistantEffort,
 } from '@market/api';
 import type { Confirmation } from './ActionPreview';
+import { cachedImageView } from './image-attach';
 import { currentPageContext } from './page-context';
 import {
   createAssistantPreferences,
@@ -173,6 +174,8 @@ export function useAssistantChat(
   );
   const [conversationError, setConversationError] = useState<unknown>(null);
   const [draft, setDraft] = useState('');
+  /** P13-11b: each rental picture is read once per mount (cards re-render often). */
+  const rentalImage = useMemo(() => cachedImageView(api.rentalImage), [api]);
   const [sending, setSending] = useState(false);
   const [activity, setActivity] = useState<AssistantActivity | null>(null);
   const [lastTurn, setLastTurn] = useState<AssistantTurn | null>(null);
@@ -206,6 +209,11 @@ export function useAssistantChat(
   /** The send in flight, so a Stop pressed during it can be recorded on its turn. */
   const run = useRef<{ stopped: boolean } | null>(null);
   const mounted = useRef(true);
+  /** The open conversation, for work that finishes after the person may have switched. */
+  const openId = useRef(activeId);
+  useEffect(() => {
+    openId.current = activeId;
+  });
   useEffect(() => {
     mounted.current = true;
     return () => {
@@ -577,6 +585,51 @@ export function useAssistantChat(
     return status;
   };
 
+  /**
+   * P13-11b: a rental picture card's Attach picture (or Swap picture). Like Approve and Decline it
+   * never goes through the model: the file is uploaded to the private intake, then bound to the
+   * pending action. The server re-plans it; the returned action (new preview and preview hash)
+   * replaces the card's action in place, so Approve sends the new hash. Errors are rethrown for the
+   * card's own inline message.
+   */
+  const attachRentalImage = async (action: AssistantAction, file: File) => {
+    const id = activeId;
+    // The person may open another conversation during the upload: never reload this one over it.
+    const reload = async () => {
+      if (id && openId.current === id) await loadConversation(id);
+    };
+    const upload = await api.uploadRentalImage(file);
+    try {
+      const updated = await api.attachActionImage(action.id, upload.id);
+      if (updated)
+        setConversation((current) =>
+          current && current.id === id
+            ? {
+                ...current,
+                messages: current.messages.map((message) =>
+                  message.action?.id === updated.id
+                    ? { ...message, action: updated }
+                    : message,
+                ),
+              }
+            : current,
+        );
+      else await reload();
+    } catch (error) {
+      // Expired, decided or no longer this session's: say so (the card's control may disappear
+      // once it shows the current state), then show that state.
+      if (error instanceof AppError && error.kind === 'forbidden') {
+        if (openId.current === id)
+          setNotice(
+            'This request can no longer be used: it expired, was already decided, or your session or access changed. Nothing new was done.',
+          );
+        await reload();
+      }
+      throw error;
+    }
+    return { id: upload.id };
+  };
+
   const check = async (action: AssistantAction) => {
     if (!activeId || deciding) return;
     setDeciding(action.id);
@@ -589,6 +642,8 @@ export function useAssistantChat(
 
   return {
     actionEmailPreview: api.actionEmailPreview,
+    rentalImage,
+    attachRentalImage,
     balance,
     loadBalance,
     needsCredits,

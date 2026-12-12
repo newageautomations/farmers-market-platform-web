@@ -36,6 +36,38 @@ export interface AssistantPreview {
    * the hashed preview, never sent to the model.
    */
   dashboardLayout?: AssistantPreviewDashboardLayout | null;
+  /**
+   * P13-11b: present for `market.rental.image`, and for `market.rental.save` when its picture
+   * changes. Part of the hashed preview, never sent to the model.
+   */
+  rentalImage?: AssistantPreviewRentalImage | null;
+}
+/**
+ * P13-11b: a rental picture change. `rentalId` is null when `market.rental.save` creates a new
+ * rental. `currentImageUrl` is the stored picture (server-built URL). `imageId` is the private
+ * upload attached on the card (`attachActionImage`), shown through `assistantRentalImage`;
+ * `remove` means the picture is removed.
+ */
+export interface AssistantPreviewRentalImage {
+  rentalId: string | null;
+  rentalName: string;
+  currentImageUrl: string | null;
+  imageId: string | null;
+  remove: boolean;
+  /** A picture is requested and none is attached yet: approval is refused until one is. */
+  awaiting: boolean;
+}
+/** P13-11b: a private rental picture upload. The response never carries the file name. */
+export interface AssistantRentalImageUpload {
+  id: string;
+  width: number;
+  height: number;
+  expiresAt: string;
+}
+/** P13-11b: the server's normalized copy of a rental picture upload. */
+export interface AssistantRentalImageView {
+  id: string;
+  dataUrl: string;
 }
 /** P13-11a: one dashboard widget cell. `column` and `row` are 1-based. */
 export interface AssistantPreviewDashboardCell {
@@ -147,6 +179,19 @@ export const assistantLayoutReferenceMessages: Record<string, string> = {
   DOCUMENT_SCANNER_BUSY: 'The scanner is busy. Wait a moment and try again.',
   DOCUMENT_SERVICE_UNAVAILABLE:
     'Private image storage or scanning is unavailable. Nothing was uploaded.',
+};
+/** P13-11b: rental picture upload refusals (the shared intake codes plus the rental ones). */
+export const assistantRentalImageMessages: Record<string, string> = {
+  ...assistantLayoutReferenceMessages,
+  ASSISTANT_IMAGE_TOO_SMALL:
+    'This picture is too small. Use an image at least 200 pixels on each side.',
+  ASSISTANT_IMAGE_RATE_LIMIT:
+    'This market has reached its picture upload limit. Try again later.',
+  ASSISTANT_RENTAL_IMAGE_RATE_LIMIT:
+    'This market has reached its picture upload limit. Try again later.',
+  ASSISTANT_RENTAL_IMAGE_NOT_FOUND:
+    'This picture is no longer available. Upload it again.',
+  DOCUMENT_TOO_LARGE: 'Pictures must be 10 MB or smaller.',
 };
 /**
  * Compact hint about what is open, sent with one message. The backend treats it as untrusted,
@@ -326,7 +371,7 @@ export interface AssistantUsageRecord {
 
 const document = <R, V>(s: string) => parse(s) as TypedDocumentNode<R, V>;
 const action =
-  'id tool status previewHash expiresAt outcomeCode result preview { title effect risk notes confirmText layoutPlan fields { label value } email { templateKey draftRevision contentHash } teamChange { employee roleBefore roleAfter added removed unchanged ceilingEffect ceilingAdded ceilingRemoved ceilingAfter assistantAccess } dashboardLayout { columns before { id label column row width height hidden } after { id label column row width height hidden } changes } }';
+  'id tool status previewHash expiresAt outcomeCode result preview { title effect risk notes confirmText layoutPlan fields { label value } email { templateKey draftRevision contentHash } teamChange { employee roleBefore roleAfter added removed unchanged ceilingEffect ceilingAdded ceilingRemoved ceilingAfter assistantAccess } dashboardLayout { columns before { id label column row width height hidden } after { id label column row width height hidden } changes } rentalImage { rentalId rentalName currentImageUrl imageId remove awaiting } }';
 const message = `id seq role text createdAt toolName toolOutcome data action { ${action} }`;
 /** A turn may wait for the model provider; the backend bounds it well below this. */
 const turnTimeoutMs = 150_000;
@@ -514,6 +559,47 @@ export function createAssistantApi(options: TransportOptions) {
           { id },
         )
       ).assistantLayoutReference,
+    /**
+     * P13-11b: a private rental picture, scanned and re-encoded by the backend, for a rental picture
+     * card's Attach picture button. It stays private until an approved rental change publishes it.
+     * Only the multipart body carries the file (and its name); the response has no file name.
+     */
+    uploadRentalImage: async (file: File) =>
+      (await uploadDocumentFile(
+        options as { endpoint: string; channelToken: string },
+        parse(
+          'mutation UploadAssistantRentalImage($file: Upload!) { uploadAssistantRentalImage(file: $file) { id width height expiresAt } }',
+        ),
+        'uploadAssistantRentalImage',
+        file,
+        {},
+      )) as AssistantRentalImageUpload,
+    /** P13-11b: the stored copy for the same user and market; null once expired or foreign. */
+    rentalImage: async (id: string) =>
+      (
+        await run<
+          { assistantRentalImage: AssistantRentalImageView | null },
+          { id: string }
+        >(
+          'query AssistantRentalImage($id: String!) { assistantRentalImage(id: $id) { id dataUrl } }',
+          { id },
+        )
+      ).assistantRentalImage,
+    /**
+     * P13-11b: binds a private rental picture upload to a pending rental picture card, never via
+     * the model. The server re-plans the action and returns it with a new preview and preview
+     * hash; the previous hash no longer approves. Calling it again swaps the picture.
+     */
+    attachActionImage: async (actionId: string, imageId: string) =>
+      (
+        await run<
+          { attachAssistantActionImage: AssistantAction | null },
+          { actionId: string; imageId: string }
+        >(
+          `mutation AttachAssistantActionImage($actionId: String!, $imageId: String!) { attachAssistantActionImage(actionId: $actionId, imageId: $imageId) { ${action} } }`,
+          { actionId, imageId },
+        )
+      ).attachAssistantActionImage,
     /** P13-6: the rendered email of a pending email template action; FORBIDDEN once it is decided. */
     actionEmailPreview: async (actionId: string) =>
       (

@@ -6240,26 +6240,15 @@
       "aiExecution": "tool",
       "toolNames": [
         "market.rentals.read",
-        "market.rental.save"
+        "market.rental.save",
+        "market.rental.image"
       ],
       "riskClass": "R3",
       "toolStatus": "adapter-implemented",
-      "p13Outcome": "Partially implemented",
-      "p13Engineering": "No automated execution test. Contract-level checks only (strict input, identity refusal, grant parity) in test:assistant-p08 for market.rentals.read, market.rental.save. Register parity: test:assistant-register.",
-      "p13OwnerQA": "Reported passed: market.rentals.read (P08 acceptance)",
-      "p13Note": "Rental image upload.",
-      "p13Gap": {
-        "priority": "B",
-        "missing": "Rental image upload.",
-        "cause": "Approved by owner decision D41 (2026-12-11).",
-        "nativeService": "Rental upload",
-        "risk": "R1",
-        "prerequisite": "Sanitized upload; file bytes, names and metadata never reach the model as instructions.",
-        "complexity": "Low",
-        "batch": "P13-11 Files, dashboard layout and checklists",
-        "ownerInput": false,
-        "decision": "D41"
-      }
+      "p13Outcome": "Implemented and verified",
+      "p13Engineering": "Executed in disposable-database suite test:assistant-p13-11b (hardened intake with fake ClamAV: signature, size, scan failure, rate limit, metadata-free JPEG; foreign and expired ids refused; captured provider requests carry no file name, bytes or dimensions; set, replace and remove through market.rental.image and market.rental.save; replay reuses the Asset; stale after a native edit; read returns hasImage only; native SAVE_RENTAL image checks and stock parity). Register parity: test:assistant-register.",
+      "p13OwnerQA": "P13-11b owner QA passed 2026-12-12: A-J, then K-O after the attach button moved onto the card.",
+      "p13Note": "P13-11b (2026-12-11, D41): rental image upload gap closed. The Assistant prepares a card that asks for a picture; the person attaches it on the card (Attach picture, Swap picture), which uploads to a hardened intake (signature check, ClamAV, re-encoded metadata-free JPEG, encrypted private storage until approval) and binds it to the card without going through the model. The model never receives the picture, its id, file name or metadata. market.rental.image sets, replaces or removes a picture; market.rental.save also takes one so one card covers every change to one rental. Owner QA A-J and K-O passed 2026-12-12. Native fix: SAVE_RENTAL now checks image keys (own channel Asset or allow-listed stock image, URL rebuilt by the server) and drops unknown keys. Every listed tool appears in a passed owner checklist."
     },
     {
       "id": "manager-apps.directory",
@@ -12149,6 +12138,10 @@
     {
       "date": "2026-12-11",
       "change": "P13-11a implemented (D41): finance report results get a Download CSV button (browser export, the file never reaches the model); vendor.dashboard.read/save and market.dashboard.read/save show, hide, move and resize own dashboard widgets with a mini-map card (rows vendor-reporting.dashboard and new manager-reporting.dashboard, own-scope wrapper operations); market.preparation.read/update/remove for managers (row manager-day.market-day); market.day.read recap flag (any time, final or so far); market.attendance.read adds vendor name and booth. maxProviderInput 256,000 to 320,000 bytes (owner decision). The Assistant now receives the current date and time each turn; market finance read lock fixed. Owner QA A-H passed."
+    },
+    {
+      "date": "2026-12-11",
+      "change": "P13-11b implemented (D41): rental pictures are attached on the approval card (never through the model) and go through a hardened private intake (signature, ClamAV, metadata-free JPEG, encrypted until approval); the model never receives the picture or its id. New market.rental.image; market.rental.save takes a picture so one card covers one rental; market.rentals.read returns hasImage instead of picture URLs. Native SAVE_RENTAL now validates picture keys and drops unknown keys. Shared attach control for the card and the layout designer. Owner QA A-J and K-O passed 2026-12-12."
     }
   ],
   "implementationLogPath": "farmers-market-platform-web/docs/AI_ASSISTANT_IMPLEMENTATION.md",
@@ -12840,7 +12833,7 @@
       "P13-9 (C) Provider integrations: provider-qualified order refunds. POS catalog import, POS refund attestation and POS configuration deferred by owner decision D33 until the owner reauthorizes POS.",
       "P13-10 (C) Compliance document deletion boundary: cancelled by owner decision D34 (2026-12-10). The Assistant must not delete compliance documents.",
       "After the 2026-12-11 owner decisions (D35 to D41), the order is: P13-8c automations; P13-6c template design and HTML mode; P13-11 finance export download, rental image upload, dashboard layout and Market Day checklists; P13-9 refunds against Stripe test mode; P13-12 contact data (gated on the D36 conditions); then P09 storefront editing as its own phase (D40). See docs/AI_ASSISTANT_P13_NEXT_PLAN.md.",
-      "P13-8c automations: done and merged 2026-12-11 (owner QA A-H passed). P13-6c email design and HTML mode: done and merged 2026-12-11 (owner QA A-F passed). P13-11a finance CSV button, dashboard layout and manager Market Day preparation: implemented 2026-12-11, owner QA A-H passed.",
+      "P13-8c automations: done and merged 2026-12-11 (owner QA A-H passed). P13-6c email design and HTML mode: done and merged 2026-12-11 (owner QA A-F passed). P13-11a finance CSV button, dashboard layout and manager Market Day preparation: implemented 2026-12-11, owner QA A-H passed. P13-11b rental image upload: implemented 2026-12-11, owner QA A-J and K-O passed 2026-12-12.",
       "Owner acceptance (D): explicit exclusions, borderline handoffs, vendor-authority limits and P09 rows."
     ],
     "releaseRestrictions": "P09 storefront editing is deferred by owner decision. P12 release gates remain open. No production AI billing, live provider deployment or external pilot. POS AI capabilities are deferred by owner decision D33. Full parity is not claimed.",
