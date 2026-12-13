@@ -63,6 +63,11 @@ function outcome(action: AssistantAction) {
     return draft
       ? 'Declined. Nothing was created.'
       : 'Declined. Nothing was changed.';
+  // An approved refund that failed for good: the server's plain reason, which says no money was returned.
+  if (action.status === 'failed' && action.outcomeCode === 'REFUND_FAILED')
+    return typeof action.result?.headline === 'string'
+      ? action.result.headline
+      : 'The refund failed. No money was returned.';
   if (action.status === 'failed')
     return action.outcomeCode === 'VALIDATION_FAILED'
       ? 'Validation rejected these details. Nothing was changed. Ask again with corrected details.'
@@ -180,10 +185,13 @@ export function ActionPreview({
   attachRentalImage?: RentalImageAttacher;
 }) {
   const preview = action.preview!;
-  const state = states[action.status] ?? {
-    label: action.status,
-    tone: 'neutral' as const,
-  };
+  const state =
+    action.status === 'failed' && action.outcomeCode === 'REFUND_FAILED'
+      ? { label: 'Refund failed', tone: 'danger' as const }
+      : (states[action.status] ?? {
+          label: action.status,
+          tone: 'neutral' as const,
+        });
   const open = action.status === 'pending';
   const invoice = action.tool.startsWith('market.invoice.');
   const checking =
