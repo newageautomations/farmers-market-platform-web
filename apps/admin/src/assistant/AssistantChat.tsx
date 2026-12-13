@@ -362,6 +362,17 @@ export function ConversationView({
   let revealingNow = false;
   // Messages that wait behind the reply being revealed.
   let held: AssistantChatMessage[] = [];
+  // Tool results followed by another tool result in the same reply show
+  // their table folded, so a multi-step answer lists one open table (P13-12 QA H).
+  const folded = new Set<string>();
+  let later = false;
+  for (const current of [...messages].reverse()) {
+    if (current.role === 'user') later = false;
+    else if (current.role === 'tool') {
+      if (later) folded.add(current.id);
+      later = true;
+    }
+  }
   for (const message of messages) {
     index += 1;
     const date = parsedDate(message.createdAt);
@@ -384,6 +395,7 @@ export function ConversationView({
         message={message}
         name={name}
         head={fromAssistant && !run}
+        fold={folded.has(message.id)}
         reveal={
           revealing
             ? 'active'
@@ -925,6 +937,8 @@ const toolLabels: Record<string, string> = {
   'account.email.resetTemplateDraft': 'Reset email template',
   'account.email.campaignDesignCreate': 'New campaign design',
   'account.email.campaignDesignArchive': 'Archive campaign design',
+  'account.email.contacts': 'Email contacts',
+  'account.email.withdrawConsent': 'Withdraw email consent',
   'account.team.read': 'Team',
   'account.team.invite': 'Team invitation',
   'account.team.setPreset': 'Team access',
@@ -1126,6 +1140,7 @@ function Message({
   message,
   name,
   head,
+  fold = false,
   reveal,
   onRevealed,
   onGrow,
@@ -1144,6 +1159,8 @@ function Message({
   name: string;
   /** First of a run of assistant and tool messages: shows the avatar and meta line. */
   head: boolean;
+  /** A later tool result follows in the same reply: show this result's table folded. */
+  fold?: boolean;
   /** `active` while the reply is being revealed; `done` once a revealed reply is complete. */
   reveal?: 'active' | 'done';
   onRevealed: () => void;
@@ -1220,12 +1237,21 @@ function Message({
             )}
             {empty && <p className="assistant-muted">No records.</p>}
             {invoices && <InvoiceResults results={invoices} />}
-            {generic && (
-              <ResultTable
-                table={generic}
-                label={toolLabels[message.toolName ?? ''] ?? 'Results'}
-              />
-            )}
+            {generic &&
+              (fold ? (
+                <details className="assistant-records">
+                  <summary>Show table</summary>
+                  <ResultTable
+                    table={generic}
+                    label={toolLabels[message.toolName ?? ''] ?? 'Results'}
+                  />
+                </details>
+              ) : (
+                <ResultTable
+                  table={generic}
+                  label={toolLabels[message.toolName ?? ''] ?? 'Results'}
+                />
+              ))}
             {financeScope && financeConnection && (
               <FinanceExport
                 scope={financeScope}

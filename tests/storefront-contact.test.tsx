@@ -26,6 +26,7 @@ function fill() {
   fireEvent.change(screen.getByLabelText('Message (required)'), {
     target: { value: 'Hello\nA question' },
   });
+  fireEvent.click(screen.getByRole('checkbox', { name: /third-party tools/ }));
 }
 describe('Contact form', () => {
   it('shows errors on submit, focuses the first field and preserves valid input', () => {

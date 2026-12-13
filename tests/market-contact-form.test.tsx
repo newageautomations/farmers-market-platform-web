@@ -56,6 +56,7 @@ describe('Market contact form', () => {
     fireEvent.change(screen.getByLabelText('Stall size (required)'), {
       target: { value: '10x20' },
     });
+    fireEvent.click(screen.getByRole('checkbox', { name: /this market/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Send Message' }));
     await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(1));
     const body = JSON.parse(
