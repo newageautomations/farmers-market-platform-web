@@ -9,6 +9,8 @@ export interface ContactSubmissionInput {
   message: string;
   orderNumber: string;
   idempotencyKey: string;
+  /** The sender ticked the third-party tools notice; the API refuses anything but `true`. */
+  noticeAccepted: true;
   /** Market forms: answers to the manager's custom fields, by field id. */
   answers?: Array<{ id: string; value: string }>;
 }

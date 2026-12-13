@@ -97,6 +97,7 @@ In the editor these pages show **one list**: the page hero and any library secti
 - **Contact.** Introduction, Public contact information, the contact form and a closing invitation. **Short hero (rule):** `shortHeroPages: ['contact', 'faq']` with `shortHeroHeight: 220`. **Contact form (rule):** with `marketContactForm` on, the form is editable and accepts messages:
   - Full name, email and message are always present and required. Phone and subject can be removed.
   - Managers can add short answer, long answer and dropdown fields. There is no checkbox field. Up to 12 fields, and up to 10 choices per dropdown.
+  - Above the send button, a fixed notice checkbox is always present and required: third-party tools used by the market may see the information sent, and those providers have stated they will not share it. Managers cannot edit or remove it, and it does not count toward the 12 fields. The API refuses a message without it.
   - Visitors do not need an account. Each message is saved for the market and creates a **New website message** notification that opens **Website › Website messages** (`/market/contact-submissions`).
   - Answers to custom fields are saved with a copy of the field label, so old messages still read correctly after the form changes.
   - If every public contact detail is empty, the Public contact information row shows an "Add details" tag.

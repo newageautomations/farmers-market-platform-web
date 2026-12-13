@@ -36,3 +36,10 @@
 .checkout-terms-check a {
   text-decoration: underline;
 }
+
+/* The platform's third-party tools notice under the terms checkbox. */
+.checkout-terms-notice {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--brand-muted);
+}

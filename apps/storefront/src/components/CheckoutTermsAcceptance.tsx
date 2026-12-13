@@ -108,6 +108,11 @@ export function CheckoutTermsAcceptance({
           )}
         </span>
       </div>
+      <p className="checkout-terms-notice">
+        Third-party tools used by the sellers and the market may see your order
+        and contact information. Those providers have stated they will not share
+        it.
+      </p>
     </div>
   );
 }

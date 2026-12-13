@@ -2,7 +2,9 @@ import { useContactForm, contactFieldError } from '../lib/use-contact-form';
 export { contactFieldError } from '../lib/use-contact-form';
 import {
   Button,
+  Checkbox,
   Field,
+  FormError,
   Input,
   Textarea,
   SelectField,
@@ -14,6 +16,8 @@ import {
   contactSubjects,
   type ContactFormField,
 } from '@market/theme/storefront';
+// The notice row reuses the checkout terms checkbox row (box beside its label).
+import '../styles/checkout-terms.css';
 export function ContactForm({
   preview = false,
   initial,
@@ -324,6 +328,35 @@ export function ContactForm({
             </div>
           </>
         )}
+        {/* Directly above Send Message; the fieldset disables it in the editor preview. */}
+        <div className="contact-form-item contact-notice" data-wide="">
+          <div className="checkout-terms-check">
+            <Checkbox
+              id="contact-notice"
+              required
+              aria-invalid={!!errors['contact-notice']}
+              aria-describedby={
+                errors['contact-notice'] ? 'contact-notice-error' : undefined
+              }
+              onChange={(e) =>
+                setErrors((v) => ({
+                  ...v,
+                  'contact-notice': contactFieldError(e.target),
+                }))
+              }
+            />
+            <label htmlFor="contact-notice">
+              I understand that third-party tools used by this {recipient} may
+              see the information I send, and that those providers have stated
+              they will not share it.
+            </label>
+          </div>
+          {errors['contact-notice'] && (
+            <FormError id="contact-notice-error">
+              {errors['contact-notice']}
+            </FormError>
+          )}
+        </div>
       </fieldset>
       {failure && <Alert severity="error">{failure}</Alert>}
       {preview && (

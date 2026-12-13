@@ -4122,7 +4122,7 @@
     },
     {
       "id": "vendor-orders.contact-messages",
-      "name": "Read storefront contact messages and mark them read",
+      "name": "Read storefront contact messages with sender details, draft a reply as text, and mark them read",
       "actor": "Vendor",
       "targetPhase": "P07",
       "status": "implemented",
@@ -4171,10 +4171,10 @@
       ],
       "riskClass": "R1",
       "toolStatus": "adapter-implemented",
-      "p13Outcome": "Implemented, awaiting specific owner QA",
-      "p13Engineering": "No automated execution test. Contract-level checks only (strict input, identity refusal, grant parity) in test:assistant-p07 for vendor.contactMessages.read, vendor.contactMessage.setRead. Register parity: test:assistant-register.",
-      "p13OwnerQA": "Reported passed: vendor.contactMessages.read (P07.13)",
-      "p13Note": "Owner QA has not exercised: vendor.contactMessage.setRead."
+      "p13Outcome": "Implemented and verified",
+      "p13Engineering": "Executed in disposable-database suite test:assistant-p13-12 for vendor.contactMessages.read v2 (sender name, email, phone, order number, bounded message, another vendor and a member without the CRM grant refused). Contract-level checks in test:assistant-p07 for vendor.contactMessage.setRead. Register parity: test:assistant-register.",
+      "p13OwnerQA": "Reported passed: vendor.contactMessages.read (P07.13, version 1); vendor.contactMessages.read v2 (P13-12 checks A, E, 2026-12-13).",
+      "p13Note": "P13-12 (2026-12-12, D36): vendor.contactMessages.read v2 returns the sender name, email, phone, order number and the message (bounded), the same treatment as the market inbox. A reply is drafted as chat text; nothing is sent or deleted. Owner QA has not exercised: vendor.contactMessage.setRead."
     },
     {
       "id": "vendor-orders.pos-sale",
@@ -7108,10 +7108,10 @@
     },
     {
       "id": "manager-vendors.website-messages",
-      "name": "Read market website messages and mark read",
+      "name": "Read market website messages with sender details, draft a reply as text, and mark read",
       "actor": "Manager",
       "targetPhase": "P08",
-      "status": "mapped",
+      "status": "implemented",
       "notes": "P13 (2026-12-04): Partially implemented. Draft/edit · confirm: none · Reusable backend op · complexity Low · confidence Medium. Route: /market/contact-submissions. Gate: Authenticated. Authenticated-only resolver with service-level market scope (contact.ts:205-209). Untrusted external text.",
       "areaId": "manager-vendors",
       "entry": "action",
@@ -7157,22 +7157,10 @@
       ],
       "riskClass": "R1",
       "toolStatus": "adapter-implemented",
-      "p13Outcome": "Partially implemented",
-      "p13Engineering": "Executed in disposable-database suites test:assistant-p08, test:assistant-security. All listed tools also pass the contract-level checks. Register parity: test:assistant-register.",
-      "p13OwnerQA": "None recorded.",
-      "p13Note": "Private contact details, responses and deletion.",
-      "p13Gap": {
-        "priority": "B",
-        "missing": "Sender name and contact details; reply drafting. Deletion stays native (D36).",
-        "cause": "Owner decision D36 (2026-12-11). The owner confirmed the sharing is lawful; senders tick a required checkbox and purchasers are told in the terms or privacy policy.",
-        "nativeService": "Market contact submissions",
-        "risk": "R2",
-        "prerequisite": "Contact-form checkbox and the terms or privacy statement ship in the same batch.",
-        "complexity": "Medium",
-        "batch": "P13-12 Contact data",
-        "ownerInput": false,
-        "decision": "D36"
-      }
+      "p13Outcome": "Implemented and verified",
+      "p13Engineering": "Executed in disposable-database suite test:assistant-p13-12 for market.contactMessages.read v2 (sender name, email, phone, answers, bounded message, another market and a vendor workspace refused, message text returned as data only; a market member without the market read grant cannot exist, so that case is not built); test:assistant-p08 and test:assistant-security for market.contactMessage.setRead. Register parity: test:assistant-register.",
+      "p13OwnerQA": "Reported passed 2026-12-13: market.contactMessages.read v2 (P13-12 checks B, C, D, F).",
+      "p13Note": "P13-12 (2026-12-12, D36): market.contactMessages.read v2 returns the sender name, email, phone, subject, order number, form answers and the message (bounded). A reply is drafted as chat text and sent by the person from their own email. No tool sends or deletes a message; deletion stays native. The contact form carries a required third-party-tools notice checkbox, enforced by the API and stored as notice_version."
     },
     {
       "id": "manager-invoices.invoices-read",
@@ -9084,10 +9072,10 @@
     },
     {
       "id": "shared-account.email-audience",
-      "name": "Read audience and segments; save/archive segments; withdraw consent",
+      "name": "Read audience, contacts and segments; save/archive segments; withdraw consent",
       "actor": "Shared",
       "targetPhase": "P07",
-      "status": "mapped",
+      "status": "implemented",
       "notes": "P13 (2026-12-04): Partially implemented. Consequential · confirm: preview then confirm · Reusable backend op · complexity Medium · confidence Medium. Route: /vendor/email/audience, /market/email/audience. Gate: readOwnCommunications, manageOwnMarketing. Customer PII in reads; withdrawOwnEmailAudienceConsent changes consent state.",
       "areaId": "shared-account",
       "entry": "action",
@@ -9198,26 +9186,16 @@
         "account.email.archiveSegment",
         "account.email.segmentCriteria",
         "account.email.segmentPreview",
-        "account.email.saveSegment"
+        "account.email.saveSegment",
+        "account.email.contacts",
+        "account.email.withdrawConsent"
       ],
       "riskClass": "R4",
       "toolStatus": "security-tested",
-      "p13Outcome": "Partially implemented",
-      "p13Engineering": "Executed in disposable-database suite test:assistant-p13 for vendor and market workspaces (P13-2: discovery by role and workspace, native-equal reads and counts, approvals, stale revisions, replay, workspace switch, permission revocation and cross-market/vendor refusal) for account.email.audience, account.email.archiveSegment, account.email.segmentCriteria, account.email.segmentPreview, account.email.saveSegment; also test:assistant-p07 for account.email.archiveSegment. Register parity: test:assistant-register.",
-      "p13OwnerQA": "Reported passed: account.email.audience (P07.13); account.email.archiveSegment (P07.13); account.email.segmentCriteria, account.email.segmentPreview, account.email.saveSegment (P13-1 vendor checklist reported passed by the owner (2026-12-04; individual check outcomes were not itemized)). Market workspace: account.email.segmentCriteria, account.email.segmentPreview, account.email.saveSegment (P13-2 market checklist reported passed by the owner (2026-12-05; individual check outcomes were not itemized), check C).",
-      "p13Note": "P13-2 (2026-12-05): all five audience contracts are shared. Market CUSTOMERS, VENDORS and EXTERNAL audiences with their native filters, purposes and source grants; DYNAMIC segment create/edit/archive for each; an edit keeps the saved audience. Remaining: individually selected (MANUAL) segments and consent withdrawal stay native pending the owner decision.",
-      "p13Gap": {
-        "priority": "B",
-        "missing": "Individually selected (MANUAL) segments, read and edit, and consent withdrawal. Granting or recording consent is never an Assistant tool (D36).",
-        "cause": "Owner decision D36 (2026-12-11). The owner confirmed the sharing is lawful; senders tick a required checkbox and purchasers are told in the terms or privacy policy.",
-        "nativeService": "EmailAudienceService",
-        "risk": "R4",
-        "prerequisite": "The terms or privacy statement for purchasing customers ships in the same batch.",
-        "complexity": "Medium",
-        "batch": "P13-12 Contact data",
-        "ownerInput": false,
-        "decision": "D36"
-      }
+      "p13Outcome": "Implemented and verified",
+      "p13Engineering": "Executed in disposable-database suite test:assistant-p13 for vendor and market workspaces (P13-2: discovery by role and workspace, native-equal reads and counts, approvals, stale revisions, replay, workspace switch, permission revocation and cross-market/vendor refusal) for account.email.audience, account.email.archiveSegment, account.email.segmentCriteria, account.email.segmentPreview, account.email.saveSegment; also test:assistant-p07 for account.email.archiveSegment. Register parity: test:assistant-register. P13-12: Executed in disposable-database suite test:assistant-p13-12 for account.email.contacts, account.email.saveSegment v2 (MANUAL create, add and remove, 500 limit, foreign reference, stale revision, kind change), account.email.segmentCriteria v2 and account.email.withdrawConsent (typed email, native withdrawn state, not-subscribed denial, missing grant, no double run; end to end on the market VENDORS audience only, the vendor happy path is left to owner QA).",
+      "p13OwnerQA": "Reported passed: account.email.audience (P07.13); account.email.archiveSegment (P07.13); account.email.segmentCriteria, account.email.segmentPreview, account.email.saveSegment (P13-1 vendor checklist reported passed by the owner (2026-12-04; individual check outcomes were not itemized)). Market workspace: account.email.segmentCriteria, account.email.segmentPreview, account.email.saveSegment (P13-2 market checklist reported passed by the owner (2026-12-05; individual check outcomes were not itemized), check C). P13-12 (2026-12-13): checks G, I, J and K reported passed (account.email.contacts, account.email.withdrawConsent, market VENDORS and CUSTOMERS limits, grants). Check H passed on retest 2026-12-13 after a fix (account.email.saveSegment v2 MANUAL segments and the contact lookup). First run: asked for one customer who has purchased and subscribed to several purposes, the Assistant called account.email.contacts once per purpose, hit TOOL_TURN_LIMIT and gave an incomplete answer, and every call showed its own table. Fix: account.email.contacts takes relationship and withSubscription filters and shows a Subscribed to column; the chat folds earlier tool tables of a reply.",
+      "p13Note": "P13-2 (2026-12-05): all five audience contracts are shared. Market CUSTOMERS, VENDORS and EXTERNAL audiences with their native filters, purposes and source grants; DYNAMIC segment create/edit/archive for each; an edit keeps the saved audience. Remaining: individually selected (MANUAL) segments and consent withdrawal stay native pending the owner decision. P13-12 (2026-12-12, D36): new R0 account.email.contacts reads contact rows (name, business, email, relationships, subscription status, consent history) 20 per page; account.email.saveSegment v2 creates and edits individually selected (MANUAL) segments by adding and removing contacts, applied on the server under the segment revision; new R4 account.email.withdrawConsent withdraws one contact from one purpose through native withdrawOwnEmailAudienceConsent, approved by typing the contact email. Market CUSTOMERS contacts carry no name or email in the native audience, so withdrawal for them is refused and stays on the Email audience page. Granting consent is never a tool: register check 7 fails if any tool declares a customer subscribe or unsubscribe operation."
     },
     {
       "id": "shared-account.email-automations",
@@ -12184,6 +12162,18 @@
     {
       "date": "2026-12-12",
       "change": "P13-9 implemented (D39): vendor order and booth invoice refunds qualified against controlled Stripe transports (test:assistant-p13-9). Pending provider refunds read as pending (REFUND_PENDING, view status refund_pending) and the every-minute sweep settles the card from the native record without calling Stripe. New R3 vendor.order.refundRetry (Check refund now), vendor.order.refundsRead v2, market.invoice.read v2 (overcharged amount), market.invoice.refund v2 (resolveOvercharge, Refund removed items), new R0 vendor.boothInvoices.read (row vendor-apps.booth-invoices-read). Owner decisions 2026-12-12: Assistant saved-card collection deferred to a later batch; booth invoice refunds stuck in REVIEW deferred as a native issue (shared backlog). Owner sandbox QA pending."
+    },
+    {
+      "date": "2026-12-12",
+      "change": "P13-12 implemented (D36, owner approved the plan 2026-12-12): contact data. Contact forms carry a required third-party-tools notice checkbox, enforced by the API and stored as notice_version (one migration); checkout shows a fixed notice line and the default market terms text is corrected. market.contactMessages.read v2 and vendor.contactMessages.read v2 return sender details, answers and the bounded message; reply drafts are chat text and nothing is sent or deleted. New R0 account.email.contacts, account.email.saveSegment v2 and account.email.segmentCriteria v2 (MANUAL segments), new R4 account.email.withdrawConsent (typed email). Register check 7 blocks the customer subscribe and unsubscribe operations. Follow-up logged: retention of contact details in saved conversations. Owner QA A-L pending."
+    },
+    {
+      "date": "2026-12-13",
+      "change": "P13-12 owner QA (2026-12-13): A to G and I to L reported passed. Check H open: a lookup for a purchaser subscribed to several purposes took one account.email.contacts call per purpose, hit TOOL_TURN_LIMIT and showed every intermediate table. Owner request logged: let the Assistant draft and send a simple email through the platform email functions (D reply drafts stay chat text in P13-12)."
+    },
+    {
+      "date": "2026-12-13",
+      "change": "P13-12 owner QA complete: check H passed on retest after the fix (account.email.contacts relationship and withSubscription filters, Subscribed to column, earlier tool tables folded in the chat). All checks A to L passed."
     }
   ],
   "implementationLogPath": "farmers-market-platform-web/docs/AI_ASSISTANT_IMPLEMENTATION.md",
@@ -12876,7 +12866,8 @@
       "P13-10 (C) Compliance document deletion boundary: cancelled by owner decision D34 (2026-12-10). The Assistant must not delete compliance documents.",
       "After the 2026-12-11 owner decisions (D35 to D41), the order is: P13-8c automations; P13-6c template design and HTML mode; P13-11 finance export download, rental image upload, dashboard layout and Market Day checklists; P13-9 refunds against Stripe test mode; P13-12 contact data (gated on the D36 conditions); then P09 storefront editing as its own phase (D40). See docs/AI_ASSISTANT_P13_NEXT_PLAN.md.",
       "P13-8c automations: done and merged 2026-12-11 (owner QA A-H passed). P13-6c email design and HTML mode: done and merged 2026-12-11 (owner QA A-F passed). P13-11a finance CSV button, dashboard layout and manager Market Day preparation: implemented 2026-12-11, owner QA A-H passed. P13-11b rental image upload: implemented 2026-12-11, owner QA A-J and K-O passed 2026-12-12.",
-      "P13-9 refunds against Stripe test mode: implemented 2026-12-12, owner sandbox QA pending (web docs/AI_ASSISTANT_P13_9_PLAN.md). Marked for later by the owner 2026-12-12: Assistant collection from saved vendor cards (individual, bulk, scheduled, expense approvals), its own batch with an approval-charge design; and booth invoice refunds stuck in REVIEW, a native payments issue logged in the shared backlog.",
+      "P13-9 refunds against Stripe test mode: implemented and merged 2026-12-12, owner sandbox QA passed (web docs/AI_ASSISTANT_P13_9_PLAN.md). Marked for later by the owner 2026-12-12: Assistant collection from saved vendor cards (individual, bulk, scheduled, expense approvals), its own batch with an approval-charge design; and booth invoice refunds stuck in REVIEW, a native payments issue logged in the shared backlog.",
+      "P13-12 contact data: implemented 2026-12-12, owner QA A-L pending (web docs/AI_ASSISTANT_P13_12_PLAN.md). Follow-up: a retention or purge rule for contact details held in saved Assistant conversations (shared backlog).",
       "Owner acceptance (D): explicit exclusions, borderline handoffs, vendor-authority limits and P09 rows."
     ],
     "releaseRestrictions": "P09 storefront editing is deferred by owner decision. P12 release gates remain open. No production AI billing, live provider deployment or external pilot. POS AI capabilities are deferred by owner decision D33. Full parity is not claimed.",

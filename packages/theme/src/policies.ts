@@ -115,7 +115,7 @@ We choose vendors we trust, but we can't promise that a particular product will 
   'terms-market-dates': `Market dates, hours and locations can change, and a market is sometimes cancelled because of weather or other events outside our control.
 
 If a market you preordered for is cancelled, we'll let you know as soon as we can and refund your payment, or move your order to another date if you agree.`,
-  'terms-privacy': `We use your name, email address and phone number to manage your orders and to contact you about them. We share only the details a vendor needs to prepare your order. We never sell your personal information.`,
+  'terms-privacy': `We use your name, email address and phone number to manage your orders and to contact you about them. We share the details a vendor needs to prepare your order. Third-party tools that we and our vendors use to run this website, including AI assistants, may see your information. Those providers have stated they will not share it. We never sell your personal information.`,
   'terms-changes': `We may update these terms from time to time. The date at the top of this page shows when they last changed. If you have a question about these terms, please contact us.`,
 };
 /** Policies for a new market website: the standard topics, already written. */

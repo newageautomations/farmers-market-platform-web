@@ -5,6 +5,11 @@ export function contactFieldError(
   input: HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement,
 ) {
   if (input.id === 'contact-phone') return input.validationMessage;
+  // An unticked checkbox still has the value "on", so test `checked`.
+  if (input.id === 'contact-notice')
+    return input instanceof HTMLInputElement && input.checked
+      ? ''
+      : 'Tick the box to send your message.';
   if (
     'maxLength' in input &&
     input.maxLength > 0 &&
@@ -128,6 +133,8 @@ export function useContactForm({
                 })),
             }
           : {}),
+        // Validation above refuses to reach here unless the notice is ticked.
+        noticeAccepted: true as const,
       };
     const payload = JSON.stringify(values);
     if (!attempt.current || attempt.current.payload !== payload)

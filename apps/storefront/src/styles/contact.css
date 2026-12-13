@@ -51,6 +51,11 @@
 .contact-page .phone-controls input {
   min-width: 0;
 }
+/* The notice checkbox row: some themes place a field's error absolutely under
+   its field, so the row is their positioning anchor too. */
+.contact-notice {
+  position: relative;
+}
 .contact-information {
   padding: clamp(1.25rem, 3vw, 2rem);
   background: var(--brand-surface);
