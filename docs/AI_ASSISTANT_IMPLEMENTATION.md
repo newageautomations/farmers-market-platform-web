@@ -2105,7 +2105,7 @@ npm.cmd run demo:market-operations:serve
 
    Expect `Assistant provider: LIVE Anthropic development pilot (api.anthropic.com allowed; real provider charges apply).` If it says `live Anthropic refused (REASON)`, no call can happen; fix the named condition. `Read-Host -MaskInput` needs PowerShell 7.1 or later.
 
-4. **Other terminals.** Start the worker, Admin and storefront in separate terminals that do **not** have `ASSISTANT_DEV_LIVE_PROVIDER` or the key set. A demo command other than `serve` refuses to start if the opt-in is present.
+4. **Other terminals.** Start the worker, Admin and storefront in separate terminals that do **not** have `ASSISTANT_DEV_LIVE_PROVIDER` or the key set. In the worker terminal only, first run `$env:ASSISTANT_ENABLED = 'true'`: the Assistant's per-minute sweep (queued jobs, refund card settling) runs in the worker and is skipped while the Assistant is off there. A demo command other than `serve` refuses to start if the opt-in is present.
 
 ```powershell
 npm.cmd run demo:market-operations:worker
@@ -4595,6 +4595,37 @@ Three disposable databases from failed writer iterations remain:
 - **D passed.**
 - **C, E, F and G passed** after the API and worker restart (owner report): C on invoice 266, E on invoice 268 (Refund removed items, $30), F on Manna Roots booth invoices, G refusals for another vendor's order (410) and another market's invoice (81). The three rows are now Implemented and verified.
 - **Setup fix.** In the worktree, the storefront dev server refused the React client file (403) because it resolved from the main checkout's `node_modules`, so no island hydrated. `apps/storefront/config.ts` now allows that folder in development only.
+
+### Refund status follow-ups (2026-12-13)
+
+Built after the native refund fixes merged (API PR 15, web PR 16). They close the three Assistant gaps those fixes left. No migration: the outcome code column is a varchar. Owner QA passed 2026-12-13 (all six steps below, on `vendure_demo_market_ops` with the live provider).
+
+- **A failed refund has its own outcome, `REFUND_FAILED`.** A booth card refund the invoice service closes as FAILED, and an order refund Stripe fails after reporting success, are final and proven: no money was returned. The receipt is `failed` with outcome `REFUND_FAILED` and keeps its result, so the card reads **Refund failed** with the plain reason. `REFUND_NEEDS_REVIEW` ("Needs reconciliation") is now only for outcomes that are not proven.
+  - The approval returns `FAILED` (it returned `UNCERTAIN`) and adds one notice with the reason to the conversation. It is never announced as "Approved and completed".
+  - Cards an earlier version left as `REFUND_NEEDS_REVIEW` for a FAILED booth refund change on the next sweep.
+  - Web: `apps/admin/src/assistant/ActionPreview.tsx` shows the label and the server's sentence for this outcome. The generic `failed` state already existed; no new status value.
+- **Completed refund cards follow the native record for 30 days.** Each minute the sweep (`ToolExecutor.settleRefunds`, `recheckCompletedRefunds`) compares refund receipts completed in the last 30 days with their native refunds. One that no longer reads complete is downgraded, in practice to `REFUND_FAILED` when Stripe failed it late.
+  - Cost per sweep: one receipt query and one native query per refund kind, newest 500 receipts, no provider call, and no write unless a receipt changes.
+  - After 30 days a completed receipt is final and is not read again. The length is one constant, `refundRecheckWindowMs` in `src/plugins/assistant/tool-executor.ts`. The owner confirmed 30 days on 2026-12-13.
+  - It applies to order refunds. A booth invoice refund that Stripe fails after completion stays COMPLETED natively (the invoice is frozen instead), so its card stays completed; see the backlog.
+  - Like other sweep changes, the card updates on **Check status** or a reload, and no conversation message is added.
+- **Order refund history** (`vendor.order.refundsRead`): a refund Stripe failed late reads "failed, no money returned", with the order page's sentence.
+- **Vendor booth invoices** (`vendor.boothInvoices.read` v2): adds `failedRefunds`, the market's card refunds that failed, each with amount, date and the vendor's sentence from the Booths page. The manager's reason is not included. They stay out of `refunds`, as on the native read.
+
+Verified 2026-12-13: API `npm run build:local`; `npm run test:assistant-p13-9` run alone; `npm run test:assistant-register` (the 7 known mismatches only); web typecheck clean in the touched file. Not run: browser checks, web unit tests.
+
+#### Owner QA checklist (refund status follow-ups)
+
+Run on `vendure_demo_market_ops` with the API server and worker restarted on this code. Nothing to migrate. The worker terminal needs `$env:ASSISTANT_ENABLED = 'true'` (and nothing else from the live setup): the per-minute sweep runs only in the worker and does nothing while the Assistant is off there, so steps 2 and 6 would never change. A vendor asks about their own order number: the failed refund is on Manna Roots order 415, which is the vendor part of the customer's combined order 414. Asking a vendor Assistant about 414 is refused. Do not use card 4000 0000 0000 5126 on a booth invoice.
+
+| Step | Do | Expect |
+| --- | --- | --- |
+| 1. Late order failure, existing | As Manna Roots, ask "Show the refund history for order 415". | The $9.23 refund reads as failed: no money was returned, refund the customer another way. Not "completed" or "needs review". |
+| 2. Its old card | The order 415 refund was approved in the Assistant on 2026-12-12 (P13-9 QA step B). Reopen that conversation as Manna Roots after the worker has run for a minute. | The card reads **Refund failed** with the same sentence, not **Approved**. |
+| 3. Booth refund that fails | As the Boerne Market Manager: "Refund $10 of the card payment on invoice 100, reason: test". Type the confirmation and approve. | The card reads **Refund failed** and says the payment account was changed, no money was returned, return it another way. No "Needs reconciliation". The invoice is not frozen. History gains one more "Refund failed" entry (expected: each attempt adds one). |
+| 4. Vendor view | As Manna Roots: "Show booth invoice 100 and any refunds". | The answer lists the failed card refunds: no money was returned, contact the market. No reason about payment accounts, no codes. |
+| 5. Ordinary refund | Refund one unit of a fresh order paid with 4242 4242 4242 4242 through the Assistant. | The card reads **Approved**, as before. |
+| 6. Late failure, new (optional) | Buy a fresh order with 4000 0000 0000 5126 and refund one unit through the Assistant. Wait a few minutes for Stripe to fail it and for the worker, then press **Check status** or reload. | The card first reads **Approved**, then **Refund failed**. |
 
 ### Limitations
 
