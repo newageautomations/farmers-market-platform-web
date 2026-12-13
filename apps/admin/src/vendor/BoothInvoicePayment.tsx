@@ -26,6 +26,7 @@ import { StatusBadge } from '../market/presentation';
 import {
   InvoiceHistory,
   paymentMethodLabel,
+  vendorRefundFailureMessage,
 } from '../market/phase14/InvoiceHistory';
 import { InvoiceTable } from '../market/phase14/InvoiceTable';
 import { CardChargeRows, outstanding } from '../market/phase14/InvoiceActions';
@@ -568,6 +569,16 @@ export function BoothInvoicePayment({
             {!detail && !error && <Spinner label="Loading invoice" />}
             {detail && i && (
               <>
+                {/* Only the latest failed card refund, and only while recent: every attempt stays in History. */}
+                {[...(i.failedRefunds ?? [])]
+                  .sort((x, y) => y.createdAt.localeCompare(x.createdAt))
+                  .slice(0, 1)
+                  .filter((r) => Date.now() - Date.parse(r.createdAt) < 14 * 86400000)
+                  .map((r) => (
+                    <Alert key={`failed-refund-${r.id}`} severity="warning">
+                      {vendorRefundFailureMessage(money(r.amountMinor, r.currency))}
+                    </Alert>
+                  ))}
                 <div className="booth-invoice-meta">
                   <StatusBadge>
                     {dateCancelled

@@ -11,7 +11,11 @@ import {
 import { MinorPriceInput } from '../../PriceInput';
 import { WizardProgress } from '../../WizardProgress';
 import { Check, Control, Entry, moneyLabel } from './common';
-import { paymentMethodLabel } from './InvoiceHistory';
+import {
+  paymentMethodLabel,
+  refundFailureMessage,
+  refundUnconfirmedMessage,
+} from './InvoiceHistory';
 
 type Payment = NonNullable<MarketOperationsData['payments']>[number];
 type Preview = {
@@ -24,11 +28,19 @@ type Preview = {
   };
 };
 export type InvoiceSuccess = { title: string; message: string };
-/** Runs one financial command; the dialog owns busy state and the animated result. */
+/** A command that reached the server but must not read as a success. */
+export type InvoiceResultNotice = {
+  kind: 'failure' | 'pending';
+  title: string;
+  message: string;
+};
+/** Runs one financial command; the dialog owns busy state and the animated result.
+ * `check` may turn a returned record into a failure or pending notice. */
 export type InvoiceSubmit = (
   command: OperationsCommand,
   success: InvoiceSuccess,
   failureTitle: string,
+  check?: (result: unknown) => InvoiceResultNotice | undefined,
 ) => Promise<void>;
 type ActionProps = {
   invoice: BoothInvoice;
@@ -50,7 +62,8 @@ export function refundablePayments(i: BoothInvoice, payments: Payment[]) {
     .filter((p) => !['WAIVED', 'COMPLIMENTARY'].includes(p.method))
     .map((p) => {
       const refunded = (i.refunds ?? [])
-        .filter((r) => r.paymentId === p.id)
+        // A failed refund returned no money, so its amount stays refundable.
+        .filter((r) => r.paymentId === p.id && r.state !== 'FAILED')
         .reduce((n, r) => n + r.amountMinor, 0);
       return { ...p, refunded, refundable: p.amountMinor - refunded };
     })
@@ -526,6 +539,45 @@ export function VoidAction({ invoice: i, busy, submit, onBack }: ActionProps) {
   );
 }
 
+/** Card refunds the server could not confirm either way; they keep the invoice frozen. */
+export const unconfirmedCardRefunds = (i: BoothInvoice) =>
+  (i.refunds ?? []).filter(
+    (r) => r.method === 'STRIPE' && r.state === 'REVIEW',
+  );
+
+/** Reads a REFUND_PAYMENT result: a FAILED card refund returned no money and a
+ * REVIEW one is unconfirmed, so neither may be shown as a success. */
+export function refundResultNotice(
+  result: unknown,
+  fallbackAmount: string,
+  currency: string,
+): InvoiceResultNotice | undefined {
+  const row = result as {
+    state?: unknown;
+    reviewCode?: unknown;
+    amountMinor?: unknown;
+  } | null;
+  if (!row || typeof row !== 'object') return undefined;
+  const code = typeof row.reviewCode === 'string' ? row.reviewCode : null;
+  const amount =
+    typeof row.amountMinor === 'number'
+      ? moneyLabel(row.amountMinor, currency)
+      : fallbackAmount;
+  if (row.state === 'FAILED')
+    return {
+      kind: 'failure',
+      title: 'Refund failed · money not returned',
+      message: refundFailureMessage(code),
+    };
+  if (row.state === 'REVIEW')
+    return {
+      kind: 'pending',
+      title: 'Refund not confirmed',
+      message: refundUnconfirmedMessage(amount),
+    };
+  return undefined;
+}
+
 /** Two-step refund: choose the payment and amount, then review the server's
  * calculation and confirm. */
 export function RefundAction({
@@ -803,6 +855,13 @@ export function RefundAction({
                     message: `${moneyLabel(preview.shares.gross, i.currency)} returned to ${i.recipientSnapshot.businessName} by ${paymentMethodLabel(payment?.method ?? '').toLowerCase()}.`,
                   },
                   'Refund not recorded',
+                  // A FAILED or unconfirmed card refund is never shown as returned.
+                  (result) =>
+                    refundResultNotice(
+                      result,
+                      moneyLabel(preview.shares.gross, i.currency),
+                      i.currency,
+                    ),
                 )
               }
             >

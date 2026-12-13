@@ -515,6 +515,12 @@ export interface InvoiceRefund {
   reason: string;
   returnedAt: string;
   createdAt: string;
+  /**
+   * Manager reads include REVIEW (invoice frozen) and FAILED (no money returned,
+   * invoice not frozen). FAILED reviewCode: INVOICE_REFUND_PROVIDER_FAILED,
+   * INVOICE_REFUND_PAYMENT_ACCOUNT_CHANGED
+   * or INVOICE_REFUND_NEVER_SENT. REFUND_PAYMENT may return a FAILED row directly.
+   */
   state: string;
   reviewCode: string | null;
   shares: {
@@ -530,6 +536,14 @@ export interface BoothInvoice extends OperationsRecord {
   remainingMinor?: number;
   adjustments?: InvoiceAdjustment[];
   refunds?: InvoiceRefund[];
+  /** Vendor read `ownBoothInvoice` only: card refunds that failed (no money returned). Absent on older APIs. */
+  failedRefunds?: Array<{
+    id: number;
+    amountMinor: number;
+    currency: string;
+    createdAt: string;
+    reviewCode: string | null;
+  }>;
   /** Phase G.4: null for vendor-owned per-unit invoices; find the booth through `lines[].assignmentId`. */
   assignmentId: number | null;
   /** Phase G.4: per-unit invoices belong to the vendor for one occurrence. Legacy invoices are `ASSIGNMENT`. */

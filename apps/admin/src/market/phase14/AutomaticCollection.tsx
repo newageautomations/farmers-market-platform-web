@@ -469,7 +469,9 @@ export function useInvoiceCollection(
     (invoice.status === 'DRAFT' && invoice.scope === 'OCCURRENCE_UNITS');
   const reserved =
     collections.some((c) => c.active || c.state === 'REVIEW') ||
-    (invoice.refunds ?? []).some((r) => r.state !== 'COMPLETED');
+    (invoice.refunds ?? []).some(
+      (r) => r.state !== 'COMPLETED' && r.state !== 'FAILED',
+    );
   const enabled = !!api && canManage && !settled && collectable && !reserved;
   const read = useCallback(
     async () =>
