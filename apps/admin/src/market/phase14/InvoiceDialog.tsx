@@ -36,8 +36,11 @@ import {
   VoidAction,
   outstanding,
   refundablePayments,
+  unconfirmedCardRefunds,
+  type InvoiceResultNotice,
   type InvoiceSubmit,
 } from './InvoiceActions';
+import { refundUnconfirmedMessage } from './InvoiceHistory';
 import {
   ExpenseApprovalBadge,
   ExpenseApprovalRequest,
@@ -64,6 +67,8 @@ type Outcome = {
   ok: boolean;
   title: string;
   message: string;
+  /** Set when the server answered but the result is not a success (e.g. a FAILED refund). */
+  notice?: InvoiceResultNotice['kind'];
   retry?: () => void;
 };
 
@@ -143,7 +148,12 @@ export function InvoiceDialog({
     reserved,
     refresh: refreshCollection,
   } = useInvoiceCollection(collectionApi, i, { canManage, collections });
-  const submit: InvoiceSubmit = async (command, success, failureTitle) => {
+  const submit: InvoiceSubmit = async (
+    command,
+    success,
+    failureTitle,
+    check,
+  ) => {
     if (lock.current) return;
     lock.current = true;
     setBusy(true);
@@ -157,16 +167,26 @@ export function InvoiceDialog({
       setBusy(false);
     }
     capture();
+    // No retry for a notice: resending the same request key would only replay
+    // it. Back to invoice remounts the form, which mints a fresh key.
+    const notice = result ? check?.(result) : undefined;
     setOutcome(
-      result
-        ? { ok: true, ...success }
-        : {
+      notice
+        ? {
             ok: false,
-            title: failureTitle,
-            message: '',
-            // The same idempotency key is resent, so a retry can never apply twice.
-            retry: () => void submit(command, success, failureTitle),
-          },
+            notice: notice.kind,
+            title: notice.title,
+            message: notice.message,
+          }
+        : result
+          ? { ok: true, ...success }
+          : {
+              ok: false,
+              title: failureTitle,
+              message: '',
+              // The same idempotency key is resent, so a retry can never apply twice.
+              retry: () => void submit(command, success, failureTitle, check),
+            },
     );
   };
   const due = outstanding(i);
@@ -242,27 +262,43 @@ export function InvoiceDialog({
       <div ref={root} className="booth-invoice-body">
         {outcome ? (
           <div
-            className={`booth-invoice-outcome ${outcome.ok ? 'is-success' : 'is-failure'}`}
+            className={`booth-invoice-outcome ${
+              outcome.ok
+                ? 'is-success'
+                : outcome.notice === 'pending'
+                  ? 'is-pending'
+                  : 'is-failure'
+            }`}
           >
-            <div role={outcome.ok ? 'status' : 'alert'}>
+            <div
+              role={outcome.ok || outcome.notice === 'pending' ? 'status' : 'alert'}
+            >
               <span
                 className="reward-published-check booth-invoice-outcome-mark"
                 aria-hidden="true"
               >
-                <UtilityIcon name={outcome.ok ? 'check' : 'close'} />
+                <UtilityIcon
+                  name={
+                    outcome.ok
+                      ? 'check'
+                      : outcome.notice === 'pending'
+                        ? 'clock'
+                        : 'close'
+                  }
+                />
               </span>
               <h3 ref={heading} tabIndex={-1}>
                 {outcome.title}
               </h3>
               <p>
-                {outcome.ok
+                {outcome.ok || outcome.notice
                   ? outcome.message
                   : (error?.message ??
                     'The result could not be confirmed. Try again to check the original request. It will not be applied twice.')}
               </p>
             </div>
             <div className="ui-actions booth-invoice-outcome-actions">
-              {outcome.ok ? (
+              {outcome.ok || outcome.notice ? (
                 <>
                   <FarmstandButton variant="secondary" onClick={close}>
                     Close
@@ -335,13 +371,21 @@ export function InvoiceDialog({
               )}
               {reserved && (
                 <Alert severity="info">
-                  A payment or refund is processing or needs reconciliation.
-                  Changes and new payments are unavailable until it is resolved.
+                  A payment or refund on this invoice is still being processed
+                  or could not be confirmed. Changes and new payments are
+                  unavailable until it is settled.
                 </Alert>
               )}
               {reconciliation && (
                 <Alert severity="warning">{reconciliation}</Alert>
               )}
+              {unconfirmedCardRefunds(i).map((r) => (
+                <Alert key={`refund-review-${r.id}`} severity="warning">
+                  {refundUnconfirmedMessage(
+                    moneyLabel(r.amountMinor, i.currency),
+                  )}
+                </Alert>
+              ))}
               {collection.kind === 'blocked' &&
                 collection.reason &&
                 !awaitingDecision &&

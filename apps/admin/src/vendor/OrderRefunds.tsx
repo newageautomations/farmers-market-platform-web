@@ -9,6 +9,13 @@ import type {
 } from '@market/api';
 import { safeError } from '@market/api';
 
+/** Stripe reported the customer refund as successful, then could not return the money. */
+const failedAfterSettlement = (refund: {
+  reconciliationCode: string | null;
+}) =>
+  refund.reconciliationCode ===
+  'STRIPE_CUSTOMER_REFUND_FAILED_AFTER_SETTLEMENT';
+
 /** Order-specific composition. POS refund dialogs own cash/provider attestations which do not apply to preorders. */
 export function OrderRefunds({
   api,
@@ -170,10 +177,18 @@ export function OrderRefunds({
                   refund.financialState === 'COMPLETED' ? 'success' : 'warning'
                 }
               >
-                {refund.financialState === 'COMPLETED'
-                  ? 'Refund confirmed'
-                  : 'Refund requires verification'}
+                {failedAfterSettlement(refund)
+                  ? 'Refund failed'
+                  : refund.financialState === 'COMPLETED'
+                    ? 'Refund confirmed'
+                    : 'Refund requires verification'}
               </Badge>
+              {failedAfterSettlement(refund) && (
+                <span>
+                  Stripe could not return this money to the customer. Refund
+                  them another way.
+                </span>
+              )}
               <strong>{money(refund.amount)}</strong>
               <span>
                 Online payment fee:{' '}

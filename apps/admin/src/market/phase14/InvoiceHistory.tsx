@@ -27,6 +27,8 @@ export type InvoiceHistoryEntry = {
 /** The state of a payment attempt, for its history status badge. */
 function collectionStatus(c: Collection): { label: string; tone: StatusTone } {
   const sentence = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+  if (c.reviewCode === 'INVOICE_REFUND_FAILED_AFTER_COMPLETION')
+    return { label: 'Refund failed after completion', tone: 'danger' };
   if (c.automatic) {
     if (c.reviewCode === 'AUTOMATIC_CARD_DECLINED') return { label: 'Card declined', tone: 'danger' };
     if (c.reviewCode === 'AUTOMATIC_AUTHENTICATION_FAILED') return { label: 'Not charged', tone: 'danger' };
@@ -49,6 +51,27 @@ export const paymentMethodLabel = (method: string) =>
   method === 'STRIPE'
     ? 'Stripe'
     : method.charAt(0) + method.slice(1).toLowerCase().replaceAll('_', ' ');
+
+/** Plain-language reason a card refund failed (no money was returned), for
+ * managers. Unknown or missing codes fall back to the generic sentence. */
+export function refundFailureMessage(reviewCode: string | null | undefined) {
+  switch (reviewCode) {
+    case 'INVOICE_REFUND_PROVIDER_FAILED':
+      return "The card refund did not go through. The vendor's bank or card company could not accept it, so no money was returned. Return the money another way, such as cash or check.";
+    case 'INVOICE_REFUND_PAYMENT_ACCOUNT_CHANGED':
+      return "This payment can't be refunded to the card because the market's payment account was changed after this invoice was set up. No money was returned. Return the money another way, such as cash or check.";
+    default:
+      return 'The card refund could not be sent, so no money was returned. Return the money another way, such as cash or check.';
+  }
+}
+
+/** A card refund that may still be in flight; the invoice stays frozen. */
+export const refundUnconfirmedMessage = (amount: string) =>
+  `We couldn't confirm whether the ${amount} card refund went through. This invoice can't be changed until that is settled. Contact support.`;
+
+/** The vendor's sentence for a failed card refund; never the manager's reason. */
+export const vendorRefundFailureMessage = (amount: string) =>
+  `A ${amount} card refund from the market could not be completed. No money was returned to you. Contact the market to arrange your refund another way.`;
 
 /** One newest-first ledger from the invoice's adjustments, payments, refunds
  * and unfinished online collections. Amounts are the server's records. */
@@ -74,22 +97,49 @@ export function invoiceHistory(
       detail: `Payment ${p.id}`,
       balance: -p.amountMinor,
     })),
-    ...(i.refunds ?? []).map((r) => ({
-      key: `refund:${r.id}`,
-      at: r.state === 'COMPLETED' ? r.returnedAt : r.createdAt,
-      message: `Refund · ${paymentMethodLabel(r.method)}${
-        r.state === 'COMPLETED' ? '' : ' · pending verification'
-      }${r.reviewCode ? ' · requires reconciliation' : ''}`,
-      detail: [
-        r.reason,
-        `from payment ${r.paymentId}`,
-        r.shares.gross !== r.amountMinor &&
-          `vendor received ${moneyLabel(r.shares.gross, i.currency)} including fees`,
-      ]
-        .filter(Boolean)
-        .join(' · '),
-      balance: r.amountMinor,
-    })),
+    ...(i.refunds ?? []).map((r) =>
+      r.state === 'FAILED'
+        ? {
+            key: `refund:${r.id}`,
+            at: r.createdAt,
+            message: 'Refund failed · money not returned',
+            detail: `${moneyLabel(r.amountMinor, i.currency)} from payment ${r.paymentId}. ${refundFailureMessage(r.reviewCode)}`,
+            // A failed refund returned no money, so the balance due is unchanged.
+            balance: null,
+          }
+        : {
+            key: `refund:${r.id}`,
+            at: r.state === 'COMPLETED' ? r.returnedAt : r.createdAt,
+            message: `Refund · ${paymentMethodLabel(r.method)}${
+              r.state === 'REVIEW' || r.reviewCode
+                ? ' · not confirmed'
+                : r.state === 'COMPLETED'
+                  ? ''
+                  : ' · pending verification'
+            }`,
+            detail: [
+              r.reason,
+              `from payment ${r.paymentId}`,
+              r.shares.gross !== r.amountMinor &&
+                `vendor received ${moneyLabel(r.shares.gross, i.currency)} including fees`,
+            ]
+              .filter(Boolean)
+              .join(' · '),
+            balance: r.amountMinor,
+          },
+    ),
+    // Vendor read only: failed card refunds, which `refunds` leaves out there.
+    ...(i.failedRefunds ?? [])
+      .filter((f) => !(i.refunds ?? []).some((r) => r.id === f.id))
+      .map((f) => ({
+        key: `refund:${f.id}`,
+        at: f.createdAt,
+        message: 'Refund failed · money not returned',
+        detail: vendorRefundFailureMessage(
+          moneyLabel(f.amountMinor, f.currency || i.currency),
+        ),
+        balance: null,
+      })),
     // A completed online payment also appears as its payment record, which
     // carries the balance change; the attempt itself only explains the fees.
     ...collections.map((c) => ({
