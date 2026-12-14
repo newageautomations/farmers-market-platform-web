@@ -194,6 +194,31 @@ export function VisualStorefrontEditor({
     !!websiteId &&
     assistantHost.allowed(market ? '/market/storefront' : '/vendor/storefront');
   const [aiOpen, setAiOpen] = useState(false);
+  const aiShown = aiOpen && aiAvailable;
+  // Owner 2026-12-14: the left panel collapses to a rail while Write with AI is open and returns
+  // to the person's own choice when it closes; its toggle works at any time. Opening Write with
+  // AI clears the while-open choice (null: collapsed). Nothing here is kept between visits.
+  const [sidebarChoice, setSidebarChoice] = useState(true);
+  const [sidebarWithAi, setSidebarWithAi] = useState<boolean | null>(null);
+  const sidebarOpen = aiShown ? (sidebarWithAi ?? false) : sidebarChoice;
+  // Write with AI is wider than the inspector and its left edge resizes it, up to half the
+  // window. The width is clamped to the current window on every render and not kept.
+  const [aiWidth, setAiWidth] = useState(440);
+  const [windowWidth, setWindowWidth] = useState(() => window.innerWidth);
+  const [resizingAi, setResizingAi] = useState(false);
+  const editorBody = useRef<HTMLDivElement>(null);
+  const aiMax = Math.max(0, Math.floor(windowWidth / 2));
+  const aiMin = Math.min(360, aiMax);
+  const clampAi = (width: number) =>
+    Math.min(Math.max(Math.round(width), aiMin), aiMax);
+  const aiColumnWidth = clampAi(aiWidth);
+  useEffect(() => {
+    if (!aiShown) return;
+    const measure = () => setWindowWidth(window.innerWidth);
+    measure();
+    window.addEventListener('resize', measure);
+    return () => window.removeEventListener('resize', measure);
+  }, [aiShown]);
   /** A proposal shown in the preview. It adds no history and ends when the draft changes. */
   const [aiPreview, setAiPreview] = useState<{
     actionId: string;
@@ -481,7 +506,11 @@ export function VisualStorefrontEditor({
   function choose(value: StorefrontEditorSection, fromPreview = false) {
     // Choosing a section in the sidebar shows its settings in the right column, where Write with
     // AI sits. A click in the preview keeps Write with AI (and a proposal preview) open.
-    if (!fromPreview) setAiOpen(false);
+    if (!fromPreview) {
+      // A choice made in the left panel opened beside Write with AI keeps that panel open.
+      if (aiShown && sidebarOpen) setSidebarChoice(true);
+      setAiOpen(false);
+    }
     if (
       [
         'header',
@@ -1531,7 +1560,7 @@ export function VisualStorefrontEditor({
       }}
     >
       <section
-        className="visual-storefront-editor designer website-editor-workspace"
+        className="visual-storefront-editor designer website-editor-workspace storefront-website-editor"
         aria-label="Storefront editor"
       >
         <div className="visual-editor-toolbar designer-chrome">
@@ -1553,7 +1582,10 @@ export function VisualStorefrontEditor({
               className="button-selection-fill"
               aria-pressed={aiOpen}
               aria-controls={aiOpen ? 'website-ai-drawer' : undefined}
-              onClick={() => setAiOpen((open) => !open)}
+              onClick={() => {
+                setSidebarWithAi(null);
+                setAiOpen((open) => !open);
+              }}
             >
               <UtilityIcon name="assistant" /> Write with AI
             </Button>
@@ -1703,11 +1735,41 @@ export function VisualStorefrontEditor({
             </>
           )}
         </div>
-        <div className="visual-editor-body">
+        <div
+          ref={editorBody}
+          className={`visual-editor-body${sidebarOpen ? '' : ' is-sidebar-collapsed'}${resizingAi ? ' is-resizing' : ''}`}
+          style={
+            aiShown
+              ? ({
+                  '--website-editor-right': `${aiColumnWidth}px`,
+                } as React.CSSProperties)
+              : undefined
+          }
+        >
           <aside
+            id="website-editor-sidebar"
             className="visual-editor-sidebar designer-chrome"
             aria-label="Storefront settings"
           >
+            {/* Collapsing hides the rest of this panel with CSS; it stays mounted for its portals. */}
+            <div className="website-editor-panel-rail">
+              <IconButton
+                icon="panel"
+                label={
+                  sidebarOpen ? 'Hide settings panel' : 'Show settings panel'
+                }
+                variant="tertiary"
+                size="compact"
+                type="button"
+                aria-expanded={sidebarOpen}
+                aria-controls="website-editor-sidebar"
+                onClick={() =>
+                  aiShown
+                    ? setSidebarWithAi(!sidebarOpen)
+                    : setSidebarChoice(!sidebarOpen)
+                }
+              />
+            </div>
             <div className="visual-editor-page-selector">
               <SelectField
                 id="editor-page"
@@ -2164,6 +2226,50 @@ export function VisualStorefrontEditor({
               }}
             />
           </div>
+          {aiShown && (
+            <div
+              className="website-ai-resizer"
+              role="separator"
+              tabIndex={0}
+              aria-orientation="vertical"
+              aria-label="Resize Write with AI"
+              aria-controls="website-ai-drawer"
+              aria-valuenow={aiColumnWidth}
+              aria-valuemin={aiMin}
+              aria-valuemax={aiMax}
+              aria-valuetext={`${aiColumnWidth} pixels wide`}
+              onPointerDown={(event) => {
+                if (event.button !== 0) return;
+                event.currentTarget.setPointerCapture(event.pointerId);
+                setResizingAi(true);
+              }}
+              onPointerMove={(event) => {
+                if (!event.currentTarget.hasPointerCapture(event.pointerId))
+                  return;
+                const right =
+                  editorBody.current?.getBoundingClientRect().right ??
+                  window.innerWidth;
+                setAiWidth(clampAi(right - event.clientX));
+              }}
+              // Capture ends on pointerup and pointercancel, which fires lostpointercapture.
+              onLostPointerCapture={() => setResizingAi(false)}
+              onKeyDown={(event) => {
+                const next =
+                  event.key === 'ArrowLeft'
+                    ? aiColumnWidth + 16
+                    : event.key === 'ArrowRight'
+                      ? aiColumnWidth - 16
+                      : event.key === 'Home'
+                        ? aiMin
+                        : event.key === 'End'
+                          ? aiMax
+                          : null;
+                if (next === null) return;
+                event.preventDefault();
+                setAiWidth(clampAi(next));
+              }}
+            />
+          )}
           {aiOpen && aiAvailable && assistantHost && websiteId && (
             <aside
               id="website-ai-drawer"

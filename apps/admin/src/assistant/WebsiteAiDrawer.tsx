@@ -441,42 +441,49 @@ export function WebsiteAiDrawer(props: WebsiteAiDrawerProps) {
   const start = (kind: keyof typeof starters) =>
     void send({ text: starters[kind] });
   const locked = chat.sending || !!chat.deciding || busy || saving;
+  // Owner 2026-12-14: the intro and the Start menu only stand before a conversation. A sent
+  // message (shown at once as pending) or a remembered conversation still loading counts.
+  const started = !!chat.activeId || !!chat.conversation?.messages.length;
   return (
     <div className="designer-ai">
-      <p className="designer-ai-intro">
-        Proposals use this editor’s own pages, sections and settings. Before
-        each message, your unsaved edits are saved as a draft, so the assistant
-        reads what you see. Nothing changes until you accept a proposal, and
-        your public website changes only when you Publish.
-      </p>
-      <PanelSection title="Start" defaultOpen={!chat.conversation}>
-        <div className="designer-ai-starters">
-          <Button
-            variant="secondary"
-            size="compact"
-            disabled={locked}
-            onClick={() => start('copy')}
-          >
-            Improve the homepage copy
-          </Button>
-          <Button
-            variant="secondary"
-            size="compact"
-            disabled={locked}
-            onClick={() => start('faq')}
-          >
-            Tighten the FAQ
-          </Button>
-          <Button
-            variant="secondary"
-            size="compact"
-            disabled={locked}
-            onClick={() => start('order')}
-          >
-            Suggest a better section order
-          </Button>
-        </div>
-      </PanelSection>
+      {!started && (
+        <p className="designer-ai-intro">
+          Proposals use this editor’s own pages, sections and settings. Before
+          each message, your unsaved edits are saved as a draft, so the
+          assistant reads what you see. Nothing changes until you accept a
+          proposal, and your public website changes only when you Publish.
+        </p>
+      )}
+      {!started && (
+        <PanelSection title="Start" defaultOpen={!chat.conversation}>
+          <div className="designer-ai-starters">
+            <Button
+              variant="secondary"
+              size="compact"
+              disabled={locked}
+              onClick={() => start('copy')}
+            >
+              Improve the homepage copy
+            </Button>
+            <Button
+              variant="secondary"
+              size="compact"
+              disabled={locked}
+              onClick={() => start('faq')}
+            >
+              Tighten the FAQ
+            </Button>
+            <Button
+              variant="secondary"
+              size="compact"
+              disabled={locked}
+              onClick={() => start('order')}
+            >
+              Suggest a better section order
+            </Button>
+          </div>
+        </PanelSection>
+      )}
       {applyError && <Alert severity="warning">{applyError}</Alert>}
       <div className="designer-ai-chat">
         <WebsiteProposalContext.Provider value={proposals}>
