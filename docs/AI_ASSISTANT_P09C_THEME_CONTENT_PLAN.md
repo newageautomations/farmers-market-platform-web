@@ -1,6 +1,6 @@
 # AI Assistant P09-C: theme-specific content (plan)
 
-Status: **Plan only, written 2026-12-14. No code, no migration, and the database was only read.** It builds on `AI_ASSISTANT_P09_STOREFRONT_EDITING_PLAN.md`, sections 7.1 (scope note) and 11 (what P09-A built). P09-0 and P09-A are merged: API PR 19 at `01a777b`, web PR 20 at `721499f`. The owner decisions in section 9 are open.
+Status: **Plan only, written 2026-12-14. No code, no migration, and the database was only read.** It builds on `AI_ASSISTANT_P09_STOREFRONT_EDITING_PLAN.md`, sections 7.1 (scope note) and 11 (what P09-A built). P09-0 and P09-A are merged: API PR 19 at `01a777b`, web PR 20 at `721499f`. The eight owner decisions in section 9 are open.
 
 Read at API `01a777b` and web `721499f` (both `main`, 2026-12-14). Labels:
 - **Verified**: I read it in code or measured it myself.
@@ -30,10 +30,10 @@ Section headings say "Verified unless marked". Demo database figures come from r
 ## 1. What theme-specific content exists
 
 ### 1.1 Which themes keep homepage content outside the shared contract (Verified)
-- **Only two.** `validateWebsiteSettings` (API `platform-identity/storefront-website-templates.ts:75-81`):
+- **Only two.** `validateWebsiteSettings` (API `platform-identity/storefront-website-templates.ts:72-78`):
   - returns typed settings only for `modern-farmhouse` version 2 (Premium) and `editorial-market` version 1;
   - requires `{}` for Harvest, legacy Modern Farmhouse version 1, Meadow, Hearth, Pasture and Bloom.
-- **Meadow, Hearth, Pasture and Bloom** use the shared contract with different presentation. The API comment says so: "Meadow, Hearth and Pasture share the Harvest content contract; only their presentation differs" (`storefront-website-templates.ts:33`). Bloom is "the Harvest vendor contract" (`:39`). P09-A already covers them. Only the fallback read (section 4) is new for them.
+- **Meadow, Hearth, Pasture and Bloom** use the shared contract with different presentation. The API comment says so: "Meadow, Hearth and Pasture share the Harvest content contract; only their presentation differs" (`storefront-website-templates.ts:34`). Bloom is "the Harvest vendor contract" (`:40`). P09-A already covers them. Only the fallback read (section 4) is new for them.
 - **Legacy Modern Farmhouse version 1** has no `templateConfig` and no homepage composition: `legacy-modern-farmhouse/Home.astro` has no `harvestComposition`. P09-A covers its text through the shared fields. No demo website uses it.
 - **Where it is stored.** The settings are the website row's `templateConfig` (draft) and `publishedTemplateConfig` columns.
   - The editor carries them as `draft.template.settings`.
@@ -60,8 +60,8 @@ Field ids in the "Assistant id" column are the proposed P09-C ids (section 2.2).
 | Field | Editor control (`apps/admin/src/FarmhouseEditor.tsx`) | Rendered by (`apps/storefront/src/components/modern-farmhouse/`) | Empty value shows | Assistant id |
 | --- | --- | --- | --- | --- |
 | `header.shopLabel`, `header.storyLabel` (60) | "Shop navigation label", "Story navigation label" (`:209-220`, Verified) | `navigation.ts:6,9` (agent) | `'The shop'`; `about.title`, then `'Our story'` (agent) | `theme.header.shopLabel`, `theme.header.storyLabel` |
-| `header.message` (120), `header.overlay`, `header.logo` | **none** (Verified, `:205-221`) | **not rendered**; the overlay is computed from the cinematic section (agent) | n/a | out (decision 2) |
-| `footer.invitation` (200), `footer.tagline` (300) | **none**; the Footer row is help text only (`:222-230`, Verified) | **not rendered** (agent) | n/a | out (decision 2) |
+| `header.message` (120), `header.overlay`, `header.logo` | **none** (Verified, `:205-221`) | **not rendered**: a grep of all of `apps/storefront/src` for `header.message` finds nothing. The only reader of `settings.header` is `navigation.ts:4`, for the two labels. The overlay is computed from the cinematic section (`layouts/SiteLayout.astro:105-110`) (all Verified) | n/a | out (decision 2) |
+| `footer.invitation` (200), `footer.tagline` (300) | **none**; the Footer row is help text only (`:222-230`, Verified) | **not rendered**: no reader of the Farmhouse `footer` settings in `apps/storefront/src` (Verified by grep) | n/a | out (decision 2) |
 | `pages.shopHeading` (160), `pages.shopIntroduction` (600) | "Shop settings" on the shop page (`:353-375`, agent) | `ShopHero.astro:40-41` (agent) | rendered as stored | `theme.pages.shopHeading`, `theme.pages.shopIntroduction` (page `products`) |
 | `pages.storyLayout` | "Story composition" on About (`:386-412`, agent) | `Content.astro:52` (agent) | enum | `theme.pages.storyLayout` (option) |
 | `pages.gallery` | "Product gallery" (`:413-437`, agent) | **not rendered**: `Gallery.astro` is imported nowhere (agent) | n/a | out (decision 2) |
@@ -76,9 +76,7 @@ Field ids in the "Assistant id" column are the proposed P09-C ids (section 2.2).
 | library sections mixed into `sections[]` | as on every theme | theme adapters over the shared section CSS (agent) | | the P09-A section steps on page `home` |
 
 ### 1.3 Editorial Market (vendor and market)
-Shape: API `platform-identity/editorial-market-settings.ts:11-43`, validator `:58-205`. The web copy, `packages/theme/src/editorial-market.ts:59-138`, has the same keys (agent), with two differences:
-- the web schema trims every text field (`:17`, agent);
-- web limits `products.productIds` to 8, as the API does (`:187`, Verified).
+Shape: API `platform-identity/editorial-market-settings.ts:11-43`, validator `:58-205`. The web copy, `packages/theme/src/editorial-market.ts:59-138`, has the same keys and limits (agent; the 8-product limit matches API `:187`, Verified). One difference: the web schema trims every text field (`:17`, agent), and the API does not (D8).
 
 | Field | Editor control (`apps/admin/src/EditorialMarketEditor.tsx`, agent) | Vendor renderer (`components/editorial-market/`) | Market renderer (`components/market-editorial/`) | Empty value shows | Assistant id |
 | --- | --- | --- | --- | --- | --- |
@@ -91,6 +89,7 @@ Shape: API `platform-identity/editorial-market-settings.ts:11-43`, validator `:5
 | `pages.shopHeading` (160), `shopIntroduction` (600) | "Shop settings", **vendor only** (`:445-446`, Verified) | `ShopHero.astro:26-27` | **rendered** (`shop/index.astro:130`) with **no control** | rendered as stored | vendor only; market anomaly, decision 3 |
 | `homepageDesign.*` | `:276-284` | `Home.astro:40-41` | `MarketHome.astro:97-98` | enum | `theme.homepageDesign.<key>` |
 | `composition` (homepage order) | `WebsiteSectionManagement` `:285-415`; **natives cannot be hidden** (`canHide`, `:339`, Verified) | `Home.astro:31-59` | `MarketHome.astro:63,101-278` | | `moveSection` on `home`; decision 4 |
+| `categories.visible`, `products.visible`, `impact.visible` | set only through the homepage order panel, which never hides natives (`:296-322`, `canHide` `:339`, Verified) | | | | not offered (natives are not hidden) |
 | `categories.heading`, `linkLabel`, `limit`; `products.heading`, `linkLabel` | **none** | categories and products become showcases (below) | `categories.linkLabel` and `limit` rendered (`MarketHome.astro:214,229`) | | out (decision 2) |
 | `assets.*`, `impact.imageAlt`, `categories.images` | image library; "Artwork alternative text" | `Hero.astro`; `Impact.astro` (market) | | | **P09-B** |
 | `products.productIds` | via showcase | | | | **out, D40** |
@@ -138,7 +137,8 @@ The Farmhouse natives all share one shape: `{heading, body, label, destination}`
 | D3 | Farmhouse discovery tiles: up to 3, **with no ids** | `modern-farmhouse-settings.ts:60-65` | Variant: `theme.section:discovery.tile:<1-3>.<title\|body>` by position, text only (decision 5). No new step |
 | D4 | Farmhouse destinations have their own allowlist: `/`, `/products`, product and category paths, `/about`, `/find-us`, `/contact`, `/faq`, `/policies` | `modern-farmhouse-settings.ts:95-103` | Variant: a destination field with its own choices, without product and category paths (D40) |
 | D5 | The Editorial vendor homepage order is derived from the catalog when none is saved | `editorial-market.ts:277-331` | Not a step: a precondition (decision 4) |
-| D6 | The Editorial market `closing` native is seeded from `market.text.closing*` until the order is saved | `editorial-market.ts:256-276`; `storefront.ts:715-721` | No change: P09-A `market.text.closing*` fields until then |
+| D6 | The Editorial market `closing` native is seeded from `market.text.closing*` **while the saved order still holds the native `{id: 'closing'}`**. Demo websites 31 and 58 hold it in a saved order. Once the editor has stored a converted Call-to-Action Banner instead, those three keys are no longer read | `editorial-market.ts:256-276`; `storefront.ts:715-721` | No new step. The read marks `market.text.closing*` `notShown` when the home list has no native `closing`, and the banner's text is then edited as a library section |
+| D11 | **Shared fields these two themes never display.** P09-A's `textFields` and `optionFields` offer `home.hero.title`, `home.hero.introduction`, `home.story`, `vendor.aboutBlurb`, every `vendor.text.*` and the shared look settings on every theme. A grep of `components/modern-farmhouse` and `components/editorial-market` finds no read of `homepage.*`, `storefrontText(` or `marketText(` (Verified). The only shared homepage setting either reads is `vendor.relatedEnabled` (`editorial-market/Product.astro:98`). Market Editorial reads only `market.text` `marketsHeading`, `marketsLinkLabel`, `vendorsHeading`, `vendorsLinkLabel`, `categoriesHeading`, `categoriesText` (`market-editorial/MarketHome.astro:129-209`), `closing*` per D6, `heroPrimaryDestination` (`:115`) and the `footerAboutLabel` default (`Footer.astro:75`) (Verified). It ignores `heroPrimaryLabel`, `heroSecondaryLabel`, `footerTagline` and `heroSecondaryDestination`. Website 21 stores `homepage.title` "Good food. A little closer." next to the identical cinematic heading (demo, Verified), so a model could change the copy that does nothing | Website 21; components above | No new step. Each theme gets a **not-shown list** of shared field ids. The read marks them `notShown`, and the step engine refuses them ("this theme shows the Cinematic opening heading instead: theme.section:cinematic.heading"). Shared look settings: `layouts/SiteLayout.astro:166-169` applies `appearance.palette` only on market-only themes and Bloom, and Farmhouse uses its own palette and typography. Which of `style.palette`, `style.buttonShape`, `style.buttonHover` and `textSizes` take effect on Farmhouse Premium and Editorial is **to be listed at build step 0** (not fully traced here). Each one that does not take effect joins the list |
 | D7 | Fields with a control but no rendering, or rendering but no control | sections 1.2, 1.3 | Decisions 2 and 3 |
 | D8 | The web trims Editorial text and the API does not | `editorial-market.ts:17` (agent); API `:74-81` | Variant: the step engine trims Editorial values, so the server candidate equals what the editor would save (Inferred) |
 | D9 | Farmhouse `storyLabel` falls back to another field (`about.title`) | `navigation.ts:9` (agent) | The fallback read reports a chain (section 4) |
@@ -168,6 +168,7 @@ How each existing kind applies:
 - **Only fields with an editor control and a rendering**, as tabled in sections 1.2 and 1.3. That is D40's "only what the person can do in the editor", and it means the model never changes text no visitor sees. Decision 2 confirms this narrowing of section 7.1.
 - **Kind-dependent fields.** Editorial `findUsLabel`, `footer.shopLabel`, `footer.storyLabel` and `pages.shop*` are offered on vendor websites only (decision 3).
 - **Limits** come from the API validators. The native validator re-checks everything (section 2.4).
+- **A not-shown list per theme (D11, decision 7).** Shared field ids a theme never displays are marked in reads and refused in steps. On Farmhouse Premium and Editorial these are the shared homepage copy; on Meadow, Hearth and Pasture they are the existing hidden market texts, which the server then refuses too, instead of only the drawer.
 
 ### 2.3 What `website-change.ts` needs (plumbing, Verified as the current state)
 1. **`applyWebsiteSteps(saved, target, steps)` (`:438`) takes only the appearance draft.**
@@ -226,7 +227,7 @@ How each existing kind applies:
   - The worst case is set by results that are capped in characters (the outline and page reads), by the proposals' new text and by history. All of those caps stay as they are. More fields only make the outline shorten sooner.
   - The growth is fixed overhead: longer `propose` and `step.field` descriptions (about 300 to 600 B), two or three website rule lines (about 400 B) and the rewritten manual note (about 0 B).
   - **Estimate: under 1.5 KB. Budget it at 4 KB**, which leaves about 13.5 KB of headroom.
-- **`templateConfig` has no overall size cap** (`modern-farmhouse-settings.ts`, Verified). Six natives with three tiles each could reach about 76,000 characters before photos are counted (Inferred). The reads are capped, so this cannot grow a request.
+- **`templateConfig` has no overall size cap** (`modern-farmhouse-settings.ts`, Verified). At the validator limits, the six natives with three tiles each, photo URLs included, come to about 76,000 characters, before any library sections (Inferred). The reads are capped, so this cannot grow a request.
 - **The suite adds a maximum-size case:** a Farmhouse website with a near-maximal `templateConfig` and draft, every per-turn rate used. It asserts that the outline returns, and that the requests and the full-history request stay under 320,000 B.
 
 ## 3. Rules that stay in force
@@ -251,7 +252,7 @@ Three outcomes for an empty stored value:
 
 | Outcome | Fields | Source of the text |
 | --- | --- | --- |
-| **Shows a default** | `homepage.title` on all seven themes | the business name (`context.name`). This is `vendorName` or `marketName`, not the website's library name (`public-storefront.controller.ts:129-132`, Verified) |
+| **Shows a default** | `homepage.title` on Harvest (vendor and market), Bloom, legacy Farmhouse, Meadow, Hearth and Pasture. Farmhouse Premium and Editorial do not show it at all (D11) | the business name (`context.name`). This is `vendorName` or `marketName`, not the website's library name (`public-storefront.controller.ts:129-132`, Verified) |
 | | `homepage.introduction` | one literal per theme. Vendor Harvest, Bloom and legacy Farmhouse use `vendorHeroIntroduction` (`packages/theme/src/storefront.ts:474`). There are inline literals for market Harvest (`home/HarvestHero.astro:33`, Verified), Meadow (`meadow/Hero.astro:33`), Hearth (`hearth/Hero.astro:33`, Verified) and Pasture (`pasture/Hero.astro:35`) |
 | | every `vendor.text.*` key | `storefrontTextFields[key].fallback` through `storefrontText` (`storefront.ts:380-472`, `:934-945`, Verified). `aboutHeading` is `Meet <business name>` |
 | | every `market.text.*` key | `marketTextFields[key].fallback` through `marketText` (`storefront.ts:504-589`, `:674-679`, Verified) |
@@ -259,6 +260,7 @@ Three outcomes for an empty stored value:
 | | the derived page hero heading (about, contact, FAQ, policies, find-us) while `pageSections[page].before` is unsaved | `website-page-heroes.ts:84-97` (agent) |
 | **Hidden when empty** | `market.pages.*.description`, `faq.description`, `policies.description`, `*.cta.text`, `vendor.aboutBlurb` (Harvest, Bloom), Editorial `header.announcement` | (agent) |
 | **Not shown on this theme** | `marketsText`, `vendorsText`, `categoriesText`, `closingText` on Meadow, Hearth and Pasture; `marketsText`, `vendorsText` on Editorial market | `meadowHiddenText`, `editorialMarketHiddenText` (`storefront.ts:688-707`, Verified) |
+| | the shared homepage fields of D11 on Farmhouse Premium and Editorial; `market.text.closing*` on an Editorial market whose order has no native `closing` (D6) | section 1.5 |
 
 Everything else renders as stored: Editorial and Farmhouse content, the contact page and the About title (agent).
 
@@ -279,7 +281,11 @@ Market websites never carry `vendor.text`: `validateOwnerContent` rejects `confi
   - the Farmhouse navigation label defaults;
   - the "not shown" key lists per theme.
 
-  Decision 6 chooses between the web importing from it (one source) and the API only copying values.
+  Decision 6 chooses between the web importing from it (one source in the web repository) and the API only copying values.
+- **Keeping the API copy in step.** Today nothing automated checks the existing byte-identical contract copy. There is only its header comment, and a grep found no parity test (Verified).
+  - For the new module, the P09-C suite asserts a SHA-256 of the API file against a constant that both copies carry in their header comment.
+  - Changing the web copy without the API copy then fails the API suite the next time it runs.
+  - This is weaker than one shared package. It is stated so as not to overclaim.
 - **The write side:**
   - The card's Before for an empty stored field shows `(theme default) <text>`, so the person sees what actually changes.
   - `replaceText` on an empty stored field is refused: "This field is empty; the page shows the theme default. Use setText."
@@ -289,6 +295,7 @@ Market websites never carry `vendor.text`: `validateOwnerContent` rejects `confi
 ## 5. Exclusions under D40 and P09-B
 - **Product choices:** Farmhouse `productIds` on products and collection; Editorial `products.productIds`; categories chosen for Farmhouse tiles (tile destinations, decision 5); Editorial category and product showcase contents. The Editorial vendor showcases stay move-only. The refusal reuses the P09-A product-content message.
 - **Images (P09-B):** Farmhouse section, tile and logo photos with alt and crop positions; Editorial `assets.*`, `impact.imageAlt` and `categories.images`. These are refused with the P09-A pictures message. P09-B can later add the image slot to the same field tables.
+- **Shared homepage fields the theme never displays (D11, decision 7):** refused with a pointer to the theme's own field.
 - **Not offered because nothing renders them, or no control exists (decision 2):** Farmhouse `header.message/overlay/logo`, `footer.*`, `pages.gallery`, `discovery.label/destination`, `collection.destination`; Editorial `categories.heading/linkLabel/limit`, `products.heading/linkLabel`, and the market-only anomalies of decision 3.
 
 ## 6. Files, migration, suite and owner QA
@@ -334,7 +341,8 @@ Disposable database, scripted provider, **run alone and never in parallel with a
   - Editorial `findUsLabel` on a market;
   - a section id clash with the theme list;
 - the validator parity: the candidate passes `validateWebsiteCandidate` with its settings, and a candidate the native save would refuse is refused;
-- STALE when theme settings change between prepare and approve (the new fingerprint);
+- STALE when theme settings change between prepare and approve (any save raises the version, so this proves the end-to-end refusal, not the fingerprint on its own). A pure unit case checks that changing only `templateConfig` changes `revisions.draft`;
+- the D11 not-shown list: `home.hero.title` refused on Farmhouse Premium, and `market.text.heroPrimaryLabel` refused on an Editorial market;
 - the candidate query returning `template`, and refusing a mismatched reference;
 - empty-value markers on Hearth, market Harvest, Meadow and Editorial, and `replaceText` on an empty field refused;
 - Editorial vendor without a saved order (decision 4);
@@ -351,7 +359,7 @@ Which sign-in owns vendor 26 and market 1 is **Assumed** known to the orchestrat
 
 1. **Farmhouse copy.** Open website 21 and Write with AI. Ask for a warmer cinematic heading and story text. Expect a card with "Homepage › Cinematic opening › heading" before and after. Preview shows it in the iframe; Accept applies it; Undo removes it.
 2. **Farmhouse order.** Ask to move the story above the products. Expect a structure line, and the preview matches. Ask to hide the cinematic opening: refused, because natives cannot be hidden.
-3. **Farmhouse look.** Ask for the terracotta palette and the warm typography. Expect two settings lines.
+3. **Farmhouse look.** Ask for the terracotta palette and the warm typography. Expect two settings lines, both on the Farmhouse settings ("Palette", "Typography"), and the preview changes. Then ask to change the homepage hero heading the shared way ("set the homepage title"). Expect the change on the Cinematic opening heading, not on a hidden shared field.
 4. **Farmhouse products and photos.** Ask to feature different products, or change the hero photo. Expect a refusal that names the editor.
 5. **Farmhouse header and shop.** Ask to rename the shop navigation link and rewrite the shop page heading. Expect both lines. The shop page preview shows the new heading.
 6. **Library section on a theme homepage.** Ask to add a Feature Grid below the story. Expect it on the card with starter text. Accept, then Save draft.
@@ -367,6 +375,7 @@ One batch, after owner approval of the decisions. Each writer owns its named fil
 
 | Step | Files | Check |
 | --- | --- | --- |
+| 0. List which shared look settings take effect on Farmhouse Premium and Editorial (D11); complete the not-shown lists | read only | none |
 | 1. Defaults module (both repos) and, if 6a, the web imports | section 6.2 | web typecheck of `packages/theme` |
 | 2. Service: candidate settings and business name | `storefront-appearance.service.ts` | `build:local` |
 | 3. Step engine, reads, adapters, runtime rules | `website-change.ts`, `domains/website.ts`, `runtime.ts` | `build:local`, then `test:assistant-p09c` alone |
@@ -386,12 +395,13 @@ P09-B follows, with no change to this order (owner decision 15a).
   - the Editorial vendor derivation and the editor's use of it;
   - the `vendor.text`/`market.text` fallback tables and the hidden-text lists;
   - the Hearth and market Harvest hero fallbacks;
+  - the shared fields Farmhouse Premium and Editorial read (D11), and that nothing renders the Farmhouse header message or footer;
   - `context.name` is the business name;
   - market drafts carry no `vendor`;
   - the demo rows.
 - **(agent):**
   - most renderer file:line pairs;
-  - the "never rendered" findings other than the collection link;
+  - the remaining "never rendered" findings (gallery, discovery link, Editorial headings and labels);
   - the Editorial editor's control lines;
   - the Meadow and Pasture literals;
   - the page-hero defaults.
@@ -427,8 +437,10 @@ P09-B follows, with no change to this order (owner decision 15a).
 6. **Where the theme default text lives.**
    - (a) A new shared module, byte-identical in both repositories. The web's tables and the four hero literals import from it, so the storefront and the Assistant can never disagree.
    - (b) The API holds a copy of the values only, and the storefront is unchanged.
-   - **Recommendation: (a).** It touches five web files, with the same text and no markup change. (b) can drift silently.
-7. **Empty-value write behaviour.**
+   - **Recommendation: (a).** It touches five web files, with the same text and no markup change. The API copy is checked by a hash assertion in the P09-C suite (section 4.3). (b) drifts silently.
+7. **Shared fields a theme never displays (D11).** On Farmhouse Premium and Editorial, the read marks shared homepage fields these themes ignore as not shown, and proposals for them are refused with a pointer to the theme's own field. This also changes P09-A behaviour on those two themes. Today the Assistant can edit those invisible fields.
+   - **Recommendation: yes.**
+8. **Empty-value write behaviour.**
    - The card's Before shows "(theme default) <text>".
    - `replaceText` on an empty field is refused with a pointer to `setText`.
    - Setting a field to exactly the default stores it.
