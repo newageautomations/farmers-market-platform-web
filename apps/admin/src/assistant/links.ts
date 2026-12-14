@@ -58,6 +58,9 @@ const guidancePages = new Map<string, { path: string; label: string }>([
     'vendor.products.new',
     { path: '/vendor/products/new', label: 'Add product' },
   ],
+  // P09-0: website edits happen only in the website editor; the refusal links to the Websites page.
+  ['vendor.storefront', { path: '/vendor/storefront', label: 'Websites' }],
+  ['market.storefront', { path: '/market/storefront', label: 'Websites' }],
 ]);
 
 /** Guidance references stored on an assistant reply, with unknown or malformed parts dropped. */

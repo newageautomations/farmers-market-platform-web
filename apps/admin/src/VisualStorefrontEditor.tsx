@@ -17,10 +17,18 @@ import { FarmhouseEditor } from './FarmhouseEditor';
 import { EditorialMarketEditor } from './EditorialMarketEditor';
 import { PoliciesEditor, termsLabels } from './PoliciesEditor';
 import { FaqEditor } from './FaqEditor';
-import { ContactEditor } from './ContactEditor';
+import { ContactEditor, contactEntryErrors } from './ContactEditor';
 import { TextSizeControls } from './TextSizeControls';
 import { FindUsEditor } from './FindUsEditor';
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Fragment,
+  lazy,
+  Suspense,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import {
   safeError,
   safeStorefrontUrl,
@@ -98,6 +106,16 @@ import {
 } from './StorefrontAppearance';
 import { AboutStoryEditor } from './AboutStoryEditor';
 import { usePublishEditorContext } from './assistant/editor-context';
+import { useAssistantHost } from './assistant/assistant-host';
+import './assistant/website-ai.css';
+import { DrawerHeader } from './market/phase14/LayoutEditorChrome';
+
+// P09-A: the Write with AI drawer loads only when it is opened.
+const WebsiteAiDrawer = lazy(() =>
+  import('./assistant/WebsiteAiDrawer').then((module) => ({
+    default: module.WebsiteAiDrawer,
+  })),
+);
 
 export function VisualStorefrontEditor({
   record,
@@ -163,6 +181,39 @@ export function VisualStorefrontEditor({
   const lock = useRef(false);
   const mounted = useRef(true);
   const dirty = JSON.stringify(draft) !== JSON.stringify(record.draft);
+  // P09-A Write with AI: only for a library website (the record carries its storefront), only
+  // while the shell's assistant gate allows this workspace and the member can open this editor's
+  // route, which requires the storefront write permission. The server verifies it again per turn.
+  const assistantHost = useAssistantHost();
+  const websiteId =
+    'storefrontId' in record && typeof record.storefrontId === 'string'
+      ? String(record.id)
+      : null;
+  const aiAvailable =
+    !!assistantHost &&
+    !!websiteId &&
+    assistantHost.allowed(market ? '/market/storefront' : '/vendor/storefront');
+  const [aiOpen, setAiOpen] = useState(false);
+  /** A proposal shown in the preview. It adds no history and ends when the draft changes. */
+  const [aiPreview, setAiPreview] = useState<{
+    actionId: string;
+    draft: StorefrontAppearance;
+    shownOver: typeof history;
+  } | null>(null);
+  const shownProposal =
+    aiOpen && aiAvailable && aiPreview?.shownOver === history
+      ? aiPreview
+      : null;
+  // P09-A: new or changed public contact details must pass the format rules; older saved
+  // values keep today's advice and never block a save.
+  const contactErrors = useMemo(
+    () =>
+      contactEntryErrors(
+        draft.contact?.entries ?? [],
+        record.draft.contact?.entries,
+      ),
+    [draft.contact, record.draft.contact],
+  );
   const unpublished =
     record.isLive === false ||
     JSON.stringify(record.draft) !== JSON.stringify(record.published);
@@ -380,8 +431,26 @@ export function VisualStorefrontEditor({
         [id]: { ...marketConfig.pages[id], ...patch },
       },
     });
-  async function persist(publish: boolean) {
-    if (lock.current || !valid.success || (publish && dirty)) return;
+  /**
+   * Save draft or Publish through the native save path. Returns null once saved, else why not.
+   * `auto` is Write with AI's autosave before each message (P09-A, owner QA 2026-12-14): the same
+   * save, validation and history reset as Save draft, never a publish.
+   */
+  async function persist(
+    publish: boolean,
+    auto = false,
+  ): Promise<string | null> {
+    if (lock.current)
+      return 'Your website is still saving. Try again in a moment.';
+    if (!valid.success)
+      return 'Some settings are not valid. Fix the warning above the preview, then try again.';
+    if (publish && dirty) return 'Save your changes before publishing.';
+    // A save with nothing unsaved would only raise the version and make shown proposals stale.
+    if (!publish && !dirty) return null;
+    if (!publish && contactErrors.length > 0)
+      return `Fix the contact details before saving. ${contactErrors
+        .map((item) => item.message)
+        .join(' ')}`;
     lock.current = true;
     setBusy(true);
     setError(undefined);
@@ -395,17 +464,24 @@ export function VisualStorefrontEditor({
         setNotice(
           publish
             ? 'Your storefront has been published.'
-            : 'Draft saved. Your public storefront has not changed.',
+            : auto
+              ? 'Draft saved before your message to the assistant. Your public storefront has not changed.'
+              : 'Draft saved. Your public storefront has not changed.',
         );
       }
+      return null;
     } catch (value) {
       if (mounted.current) setError(value);
+      return safeError(value).message;
     } finally {
       lock.current = false;
       if (mounted.current) setBusy(false);
     }
   }
-  function choose(value: StorefrontEditorSection) {
+  function choose(value: StorefrontEditorSection, fromPreview = false) {
+    // Choosing a section in the sidebar shows its settings in the right column, where Write with
+    // AI sits. A click in the preview keeps Write with AI (and a proposal preview) open.
+    if (!fromPreview) setAiOpen(false);
     if (
       [
         'header',
@@ -1287,6 +1363,7 @@ export function VisualStorefrontEditor({
         collapse={() => setStructure(true)}
         onChange={(contact) => update({ contact })}
         busy={busy}
+        saved={record.draft.contact?.entries}
       />
     ) : id === 'find-settings' ? (
       <FindUsEditor
@@ -1470,6 +1547,17 @@ export function VisualStorefrontEditor({
             <strong>{record.name}</strong>
             <p>Website editor</p>
           </div>
+          {aiAvailable && (
+            <Button
+              variant="tertiary"
+              className="button-selection-fill"
+              aria-pressed={aiOpen}
+              aria-controls={aiOpen ? 'website-ai-drawer' : undefined}
+              onClick={() => setAiOpen((open) => !open)}
+            >
+              <UtilityIcon name="assistant" /> Write with AI
+            </Button>
+          )}
           <div className="ui-actions visual-editor-history">
             <Button
               variant="tertiary"
@@ -1559,7 +1647,9 @@ export function VisualStorefrontEditor({
           <div className="ui-actions">
             <Button
               loading={busy}
-              disabled={busy || !dirty || !valid.success}
+              disabled={
+                busy || !dirty || !valid.success || contactErrors.length > 0
+              }
               onClick={() => void persist(false)}
             >
               Save draft
@@ -1584,6 +1674,18 @@ export function VisualStorefrontEditor({
             </p>
           )}
           {notice && <p role="status">{notice}</p>}
+          {shownProposal && (
+            <p role="status">
+              The preview shows a proposal from the assistant. Nothing has
+              changed yet: accept or reject it in Write with AI.
+            </p>
+          )}
+          {contactErrors.length > 0 && (
+            <Alert severity="warning">
+              Fix the contact details before saving.{' '}
+              {contactErrors.map((item) => item.message).join(' ')}
+            </Alert>
+          )}
           {!valid.success && (
             <Alert severity="warning">
               {valid.error.issues
@@ -2046,13 +2148,13 @@ export function VisualStorefrontEditor({
             <PreviewFrame
               api={api}
               id={record.id}
-              config={previewConfig}
+              config={shownProposal?.draft ?? previewConfig}
               path={path}
               section={section}
               mode={mode}
               viewport={viewport}
               scrollRequest={scrollRequest}
-              onSelect={choose}
+              onSelect={(value) => choose(value, true)}
               onLiveUrl={setLiveUrl}
               onNavigate={(value) => {
                 setPath(value);
@@ -2062,9 +2164,48 @@ export function VisualStorefrontEditor({
               }}
             />
           </div>
+          {aiOpen && aiAvailable && assistantHost && websiteId && (
+            <aside
+              id="website-ai-drawer"
+              className="website-ai-column designer-chrome"
+              aria-label="Write with AI"
+            >
+              <DrawerHeader
+                title="Write with AI"
+                onClose={() => setAiOpen(false)}
+              />
+              <Suspense
+                fallback={
+                  <p className="designer-ai-intro">Loading the assistant…</p>
+                }
+              >
+                <WebsiteAiDrawer
+                  key={websiteId}
+                  host={assistantHost}
+                  websiteId={websiteId}
+                  version={record.version}
+                  market={market}
+                  saved={record.draft}
+                  current={draft}
+                  dirty={dirty}
+                  previewing={shownProposal?.actionId ?? null}
+                  onPreview={(next) =>
+                    setAiPreview(next ? { ...next, shownOver: history } : null)
+                  }
+                  onApply={(value) => {
+                    setAiPreview(null);
+                    replace(value);
+                  }}
+                  autosave={() => persist(false, true)}
+                />
+              </Suspense>
+            </aside>
+          )}
+          {/* Hidden, not unmounted, while Write with AI is open: it holds the inspector portals. */}
           <aside
             className="website-editor-inspector designer-chrome"
             aria-label="Selection settings"
+            hidden={aiOpen && aiAvailable}
           >
             <div className="website-inspector-title">
               {block ? 'Block settings' : 'Settings'}

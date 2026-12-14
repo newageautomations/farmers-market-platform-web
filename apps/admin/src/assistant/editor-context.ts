@@ -10,7 +10,16 @@ let open: { owner: object; value: AssistantEditorContext } | null = null;
 const listeners = new Set<() => void>();
 const changed = () => listeners.forEach((listener) => listener());
 const element = /^[A-Za-z0-9:_-]{1,64}$/;
-const templates = ['harvest', 'modern-farmhouse', 'editorial-market'];
+/** Every storefront theme (P09-0); the backend's page-context allowlist must hold the same seven. */
+const templates = [
+  'harvest',
+  'modern-farmhouse',
+  'editorial-market',
+  'meadow',
+  'hearth',
+  'pasture',
+  'bloom',
+];
 
 export function editorContext(): AssistantEditorContext | undefined {
   return open?.value;

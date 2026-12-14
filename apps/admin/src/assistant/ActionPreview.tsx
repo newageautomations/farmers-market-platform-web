@@ -23,6 +23,12 @@ import {
 } from './team-change';
 import { DashboardChangeFacts, dashboardLayoutOf } from './dashboard-change';
 import {
+  WebsiteChangeFacts,
+  WebsiteProposalControls,
+  isWebsiteProposal,
+  websiteChangeOf,
+} from './website-proposal';
+import {
   RentalImageFacts,
   RentalPictureAttach,
   attachesPicture,
@@ -223,8 +229,15 @@ export function ActionPreview({
   const plan = layoutPlan(action);
   // Layout proposals are approved only by the editor that applies them, never by a generic Approve.
   const layoutProposal = action.tool === layoutProposalTool;
+  // P09-A: website proposals likewise, only by the website editor's Write with AI panel.
+  const websiteProposal = isWebsiteProposal(action);
+  const websiteChange = websiteChangeOf(action);
   const approvable =
-    open && !!action.previewHash && !unchecked && !layoutProposal;
+    open &&
+    !!action.previewHash &&
+    !unchecked &&
+    !layoutProposal &&
+    !websiteProposal;
   const closed = unchecked ? null : outcome(action);
   const product = draftProduct(action);
   const teamChange = teamChangeOf(action);
@@ -275,6 +288,7 @@ export function ActionPreview({
     );
   const headline =
     !plan &&
+    !websiteChange &&
     (action.status === 'succeeded' ||
       action.status === 'refund_pending' ||
       action.status === 'collection_pending') &&
@@ -295,6 +309,8 @@ export function ActionPreview({
       )}
       {teamChange ? (
         <TeamChangeFacts change={teamChange} />
+      ) : websiteChange ? (
+        <WebsiteChangeFacts change={websiteChange} notes={preview.notes} />
       ) : dashboardLayout ? (
         <DashboardChangeFacts layout={dashboardLayout} />
       ) : (
@@ -471,6 +487,35 @@ export function ActionPreview({
           onDecline={() => onDecide(action, false)}
         />
       )}
+      {websiteChange && !unchecked && !checking && (
+        <WebsiteProposalControls
+          action={action}
+          change={websiteChange}
+          deciding={deciding}
+          onDecline={() => onDecide(action, false)}
+        />
+      )}
+      {websiteProposal &&
+        !websiteChange &&
+        open &&
+        !!action.previewHash &&
+        !unchecked && (
+          <>
+            <Alert severity="warning">
+              This website proposal cannot be shown. Decline it and ask the
+              assistant for a new proposal.
+            </Alert>
+            <div className="assistant-action-buttons">
+              <FarmstandButton
+                variant="secondary"
+                disabled={!!deciding}
+                onClick={() => onDecide(action, false)}
+              >
+                Decline
+              </FarmstandButton>
+            </div>
+          </>
+        )}
       {layoutProposal &&
         !plan &&
         open &&

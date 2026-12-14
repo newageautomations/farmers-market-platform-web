@@ -41,6 +41,40 @@ export interface AssistantPreview {
    * changes. Part of the hashed preview, never sent to the model.
    */
   rentalImage?: AssistantPreviewRentalImage | null;
+  /**
+   * P09-A: present for website proposals (`vendor.website.propose`, `market.website.propose`).
+   * Plain-language change lines, contact lines first. Part of the hashed preview, never sent to
+   * the model. The website editor applies the approved candidate (`websiteCandidate`).
+   */
+  websiteChange?: AssistantPreviewWebsiteChange | null;
+}
+/** P09-A: the saved website version a proposal applies to, and its change lines. */
+export interface AssistantPreviewWebsiteChange {
+  websiteId: string;
+  version: number;
+  draftFingerprint: string;
+  summary: string;
+  lines: AssistantWebsiteChangeLine[];
+}
+/**
+ * P09-A: one change line. `group` is contact, pages, text, structure or settings. `before` is null
+ * when the value is added, `after` when it is removed.
+ */
+export interface AssistantWebsiteChangeLine {
+  group: string;
+  label: string;
+  before: string | null;
+  after: string | null;
+  note: string | null;
+}
+/**
+ * P09-A: the full candidate draft of a website proposal, rebuilt by the server from the saved
+ * draft plus the approved steps. Refused once the website version or draft no longer matches.
+ */
+export interface AssistantWebsiteCandidate {
+  websiteId: string;
+  version: number;
+  draft: unknown;
 }
 /**
  * P13-11b: a rental picture change. `rentalId` is null when `market.rental.save` creates a new
@@ -209,7 +243,14 @@ export interface AssistantEditorContext {
     | 'market-storefront'
     | 'market-layout'
     | 'assignment-layout';
-  template?: 'harvest' | 'modern-farmhouse' | 'editorial-market';
+  template?:
+    | 'harvest'
+    | 'modern-farmhouse'
+    | 'editorial-market'
+    | 'meadow'
+    | 'hearth'
+    | 'pasture'
+    | 'bloom';
   elementId?: string;
   selectedCount?: number;
   unsaved?: boolean;
@@ -371,7 +412,7 @@ export interface AssistantUsageRecord {
 
 const document = <R, V>(s: string) => parse(s) as TypedDocumentNode<R, V>;
 const action =
-  'id tool status previewHash expiresAt outcomeCode result preview { title effect risk notes confirmText layoutPlan fields { label value } email { templateKey draftRevision contentHash } teamChange { employee roleBefore roleAfter added removed unchanged ceilingEffect ceilingAdded ceilingRemoved ceilingAfter assistantAccess } dashboardLayout { columns before { id label column row width height hidden } after { id label column row width height hidden } changes } rentalImage { rentalId rentalName currentImageUrl imageId remove awaiting } }';
+  'id tool status previewHash expiresAt outcomeCode result preview { title effect risk notes confirmText layoutPlan fields { label value } email { templateKey draftRevision contentHash } teamChange { employee roleBefore roleAfter added removed unchanged ceilingEffect ceilingAdded ceilingRemoved ceilingAfter assistantAccess } dashboardLayout { columns before { id label column row width height hidden } after { id label column row width height hidden } changes } rentalImage { rentalId rentalName currentImageUrl imageId remove awaiting } websiteChange { websiteId version draftFingerprint summary lines { group label before after note } } }';
 const message = `id seq role text createdAt toolName toolOutcome data action { ${action} }`;
 /** A turn may wait for the model provider; the backend bounds it well below this. */
 const turnTimeoutMs = 150_000;
@@ -471,6 +512,8 @@ export function createAssistantApi(options: TransportOptions) {
       selection?: AssistantModelSelection;
       /** P10/P11: the caller's own private layout reference image for this turn. */
       referenceId?: string | null;
+      /** P09-A: the website open in the editor; the server verifies it on every turn. */
+      websiteId?: string | null;
     }) =>
       (
         await run<
@@ -484,6 +527,7 @@ export function createAssistantApi(options: TransportOptions) {
               model?: string;
               effort?: AssistantEffort;
               referenceId?: string;
+              websiteId?: string;
             };
           }
         >(
@@ -495,6 +539,7 @@ export function createAssistantApi(options: TransportOptions) {
               clientMessageId: input.clientMessageId,
               ...(input.context ? { context: input.context } : {}),
               ...(input.referenceId ? { referenceId: input.referenceId } : {}),
+              ...(input.websiteId ? { websiteId: input.websiteId } : {}),
               ...(input.selection
                 ? {
                     model: input.selection.model,
@@ -611,6 +656,20 @@ export function createAssistantApi(options: TransportOptions) {
           { actionId },
         )
       ).assistantActionEmailPreview,
+    /**
+     * P09-A: the candidate draft of the caller's own website proposal (pending or approved), for
+     * the website editor's preview and Accept. Refused when it is no longer current.
+     */
+    websiteCandidate: async (actionId: string) =>
+      (
+        await run<
+          { assistantActionWebsiteCandidate: AssistantWebsiteCandidate | null },
+          { actionId: string }
+        >(
+          'query AssistantActionWebsiteCandidate($actionId: ID!) { assistantActionWebsiteCandidate(actionId: $actionId) }',
+          { actionId },
+        )
+      ).assistantActionWebsiteCandidate,
     usage: async (conversationId?: string | null) =>
       (
         await run<
