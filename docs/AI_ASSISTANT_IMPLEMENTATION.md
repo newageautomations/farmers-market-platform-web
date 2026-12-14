@@ -19,7 +19,7 @@ This is the single cumulative technical handoff for the AI assistant project. Th
 | P06 Implement usage metering, allowances and top-ups | TEST metering and purchased-credit infrastructure implemented. D06 commercial activation and owner manual QA remain open. See [P06](#p06-assistant-usage-metering-allowances-and-top-ups) and [TEST purchases](#p06-continuation-test-ai-credit-purchases). |
 | P07 Vendor workflows | Owner testing passed. Implementation remains in progress for the partial capabilities in P07.15. |
 | P08 Market-manager workflows | Owner testing passed. Implementation remains in progress for the recorded partial capabilities. |
-| P09 Storefront editing | In progress, no longer deferred (D40). P09-0 and P09-A implemented 2026-12-13 and passed owner QA. P09-C (theme-specific content) implemented 2026-12-14 and committed locally. Owner QA passed steps 1 to 3, 7, 8 and 10 to 12; steps 4, 5, 6 and 9 were fixed the same day and await a retest. P09-B (images) is not built. See [P09-0 and P09-A](#eighteenth-batch-p09-0-and-p09-a-storefront-website-editing) and [P09-C](#nineteenth-batch-p09-c-theme-specific-website-content). |
+| P09 Storefront editing | In progress, no longer deferred (D40). P09-0 and P09-A implemented 2026-12-13 and passed owner QA. P09-C (theme-specific content) implemented 2026-12-14 and committed locally. Owner QA passed steps 1 to 3, 7, 8 and 10 to 12, and the retest passed 5, 6 and 9. Step 4 (featured products and categories) and retest items A to C (sections added with their whole content, feature icons, the editor sliding up with Write with AI open) were built the same day and await a retest; the request cap is now 328,000 B. P09-B (images) is not built. See [P09-0 and P09-A](#eighteenth-batch-p09-0-and-p09-a-storefront-website-editing) and [P09-C](#nineteenth-batch-p09-c-theme-specific-website-content). |
 | P10 and P11 Layout design and reference images | The owner passed the live output-limit retest. The booth typography follow-up has local verification and shares the P12 owner handoff. |
 | P12 Operational hardening and integrated pilot | Local development under the owner's exception. On 2026-12-04 the owner reported that P12 testing passed. Release qualification and the release gates remain open. |
 | P13 Coverage parity | In progress. All 172 action rows reconciled. P13-1 (vendor email), P13-2 (market workspace email), P13-3 (market layout management) and P13-4 (vendor QuickBooks read and payment-account readiness) reported passed by the owner. P13-5 (market team parity and invitation resend/cancel) implemented, awaiting owner QA. POS AI capabilities deferred by owner decision D33 (2026-12-05). Full parity is not claimed. See [P13](#p13-capability-parity-reconciliation-and-first-gap-closing-batch), [P13-3](#third-batch-p13-3-market-layout-management-parity) and [P13-4](#fourth-batch-p13-4-vendor-financial-integration-reads-pos-deferred) and [P13-5](#fifth-batch-p13-5-market-team-parity-and-invitation-resendcancel). |
@@ -5051,6 +5051,15 @@ The owner passed steps 1, 2, 3, 7, 8, 10, 11 and 12. The rest were fixed on both
   - Worst case **317,523 B** of the 320,000 B cap: P09-A's FAQ shape on a near-maximal Farmhouse website, with a 30-step pending proposal in the reference block.
   - P09-A suite: 305,865 B.
   - Web: a typecheck of `WebsiteAiDrawer.tsx` has no errors in it; ESLint and Prettier are clean; `astro check` cannot load its config in the worktree.
+
+### Owner retest items A, B and C (2026-12-14)
+
+The retest passed steps 5, 6 and 9. Details and causes are in the plan's section 10.8.
+- **A, whole content at once:** `addSection` takes the heading (`title`), text, button label and, for a Feature Grid, all its features (`features`, up to 6), checked at the editor's limits. Fields of a section added in the same proposal show as new content, not as edits of starter text.
+- **B, feature icons:** `addItem` on a Feature Grid and each `features` entry take `icon` from the editor's list (enum in the tool schema, about +780 B per request); the outline names each grid's icon setting. No other editor choice list was missing.
+- **Request cap (owner decision, "Raise the cap"):** `maxProviderInput` 320,000 → 328,000 B (`credit-rate.ts`). Reservation at 328,000 B: Opus 5.5 $10.82 / $11.78 at 4,096 / 16,000 output tokens, Sonnet 5.5 $5.41 / $5.89, Haiku 5.5 $1.35 / $1.47; all under the $12 per-call cap.
+- **C, editor slid up with the drawer open (web):** the drawer column now has `position: relative`, so the chat's visually hidden composer label no longer makes the fixed workspace scrollable when the preview scrolls a selected section into view.
+- **Checks:** `build:local`, `test:assistant-p09c` (worst case 322,484 B of 328,000 B), `test:assistant-p09a` (306,645 B) and `test:assistant-tool-loading` (285,618 B; Opus reservation $10.42) pass, each run alone. Web: Prettier clean; C not reproduced in a browser.
 
 ### Owner QA
 

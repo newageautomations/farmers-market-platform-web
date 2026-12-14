@@ -630,3 +630,28 @@ The owner passed steps 1, 2, 3, 7, 8, 10, 11 and 12. Fixed on both branches:
 - **Drawer:** the Farmhouse featured and collection products and the tile links are no longer locked.
 - **Suite:** `p09c-theme-content.ts` creates real products, so names, ownership and disabled products are checked for real, and saves the candidate natively. It stands in for the showcase projection (priced variants and catalog categories) by wrapping `assistantChoices`.
 
+### 10.8 Owner retest items A, B and C (2026-12-14)
+The owner's retest passed steps 5, 6 and 9 and raised three items:
+- A: "i want it to be able to have 4 features from the start. It should already be able to edit and add features from the inception of the component. It should be like this for all components."
+- B: "it said it cant choose the icons, which it should be able to do."
+- C: the editor slid upward when a section was inspected with Write with AI open.
+
+**A, a section added with its whole content (API `website-change.ts` `addSection`; schema `domains/website.ts`).**
+- `addSection` takes the section's own content in the same step: `title` (heading), `text` (body), `label` (button label), and for a Feature Grid `features` (up to 6, each `{title, text?, icon?}`). The features replace the starter ones.
+- Each value passes the editor's own limits (`textProblem` on the new section's fields) and the section validator (`checkSection`). A field the type does not have, or features on another type, is refused.
+- Fields of a section added in the same proposal (for example an Image Banner's introduction set with `setText`) show on the card as new content with no "before", never as an edit of starter text. The card says "with starter text" only when nothing was given.
+- Other list-type sections: the Feature Grid is the only library section with a text list. The Image Gallery's list is photographs (P09-B), and FAQ questions are a page list, where `addItem` already creates each question with its answer.
+
+**B, feature icons.**
+- Cause: each feature's icon has been an option since P09-A (`section:<id>.item:<id>.icon`), but the outline did not show section options, and `addItem` always set no icon and told the model to set it in a second step.
+- `addItem` on a Feature Grid and each `features` entry take `icon`, one of the editor's icons (`carrot`, `apple`, `heart`, `truck`, `map-pin`, `shield-check`) or `none`. The list is an enum in the tool schema (cheaper than the reference block, where it would repeat per grid). The outline's `features` marker names the icon setting for existing features.
+- Other editor choice lists: every enumerated setting the editor offers on the addable sections (Feature Grid columns, icon position, icon size and card style; Gallery layout, aspect ratio, captions and visible images; banner layouts; button style; image shape) was already a setting the Assistant can change. None was missing.
+- Size effect: about +780 B on every website request (P09-A's fixed fixture went from 305,865 to 306,645 B).
+
+**Request cap (owner decision 2026-12-14, "Raise the cap").** With A and B, the P09-C FAQ-shape worst case measured 320,710 B, over the 320,000 B cap. Part of that is the suite's own website, which now holds three more About sections. `maxProviderInput` is now 328,000 B (`credit-rate.ts`). At 328,000 B the per-call reservation (customer multiplier included) is, at 4,096 and 16,000 output tokens: Opus 5.5 $10.82 and $11.78, Sonnet 5.5 $5.41 and $5.89, Haiku 5.5 $1.35 and $1.47 (long-context rates), all under the $12 per-call cap.
+
+**C, the editor slid up with Write with AI open (web `apps/admin/src/assistant/website-ai.css`).**
+- Cause: inspecting a section makes the preview call `scrollIntoView` (`apps/storefront/src/lib/editor-preview-client.ts:91-98`), which also scrolls scrollable ancestors in the admin page. The editor workspace is fixed with `overflow: hidden` (`website-editor.css:2-12`), so it can be scrolled by script but not back by the person. The drawer column had no `position`, so the chat's visually hidden composer label (`assistant.css:621-630`, absolutely positioned) took the workspace as its containing block and, once the chat grew, sat below the screen and made the workspace scrollable.
+- Fix: `position: relative` on `.website-editor-workspace .website-ai-column`, which exists only while the drawer is open. Nothing changes with the drawer closed.
+
+**Checks:** `build:local`, `test:assistant-p09c`, `test:assistant-p09a` and `test:assistant-tool-loading` pass, each run alone, against the 328,000 B cap. P09-C worst case **322,484 B** (P09-A FAQ shape on a near-maximal Farmhouse website, with a pending 30-step proposal; 320,710 B without it). P09-A 306,645 B. Tool loading: full market registry on the layout editor 285,618 B at 16,000 output tokens (Opus 5.5 reservation $10.42). Web: Prettier clean on `website-ai.css`; no TypeScript changed; C was not reproduced in a browser (cause found by reading the code).
