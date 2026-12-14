@@ -1,6 +1,6 @@
 # AI Assistant P09-C: theme-specific content (plan)
 
-Status: **Plan only, written 2026-12-14. No code, no migration, and the database was only read.** It builds on `AI_ASSISTANT_P09_STOREFRONT_EDITING_PLAN.md`, sections 7.1 (scope note) and 11 (what P09-A built). P09-0 and P09-A are merged: API PR 19 at `01a777b`, web PR 20 at `721499f`. The eight owner decisions in section 9 are open.
+Status: **Plan only, written 2026-12-14. No code, no migration, and the database was only read.** It builds on `AI_ASSISTANT_P09_STOREFRONT_EDITING_PLAN.md`, sections 7.1 (scope note) and 11 (what P09-A built). P09-0 and P09-A are merged: API PR 19 at `01a777b`, web PR 20 at `721499f`. **Decisions answered; build not yet approved.** The owner approved all eight decisions in section 9 as recommended on 2026-12-14 (section 9.1). Open QA prerequisite: whether sign-ins exist for vendor 26 (Willow & Grain) and market 1 (Bulverde) (section 6.5).
 
 Read at API `01a777b` and web `721499f` (both `main`, 2026-12-14). Labels:
 - **Verified**: I read it in code or measured it myself.
@@ -355,7 +355,7 @@ Records as read on 2026-12-14 (read only).
 - **Willow & Grain:** vendor 26, storefront 24, Website 21 is Farmhouse (not live) and website 22 is Editorial (live).
 - **Bulverde:** market 1, storefront 1. Website 31 "Editorial preview" is a market Editorial website, not live, with a saved order.
 
-Which sign-in owns vendor 26 and market 1 is **Assumed** known to the orchestrator. If no sign-in exists, the owner duplicates website 22 in the Website Library first, so the vendor Editorial steps use a website that is not live.
+**Open QA prerequisite (2026-12-14):** the owner has not yet said whether sign-ins exist for vendor 26 and market 1. If none exists, the owner duplicates website 22 in the Website Library first, so the vendor Editorial steps use a website that is not live.
 
 1. **Farmhouse copy.** Open website 21 and Write with AI. Ask for a warmer cinematic heading and story text. Expect a card with "Homepage › Cinematic opening › heading" before and after. Preview shows it in the iframe; Accept applies it; Undo removes it.
 2. **Farmhouse order.** Ask to move the story above the products. Expect a structure line, and the preview matches. Ask to hide the cinematic opening: refused, because natives cannot be hidden.
@@ -412,9 +412,24 @@ P09-B follows, with no change to this order (owner decision 15a).
   - the business-name join;
   - trimming parity;
   - that no component registry entry is needed.
-- **Assumed:** the QA sign-ins.
+- **Open:** the QA sign-ins (section 6.5).
 
-## 9. Owner decisions (open)
+## 9. Owner decisions
+
+### 9.1 Answered by the owner (2026-12-14, relayed by the orchestrating session)
+Owner's words: "Approve all eight". Every decision below is approved as recommended:
+1. One shared vocabulary, no new step kinds.
+2. Section 7.1 scope narrowed. Fields with no control or no rendering stay out and go to the native follow-ups.
+3. (a) The Editorial market anomalies stay out and become native follow-ups.
+4. (c) The default order is written for markets. Vendors need one manual save of the order first.
+5. (a) Farmhouse discovery tiles: title and text by position 1 to 3 only.
+6. (a) A shared defaults module, byte-identical in both repositories, with a hash check in the suite.
+7. Yes: edits to shared fields a theme never displays are refused. This changes P09-A on Farmhouse Premium and Editorial.
+8. Yes: the empty-value write behaviour of section 4.3.
+
+The build is not yet approved. The QA sign-ins for vendor 26 and market 1 are still an open prerequisite (section 6.5).
+
+### 9.2 The decisions as put to the owner
 1. **One shared step vocabulary.** Add no step kind. Theme content uses the existing 15 kinds through `theme.` field ids and a home list accessor.
    - **Recommendation: yes.**
 2. **Narrow section 7.1 to what the editor offers and the site shows.** Section 7.1 listed the Farmhouse header message and the footer invitation and tagline. These have no editor control and are not rendered. The same goes for `pages.gallery`, the discovery link, the collection destination, and the Editorial category and product headings, link labels and limit.
