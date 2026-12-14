@@ -166,6 +166,20 @@
   background: transparent;
   border: 0;
 }
+/* Owner 2026-12-14: the stage keeps the preview's default box and scales it down to fit,
+   centred (VisualStorefrontEditor PreviewFrame sets the box inline). Until it is measured the
+   box fills the stage, as before. */
+.website-editor-workspace .visual-editor-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+.website-editor-workspace .visual-editor-stage > .visual-editor-viewport {
+  position: absolute;
+  inset: 0;
+  transform-origin: 0 0;
+}
 .website-editor-workspace .visual-editor-viewport iframe {
   box-shadow: 0 6px 24px rgb(0 0 0 / 0.2);
 }
