@@ -5007,7 +5007,7 @@ Implemented 2026-12-14 under decision D40, as approved in [AI_ASSISTANT_P09C_THE
 
 All run on 2026-12-14. Each database-backed suite ran alone, with no other suite running.
 - API `npx tsc --noEmit` and `npm run build:local`: pass.
-- `npm run test:assistant-p09c`: **pass** (8 PASS lines, disposable database dropped). It covers:
+- `npm run test:assistant-p09c`: **pass** (9 PASS lines, disposable database dropped; the final run after the line-ending change to the defaults check also passed). It covers:
   - the defaults module SHA-256 and byte equality with the web copy (run with `WEB_REPO` pointing at the web worktree);
   - the fingerprint unit check;
   - Farmhouse reads, every theme step kind and the candidate query with settings;
