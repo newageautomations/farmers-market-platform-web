@@ -53,6 +53,7 @@ const composition = editorialHomepageComposition(settings, {
     return section.id === 'hero' ? (
       <Hero
         settings={settings}
+        name={context.name}
         action={{ href: '/products', label: settings.hero.buttonLabel }}
       />
     ) : null;

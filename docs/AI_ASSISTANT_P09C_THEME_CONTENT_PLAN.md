@@ -561,3 +561,54 @@ All run on 2026-12-14. Each database-backed suite ran alone, with no other suite
 
 ### 10.5 Owner QA
 Section 6.5, steps 1 to 12, on `vendure_demo_market_ops`, signed in as the Manna Roots Vendor and the Boerne Market Manager, after the setup in section 6.5 (a Farmhouse and an Editorial website for Manna Roots and an Editorial website for Boerne, none live). **Deployment for QA:** these branches must first be merged into, or checked out in, the main checkouts, by the owner or the orchestrating session. The demo servers run from the main checkouts, and the web worktree resolves `@market/*` to the main checkout's packages, so QA cannot run from the worktrees. Then restart all four demo processes (`demo:market-operations:serve`, `worker`, `admin`, `storefront`). There are no other prerequisites.
+
+### 10.6 Owner QA results and fixes (2026-12-14)
+The owner passed steps 1, 2, 3, 7, 8, 10, 11 and 12. Fixed on both branches:
+
+- **Step 5, a refined proposal dropped a pending line.**
+  - **Cause (Verified):** a card the person has not accepted is not in the saved draft. Each proposal is applied to the saved draft (`domains/website.ts`, `buildWebsiteCandidate`), and later turns carry only the conversation's text, not tool calls (`runtime.ts`, `history`). So the model had no ids or steps for the earlier card. The rules also told it to "propose only what is still needed", while the tool said "propose again in full". The new card held only the new heading.
+  - **Fix:** the reference block now carries `website_editor.pending`. This is the newest proposal of the conversation whose website version is unchanged (pending, or approved but not yet saved), with its id, summary and each step's kind and target id (`pendingWebsiteProposal`). `propose` takes `refines` (that id): its stored steps are applied first, and a step on the same field, section, page or item replaces the carried one. `withdraw` drops carried steps.
+  - Carrying depends only on the earlier card's owner, tool, website and stored steps, so approving the new card does not depend on the earlier card's status. The rules now say to describe only what the returned card lists.
+- **Step 6a, editing a section that a pending card adds.**
+  - **Cause:** the same as step 5. The model could not address a section that exists only in a pending card.
+  - **Fix:** `refines` applies the card's `addSection` first, so the follow-up's steps can address the new section by `section:<id>.…` (a new section's id is `<type>-<newId>`). The reference lists the Feature Grid starter item ids.
+- **Step 6b, "at most 2" features.**
+  - **Cause (Verified):** the Feature Grid starts with two features (`website-section-contract.ts` `feature-grid` defaults). The step engine had no way to add, move or remove a feature: `list` accepted only FAQ, policies, contact and form. So the model could only rename the two starters.
+  - The editor's limit is 6: `limits.items: 6`, validator `uniqueItems(c.items, 6, …)`, and the editor's add button is disabled at 6 (`HarvestSectionEditor.tsx:491`).
+  - **Fix:** `addItem`, `moveItem` and `removeItem` take `list: section:<id>` for a Feature Grid, up to the manifest limit, and the new id is `feature-<newId>`. The outline lists each grid's feature count and list id.
+- **Step 9, empty hero shows nothing.**
+  - **Cause (Verified):** the Modern Farmhouse cinematic rendered `section.heading` raw (`modern-farmhouse/Home.astro`). The Editorial hero rendered `settings.hero.heading` raw (`editorial-market/Hero.astro`), unlike the market themes, whose title falls back to the name (`docs/market-storefronts/03_STRUCTURE_CONTRACT.md`, Hero).
+  - **Fix:** an empty heading shows the business name (`context.name`). The vendor and market Editorial homepages pass `name`; Market Day passes its own heading. The read reports `shows: <business name>` for `theme.section:cinematic.heading` and `theme.hero.heading`.
+  - The name is not a constant, so the shared defaults module and its hash are unchanged.
+  - **Not changed (a choice for the owner):** an empty introduction or body still shows nothing. A default text would need owner approval.
+- **Step 4, featured products and categories by name:** see 10.7.
+
+### 10.7 Addendum: featured products and categories by name (owner QA step 4, not built yet)
+**Owner decision (2026-12-14):** this narrows D40's product-choice exclusion. "Not being able to change photos is fine, but i would like it to be able to change the featured products / categories. These can be deleniated by name, the AI doesnt havve to read the image." Photos stay with P09-B. The Assistant offers only what the person could pick by hand, from the editor's own choice lists, and passes the editor's own validation.
+
+**What the editor lets a person pick (Verified by reading; file:line from the research pass):**
+
+| Choice | Where | Choice list | Limit | Server check |
+|---|---|---|---|---|
+| Farmhouse `products` and `collection` `productIds` (vendor only) | `FarmhouseEditor.tsx:509-529`, dialog `:617-699` | Own products, enabled, not deleted, in the channel (`StorefrontAppearanceService.products`, `storefront-appearance.service.ts:363-387`). The dialog loads the first 100 by name and searches only those | 12, unique; empty = catalog selection | `service.ts:190-211` |
+| Farmhouse discovery tile destinations | `FarmhouseEditor.tsx:559-572` | Fixed pages, own product pages, and every active platform category (`productCategoryHierarchy`), not only the vendor's | 3 tiles | Shape only (`modern-farmhouse-settings.ts:95-103`) |
+| Library Product Showcase `productIds` (vendor themes, Home and About) | `HarvestSectionEditor.tsx:512-584` | Same product list, searched on the server | 8 | `service.ts:156-166`, which also requires an enabled variant priced in the channel currency |
+| Library Category Showcase `categoryIds` (same) | same | The vendor's own non-empty categories, minus hidden ones (`showcaseCategories`, `service.ts:359-362`) | 8 | same |
+| Editorial vendor homepage products and categories | Shown in the editor as the showcase sections above (`editorial-market.ts:297-331`) | as above | 8 | as above |
+| Harvest and Bloom vendor `featuredIds` | `StorefrontAppearance.tsx:697-805` | Same product list, searched on the server | 3; empty = automatic | `service.ts:634-646` |
+| Market websites | None. Showcases are not offered on markets (`permitsMarketWebsiteSection`), Editorial `products` is forbidden for markets (`service.ts:231`), and market categories and vendors are live data | – | – | – |
+
+**Not offered (no hand control, so not pickable):** Editorial `products.productIds`, `categories.limit` and `categories.images` (photos). `categoryPresentation` (category order, visibility and pictures) is not a featured choice and stays manual unless the owner says otherwise.
+
+**Proposed design (needs no owner choice):**
+- One new R0 lookup per business kind (vendor only in practice): search the caller's own choosable products or categories by name, returning at most 20 matches as `{ id, name, slug }`. The editor's list sorted by name. A rate per turn keeps request sizes bounded. Reads show the chosen items by name, never by image.
+- New steps reuse `setOption`-style ids with a list value (`theme.section:products.productIds`, `section:<id>.productIds`, `section:<id>.categoryIds`, `vendor.featuredIds`). They are checked against the same list the picker uses, at the editor's limits, and validated by the native save chain.
+- When two products share a name, the Assistant asks which one, showing the slug.
+- The drawer's hand-edit locks on these ids are lifted (`WebsiteAiDrawer.tsx` `handEditedThemeSettings`); photo locks stay.
+
+**Open choices for the owner (stop point):**
+1. **Products without a priced variant.** The showcase picker lists products that the showcase save then rejects (no enabled variant priced in the channel currency). Farmhouse and `featuredIds` accept them. Proposed: on each choice, offer exactly what that choice's save accepts.
+2. **Farmhouse discovery tiles.** These are the Farmhouse's featured categories, but the editor offers every active platform category, including ones where the vendor has no products, which would show an empty list. Proposed: include the tiles and offer only the vendor's own non-empty categories plus the fixed pages. Alternatively, mirror the editor exactly.
+3. **More than 100 products on Farmhouse.** By hand, the Farmhouse dialog can reach only the first 100 products by name. Proposed: the Assistant searches the whole own catalog, as the showcase picker does.
+4. **`categoryPresentation`** (category order and visibility on Harvest and Bloom vendor sites). Proposed: leave it manual.
+

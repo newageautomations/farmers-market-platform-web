@@ -111,6 +111,7 @@ const shopOccurrence = chosenOccurrenceId ?? next?.id;
     return section.id === 'hero' ? (
       <Hero
         settings={settings}
+        name={context.name}
         action={{
           href: appearance.market?.heroPrimaryDestination ?? datesHref,
           label: settings.hero.buttonLabel,
