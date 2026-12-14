@@ -4,6 +4,7 @@ import { safeAsset } from '@market/storefront-core';
 import {
   defaultStorefrontAppearance,
   vendorHeroIntroduction,
+  marketHeroIntroductions,
 } from '@market/theme/storefront';
 import Button from '../ui/Button.astro';
 import HarvestArtwork from './HarvestArtwork.astro';
@@ -30,8 +31,7 @@ const { context, image, href, action, secondaryHref, override } = Astro.props;
 const home = (context.appearance ?? defaultStorefrontAppearance).homepage;
 const media = safeAsset(home.image) ?? safeAsset(image);
 const market = context.kind === 'MARKET';
-const marketHeroIntroduction =
-  'A little closer to the people who grow, make, and bring good things to your community. Find your next market day.';
+const marketHeroIntroduction = marketHeroIntroductions.harvest;
 ---
 
 <section

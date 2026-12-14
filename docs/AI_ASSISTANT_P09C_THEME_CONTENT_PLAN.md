@@ -1,6 +1,6 @@
 # AI Assistant P09-C: theme-specific content (plan)
 
-Status: **Plan only, written 2026-12-14. No code, no migration, and the database was only read.** It builds on `AI_ASSISTANT_P09_STOREFRONT_EDITING_PLAN.md`, sections 7.1 (scope note) and 11 (what P09-A built). P09-0 and P09-A are merged: API PR 19 at `01a777b`, web PR 20 at `721499f`. **Decisions answered; build not yet approved.** The owner approved all eight decisions in section 9 as recommended on 2026-12-14 (section 9.1). Open QA prerequisite: whether sign-ins exist for vendor 26 (Willow & Grain) and market 1 (Bulverde) (section 6.5).
+Status: **Built 2026-12-14 (section 10), awaiting owner QA (section 6.5).** The plan was written on 2026-12-14 without code. No migration, and the database was only read. It builds on `AI_ASSISTANT_P09_STOREFRONT_EDITING_PLAN.md`, sections 7.1 (scope note) and 11 (what P09-A built). P09-0 and P09-A are merged: API PR 19 at `01a777b`, web PR 20 at `721499f`. **Decisions answered.** The owner approved all eight decisions in section 9 as recommended on 2026-12-14 (section 9.1). The owner approved the build on 2026-12-14; section 10 records what was built. QA uses the Manna Roots Vendor and the Boerne Market Manager accounts (section 6.5).
 
 Read at API `01a777b` and web `721499f` (both `main`, 2026-12-14). Labels:
 - **Verified**: I read it in code or measured it myself.
@@ -351,24 +351,26 @@ Disposable database, scripted provider, **run alone and never in parallel with a
 Separately, `test:assistant-tool-loading` (the website group stays under the cap). Each is run alone.
 
 ### 6.5 Owner QA checklist draft (on `vendure_demo_market_ops`)
-Records as read on 2026-12-14 (read only).
-- **Willow & Grain:** vendor 26, storefront 24, Website 21 is Farmhouse (not live) and website 22 is Editorial (live).
-- **Bulverde:** market 1, storefront 1. Website 31 "Editorial preview" is a market Editorial website, not live, with a saved order.
+Accounts (owner decision, 2026-12-14): the accounts the owner already uses, the **Manna Roots Vendor** (vendor 7) and the **Boerne Market Manager** (market 2, channel 26). No fixture accounts are needed. The demo websites of Willow & Grain (21, 22) and Bulverde (31) described in section 1.1 are not used.
 
-**Open QA prerequisite (2026-12-14):** the owner has not yet said whether sign-ins exist for vendor 26 and market 1. If none exists, the owner duplicates website 22 in the Website Library first, so the vendor Editorial steps use a website that is not live.
+**Setup, by hand in the editor, before step 1.** None of these websites is published or made live.
+- Manna Roots, Website Library: create (or duplicate) a **Modern Farmhouse Premium** website, called "the Farmhouse website" below. In its editor add two or three discovery tiles, so steps 1 to 6 have tile text. Save draft.
+- Manna Roots, Website Library: create an **Editorial Market** website, called "the vendor Editorial website". Do not touch its homepage order yet (step 8).
+- Boerne, Website Library: create an **Editorial Market** website, called "the market Editorial website".
+- Fill any other content a step needs with the native editor first.
 
-1. **Farmhouse copy.** Open website 21 and Write with AI. Ask for a warmer cinematic heading and story text. Expect a card with "Homepage › Cinematic opening › heading" before and after. Preview shows it in the iframe; Accept applies it; Undo removes it.
+1. **Farmhouse copy.** Open the Farmhouse website and Write with AI. Ask for a warmer cinematic heading and story text. Expect a card with "Homepage › Cinematic opening › heading" before and after. Preview shows it in the iframe; Accept applies it; Undo removes it.
 2. **Farmhouse order.** Ask to move the story above the products. Expect a structure line, and the preview matches. Ask to hide the cinematic opening: refused, because natives cannot be hidden.
 3. **Farmhouse look.** Ask for the terracotta palette and the warm typography. Expect two settings lines, both on the Farmhouse settings ("Palette", "Typography"), and the preview changes. Then ask to change the homepage hero heading the shared way ("set the homepage title"). Expect the change on the Cinematic opening heading, not on a hidden shared field.
 4. **Farmhouse products and photos.** Ask to feature different products, or change the hero photo. Expect a refusal that names the editor.
 5. **Farmhouse header and shop.** Ask to rename the shop navigation link and rewrite the shop page heading. Expect both lines. The shop page preview shows the new heading.
 6. **Library section on a theme homepage.** Ask to add a Feature Grid below the story. Expect it on the card with starter text. Accept, then Save draft.
-7. **Editorial market.** Open website 31. Ask for a new hero heading, a shorter footer tagline and an announcement. Expect three lines. Ask to change the shop page heading: refused or explained, per decision 3.
-8. **Editorial vendor order.** On a vendor Editorial website that is not live, ask to move the categories above the products. Expect the decision 4 behaviour.
+7. **Editorial market.** Open the market Editorial website (Boerne). Ask to move the vendors above the markets: expect a structure line (the default order is written, decision 4c). Ask for a new hero heading, a shorter footer tagline and an announcement. Expect three lines. Ask to change the shop page heading: refused or explained, per decision 3.
+8. **Editorial vendor order.** On the vendor Editorial website, ask to move the categories above the products. Expect a refusal that asks you to save the homepage order once by hand (decision 4c). Move a section by hand and Save draft, then ask again: expect a structure line.
 9. **Empty values (the gap).** On Boerne website 35 (Hearth), clear the hero heading by hand and send "what does my homepage heading say?". Expect the answer to name the business name the page shows and to say the stored heading is empty. Then ask to rewrite the hero introduction while it is empty. The card's Before shows "(theme default) Warm loaves…".
 10. **Not-shown text.** On website 35 ask to change the markets section's supporting text. Expect the model to say Hearth does not show it, and no card for it.
 11. **Stale.** Prepare a Farmhouse proposal. In a second tab change the Farmhouse palette by hand and save. Accept in the first tab. Expect "prepared for an earlier version" and no change.
-12. **Publish stays native.** Optional, and only with the owner's go-ahead, because website 22 and 58 are live: nothing in P09-C publishes.
+12. **Publish stays native.** Nothing in P09-C publishes: no card offers to publish, and the new websites stay unpublished. Publishing is not part of this QA.
 
 ## 7. Phasing and build order
 One batch, after owner approval of the decisions. Each writer owns its named files. Database-backed suites run one at a time.
@@ -412,7 +414,7 @@ P09-B follows, with no change to this order (owner decision 15a).
   - the business-name join;
   - trimming parity;
   - that no component registry entry is needed.
-- **Open:** the QA sign-ins (section 6.5).
+- **QA accounts:** settled by the owner on 2026-12-14 (section 6.5).
 
 ## 9. Owner decisions
 
@@ -427,7 +429,7 @@ Owner's words: "Approve all eight". Every decision below is approved as recommen
 7. Yes: edits to shared fields a theme never displays are refused. This changes P09-A on Farmhouse Premium and Editorial.
 8. Yes: the empty-value write behaviour of section 4.3.
 
-The build is not yet approved. The QA sign-ins for vendor 26 and market 1 are still an open prerequisite (section 6.5).
+The build was approved on 2026-12-14 (section 10). On the same day the owner settled the QA accounts: Manna Roots and Boerne, with new websites that are not live (section 6.5).
 
 ### 9.2 The decisions as put to the owner
 1. **One shared step vocabulary.** Add no step kind. Theme content uses the existing 15 kinds through `theme.` field ids and a home list accessor.
@@ -466,3 +468,93 @@ The build is not yet approved. The QA sign-ins for vendor 26 and market 1 are st
 - Farmhouse collection "Link label" links to the first product, ignoring its `destination`. The discovery link label and destination are not rendered.
 - Editorial market: the shop heading has no control; the footer labels' control has no effect.
 - Dead components, never imported: `modern-farmhouse/Shop.astro`, `Gallery.astro`, `editorial-market/Shop.astro`, `ShopCategories.astro`, `editorial-market/Header.astro` (agent).
+
+## 10. What was built (P09-C, 2026-12-14)
+
+Built as approved (section 9.1), in the section 7 order. API branch `claude/p09c-theme-content` (cut from API `main` at `01a777b`), web branch `claude/p09c-theme-content-plan`. Not pushed, no PR. No migration. `vendure_demo_market_ops` was only read (step 0 and section 6.5 records). Paths without a prefix are in the API repository.
+
+### 10.1 Step 0: shared look settings on the two themes (Verified)
+The editor hides its shared Appearance, Header and Footer rows whenever the draft carries theme settings (`web:apps/admin/src/VisualStorefrontEditor.tsx:2050-2061`). Result, which feeds the not-shown list (`notShownReason` in `src/plugins/assistant/website-change.ts`):
+
+| Shared setting | Modern Farmhouse Premium | Editorial Market |
+| --- | --- | --- |
+| `style.palette` | no control; the Farmhouse presentation sets its own `--brand-*` colours (`web:packages/theme/src/farmhouse-presentation.ts:64-87`). **Not shown** | no control in the Editorial editor. **Not shown** |
+| `style.buttonShape` | offered (`web:apps/admin/src/FarmhouseEditor.tsx:319-334`) and used (`--ui-button-radius`, `farmhouse-v2.css`). **Kept** | no control. **Not shown** |
+| `style.buttonHover` | offered (`FarmhouseEditor.tsx:335-345`). **Kept** | no control. **Not shown** |
+| homepage `textSize:` areas (hero, featured, about, closing, footer, related; market markets, vendors, categories) | no control (template filter; `marketAppearanceFields` `!editorialTemplate`, `VisualStorefrontEditor.tsx:972`). **Not shown** | same. **Not shown** |
+| page text sizes (`find-intro`, `find-cta`, `story-cta`, `story:*`) | page settings, unchanged | unchanged |
+
+Market Editorial keeps `marketsCardTheme`, `vendorsCardTheme` (`VisualStorefrontEditor.tsx:933-941`) and `market.heroPrimaryDestination` (`:787`). `SiteLayout.astro:166-169` applies `data-theme-palette` only on market-only themes and Bloom. No choice outside the approved decisions was needed.
+
+### 10.2 What changed
+**API** (`farmers-market-platform`):
+- `src/plugins/platform-identity/website-display-defaults.ts` (new, decision 6): the text a theme shows for an empty field. It is byte-identical to the web copy, and the suite checks a SHA-256 and the bytes.
+- `storefront-appearance.service.ts`: `assistantWebsite` also returns `businessName` (vendor or market name, as the storefront shows it). `validateWebsiteCandidate(ctx, websiteId, draft, templateConfig?)` validates the candidate's own theme settings when given and returns `{ candidate, settings }`. It still writes nothing.
+- `assistant/website-change.ts`:
+  - `theme.*` field ids, as the same text, option and destination records P09-A uses (decision 1). Farmhouse:
+    - header shop and story labels;
+    - shop heading and introduction;
+    - each native section's heading, supporting copy and link label (no discovery link);
+    - discovery tile title and text by position 1 to 3;
+    - the links of cinematic, products, story and invitation;
+    - palette, typography, scroll fade, story layout, and homepage spacing and type scale.
+  - Editorial:
+    - the announcement, header labels (Find Us on vendors only), hero heading, introduction and button label, and footer tagline;
+    - the footer labels and shop heading and introduction on vendors only (decision 3a);
+    - homepage spacing and type scale.
+  - Editorial text is trimmed as its editor trims it.
+  - The theme's homepage list (Farmhouse `sections`, Editorial `composition`) is presented to the steps as the homepage list. Natives can be moved but not hidden or removed, and library sections can be added.
+    - A market Editorial website without a saved order gets the default order, which is written only when a step changes it (decision 4c).
+    - A vendor Editorial website without a saved order is refused with "Save the homepage order once by hand".
+  - `notShownReason` refuses shared fields the theme never displays (decision 7, step 0 above). It also covers Meadow, Hearth and Pasture heading-only market text and the Editorial market anomalies.
+  - `emptyDisplay`, and the empty-value write behaviour (decision 8):
+    - reads mark an empty field with `shows` (the default text) or `whenEmpty: "hidden"`;
+    - `replaceText` on an empty field with a default is refused with a pointer to `setText`;
+    - the card's Before shows `(theme default) …`;
+    - setting exactly the default stores it, with the note "Now saved instead of the theme default".
+  - Product choices (`productIds`, Editorial products and categories, tile destinations) and pictures keep the P09-A refusals.
+- `assistant/domains/website.ts`:
+  - reads and proposals pass the theme settings and business name;
+  - the candidate is validated with its settings;
+  - new `websiteFingerprint(draft, settings)` binds a proposal to the draft and theme settings, so a theme-settings save makes it `STALE`;
+  - new refusal texts `INVALID_WEBSITE_TEMPLATE_SETTINGS` and `INVALID_WEBSITE_COMPOSITION`.
+- `assistant/runtime.ts`: the candidate query compares `websiteFingerprint` and returns the candidate's `template` with the new settings. The website rules name `theme.*` ids, `notShown` and `shows`.
+- Tests: `test/assistant/p09c-theme-content.ts` (`test:assistant-p09c`).
+
+**Web** (`farmers-market-platform-web`):
+- `packages/theme/src/website-display-defaults.ts` (new, the canonical copy). `storefront.ts` takes every text fallback, the hero introductions, the Farmhouse navigation defaults and the not-shown key lists from it, and `website-page-heroes.ts` takes the page hero headings from it.
+- `apps/storefront/src/components/home/HarvestHero.astro`, `meadow/Hero.astro`, `hearth/Hero.astro`, `pasture/Hero.astro` and `modern-farmhouse/navigation.ts` import their defaults instead of repeating the text. The rendered text is unchanged.
+- `apps/admin/src/assistant/WebsiteAiDrawer.tsx`: the blanket refusal of any theme-settings change is replaced by a check of the settings that stay hand edits: pictures, products, categories, and the settings with no control or no rendering (`handEditedThemeSettings`). The drawer keeps the candidate's own `template` and falls back to the saved one.
+
+### 10.3 Checks
+All run on 2026-12-14. Each database-backed suite ran alone, with no other suite running.
+- API `npx tsc --noEmit` and `npm run build:local`: pass.
+- `npm run test:assistant-p09c`: **pass** (8 PASS lines, disposable database dropped). It covers:
+  - the defaults module SHA-256 and byte equality with the web copy (run with `WEB_REPO` pointing at the web worktree);
+  - the fingerprint unit check;
+  - Farmhouse reads, every theme step kind and the candidate query with settings;
+  - native save of the candidate (validator parity);
+  - the refusals: natives, product content, tile destinations, pictures, decision-2 fields, D11 shared fields, raw settings, choices, length, id clash;
+  - Editorial: the vendor order refused until saved by hand, trimming, the market anomalies and D11 refused, the market default order written;
+  - empty-field markers on Harvest, Hearth and Meadow, `replaceText` refused, and setting exactly the default;
+  - `STALE` after a theme-settings save.
+- Measured Farmhouse website turn at every per-turn rate: the draft is 79,495 characters and the theme settings 12,930 characters, both in 3-byte text. The worst case, with a full history and a maximum-length message, is **288,452 B** of the 320,000 B cap.
+- `npm run test:assistant-p09a`: pass after one expected change: the `templateConfig` refusal now reads "Theme settings are addressed by the theme.* field ids…", and the test's expected wording was updated. Its measured worst case is now **303,934 B** (was 302,427 B), because the website rules gained one line.
+- `npm run test:assistant-tool-loading`: pass. Worst case: full market registry on the layout editor, 285,618 B at 16,000 output tokens (cap 320,000 B). Website editor turn: first request 15,724 B.
+- `npm run test:assistant-register` (with `ASSISTANT_ROADMAP` pointing at the web worktree): exactly the 7 standing mismatches (two Stripe Connect operations and five unclassified native operations); none concerns websites.
+- Web:
+  - **Typecheck of the touched files:** no errors in them. This used a scratch tsconfig mapping `@market/theme` to the worktree, because the worktree's `node_modules` junction resolves workspace packages to the main checkout. The root `tsc` reports 67 errors, all in files this change does not touch. The `.astro` changes are import-only. `astro check` could not run in the worktree because no environment variables are set; the imported names were checked by hand.
+  - ESLint on the touched TypeScript files: clean.
+  - Prettier: the touched files are formatted. `HarvestHero.astro` was already unformatted on `main` and was left as it was apart from the change.
+- No browser checks, screenshots or new web tests, as instructed.
+
+### 10.4 Differences from the plan
+- The discovery tiles have no ids, so their title and text are addressed by position (decision 5a). A proposal cannot add or remove tiles.
+- Not-shown fields are listed once per read (`notShown: { ids, note }`, in the outline and in each page read) and left out of the field lists, instead of a `notShown: true` marker on each field (section 4.3). This keeps the outline under its 16,000-character cap.
+- With no discovery tiles saved, the outline notes on the section that the page shows the first three product categories; there is no tile field to mark.
+- The Farmhouse fields with no control or no rendering (decision 2) are refused as unknown field ids rather than with a separate message; they are absent from every read.
+- An Editorial vendor homepage without a saved order lists no sections. A section step there says the section is unknown and adds the pointer to save the order once by hand.
+- Reads show at most 60 characters of a default in the outline (`shows`, clipped with "…") and the whole default in the page read.
+
+### 10.5 Owner QA
+Section 6.5, steps 1 to 12, on `vendure_demo_market_ops`, signed in as the Manna Roots Vendor and the Boerne Market Manager, after the setup in section 6.5 (a Farmhouse and an Editorial website for Manna Roots and an Editorial website for Boerne, none live). Both repositories must be on these branches and the API restarted. There are no open prerequisites.

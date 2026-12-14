@@ -19,7 +19,7 @@ This is the single cumulative technical handoff for the AI assistant project. Th
 | P06 Implement usage metering, allowances and top-ups | TEST metering and purchased-credit infrastructure implemented. D06 commercial activation and owner manual QA remain open. See [P06](#p06-assistant-usage-metering-allowances-and-top-ups) and [TEST purchases](#p06-continuation-test-ai-credit-purchases). |
 | P07 Vendor workflows | Owner testing passed. Implementation remains in progress for the partial capabilities in P07.15. |
 | P08 Market-manager workflows | Owner testing passed. Implementation remains in progress for the recorded partial capabilities. |
-| P09 Storefront editing | In progress, no longer deferred (D40). P09-0 and P09-A implemented 2026-12-13, uncommitted, awaiting owner QA. P09-C (theme-specific content, next) and P09-B (images) are not built. See [P09-0 and P09-A](#eighteenth-batch-p09-0-and-p09-a-storefront-website-editing). |
+| P09 Storefront editing | In progress, no longer deferred (D40). P09-0 and P09-A implemented 2026-12-13 and passed owner QA. P09-C (theme-specific content) implemented 2026-12-14, committed locally, awaiting owner QA. P09-B (images) is not built. See [P09-0 and P09-A](#eighteenth-batch-p09-0-and-p09-a-storefront-website-editing) and [P09-C](#nineteenth-batch-p09-c-theme-specific-website-content). |
 | P10 and P11 Layout design and reference images | The owner passed the live output-limit retest. The booth typography follow-up has local verification and shares the P12 owner handoff. |
 | P12 Operational hardening and integrated pilot | Local development under the owner's exception. On 2026-12-04 the owner reported that P12 testing passed. Release qualification and the release gates remain open. |
 | P13 Coverage parity | In progress. All 172 action rows reconciled. P13-1 (vendor email), P13-2 (market workspace email), P13-3 (market layout management) and P13-4 (vendor QuickBooks read and payment-account readiness) reported passed by the owner. P13-5 (market team parity and invitation resend/cancel) implemented, awaiting owner QA. POS AI capabilities deferred by owner decision D33 (2026-12-05). Full parity is not claimed. See [P13](#p13-capability-parity-reconciliation-and-first-gap-closing-batch), [P13-3](#third-batch-p13-3-market-layout-management-parity) and [P13-4](#fourth-batch-p13-4-vendor-financial-integration-reads-pos-deferred) and [P13-5](#fifth-batch-p13-5-market-team-parity-and-invitation-resendcancel). |
@@ -4974,6 +4974,62 @@ From plan section 6.4. Records as read on 2026-12-13 (read only):
 
 Record decisions (orchestrating session, 2026-12-14): `manager-stores.website-create-save` is "Partially implemented" (draft saves through the Assistant; creating a website native by D40). Website create, rename and delete, publish (vendor and market) and the editor's own preview are "Secure human-operated handoff", native by decision (D40). Vendor image upload and market media stay deferred to P09-B. The phase status stays in-progress while P09-C and P09-B are unbuilt.
 
+## Nineteenth batch (P09-C): theme-specific website content
+
+Implemented 2026-12-14 under decision D40, as approved in [AI_ASSISTANT_P09C_THEME_CONTENT_PLAN.md](AI_ASSISTANT_P09C_THEME_CONTENT_PLAN.md) (owner answers in section 9.1, build record in section 10). API branch `claude/p09c-theme-content` (from API `main` at `01a777b`), web branch `claude/p09c-theme-content-plan`. Committed locally on both branches; not pushed, no PR. No migration. `vendure_demo_market_ops` was only read. Paths without a prefix are in the API repository.
+
+### What changed
+
+- **Theme settings through the P09-A steps (decisions 1 and 2).** Modern Farmhouse Premium and Editorial Market keep their homepage content in their own theme settings. The website tools now read and change them through `theme.*` field ids, with the existing step kinds (`src/plugins/assistant/website-change.ts`). The fields covered are the ones the editor offers and the site renders:
+  - Farmhouse:
+    - header labels, shop heading and introduction;
+    - native section heading, supporting copy and link label;
+    - discovery tile title and text by position;
+    - four section links;
+    - palette, typography, scroll fade, story layout and homepage design.
+  - Editorial: announcement, header labels, hero heading, introduction and button label, footer tagline, the vendor-only footer labels and shop text, and homepage design.
+  - The theme's homepage list takes the ordinary section steps: natives can be moved, and library sections can be added.
+- **Homepage order on Editorial (decision 4c).** A market website without a saved order gets the default order, written when a step changes it. A vendor website without a saved order is refused until the order is saved once by hand.
+- **Shared fields a theme never displays (decision 7).** On Farmhouse and Editorial the shared homepage copy, `vendor.text.*`, the shared palette, Editorial button shape and hover, and the homepage text sizes are refused and listed as `notShown` in the reads. Market heading-only text on Meadow, Hearth, Pasture and Editorial is refused too. This changes P09-A on those themes.
+- **Empty fields (decision 8).**
+  - Reads mark an empty field with what the page shows (`shows`) or `whenEmpty: "hidden"`. The texts come from one table, `website-display-defaults.ts`, byte-identical in both repositories (decision 6, `web:packages/theme/src/website-display-defaults.ts`). The storefront and `storefront.ts` now import their fallbacks from it.
+  - `replaceText` on such a field is refused with a pointer to `setText`.
+  - The card's Before shows `(theme default) …`.
+  - Setting exactly the default stores it, with the note "Now saved instead of the theme default".
+- **Binding and candidate.**
+  - A proposal is bound to the draft and the theme settings (`websiteFingerprint`, `domains/website.ts`), so a hand save of the theme settings makes it `STALE`.
+  - The candidate is validated with its own settings (`StorefrontAppearanceService.validateWebsiteCandidate`, which still writes nothing).
+  - The candidate query returns them in `draft.template`.
+- **Drawer.** `web:apps/admin/src/assistant/WebsiteAiDrawer.tsx` no longer refuses every theme-settings change. It refuses changes to pictures, products, categories and the settings with no control or no rendering, and keeps the candidate's own theme settings.
+- **Stays native:** pictures (P09-B), product and category choices, and the theme settings with no control or no rendering (native follow-ups in the plan).
+
+### Checks
+
+All run on 2026-12-14. Each database-backed suite ran alone, with no other suite running.
+- API `npx tsc --noEmit` and `npm run build:local`: pass.
+- `npm run test:assistant-p09c`: **pass** (8 PASS lines, disposable database dropped). It covers:
+  - the defaults module SHA-256 and byte equality with the web copy (run with `WEB_REPO` pointing at the web worktree);
+  - the fingerprint unit check;
+  - Farmhouse reads, every theme step kind and the candidate query with settings;
+  - native save of the candidate (validator parity);
+  - the refusals: natives, product content, tile destinations, pictures, decision-2 fields, D11 shared fields, raw settings, choices, length, id clash;
+  - Editorial: the vendor order refused until saved by hand, trimming, the market anomalies and D11 refused, the market default order written;
+  - empty-field markers on Harvest, Hearth and Meadow, `replaceText` refused, and setting exactly the default;
+  - `STALE` after a theme-settings save.
+- Measured Farmhouse website turn at every per-turn rate: the draft is 79,495 characters and the theme settings 12,930 characters, both in 3-byte text. The worst case, with a full history and a maximum-length message, is **288,452 B** of the 320,000 B cap.
+- `npm run test:assistant-p09a`: pass after one expected change: the `templateConfig` refusal now reads "Theme settings are addressed by the theme.* field ids…", and the test's expected wording was updated. Its measured worst case is now **303,934 B** (was 302,427 B), because the website rules gained one line.
+- `npm run test:assistant-tool-loading`: pass. Worst case: full market registry on the layout editor, 285,618 B at 16,000 output tokens (cap 320,000 B). Website editor turn: first request 15,724 B.
+- `npm run test:assistant-register` (with `ASSISTANT_ROADMAP` pointing at the web worktree): exactly the 7 standing mismatches (two Stripe Connect operations and five unclassified native operations); none concerns websites.
+- Web:
+  - **Typecheck of the touched files:** no errors in them. This used a scratch tsconfig mapping `@market/theme` to the worktree, because the worktree's `node_modules` junction resolves workspace packages to the main checkout. The root `tsc` reports 67 errors, all in files this change does not touch. The `.astro` changes are import-only. `astro check` could not run in the worktree because no environment variables are set; the imported names were checked by hand.
+  - ESLint on the touched TypeScript files: clean.
+  - Prettier: the touched files are formatted. `HarvestHero.astro` was already unformatted on `main` and was left as it was apart from the change.
+- No browser checks, screenshots or new web tests, as instructed.
+
+### Owner QA
+
+The plan's section 6.5, steps 1 to 12, on `vendure_demo_market_ops`, as the Manna Roots Vendor and the Boerne Market Manager. The setup is done by hand first: a Farmhouse Premium and an Editorial website for Manna Roots and an Editorial website for Boerne, none live, plus Boerne website 35 (Hearth). There are no open prerequisites.
+
 ## Next batch
 
 **Future item: Assistant permission slider (owner request, 2026-12-14).** Not planned in detail; it needs its own plan and owner decisions. A per-account setting for how much permission the Assistant has, mapped to the existing risk levels (R0 to R4). The lowest setting is today's behaviour with every approval gate; the highest lets the Assistant act, payments included, without asking for confirmation. Owner's words: "I'd like to implement a slider for how much permission the assistant has. It should reflect our risk levels. You can give the assistant full permissions and it can implement payments without asking you for confirmation. Lower the risk to the lowest level, and everything is how it is right now with all the approval gates." Open decisions: who may change the setting, per person or per business, limits on amounts, audit, and what stays gated at every level. Not designed or built.
@@ -5003,6 +5059,8 @@ P13-12 (contact data, D36) was implemented on 2026-12-12 and passed owner QA A t
 P13-13 (direct email, the owner request from P13-12 QA, D36 amended) was implemented on 2026-12-13 and passed owner QA (A to L, K2 to K4) the same day. The UI changes the owner asked for after QA are made; nothing is committed. See [P13-13](#sixteenth-batch-p13-13-direct-email).
 
 P09-0 and P09-A (storefront website editing, D40) were implemented on 2026-12-13 after the owner answered decisions 1 to 15 and approved the build; nothing is committed and owner QA (steps 1 to 16) is pending. See [P09-0 and P09-A](#eighteenth-batch-p09-0-and-p09-a-storefront-website-editing). Next after its owner QA, by owner decision: P09-C (theme-specific content), then P09-B (images).
+
+P09-C (theme-specific website content) was implemented on 2026-12-14 after the owner approved its eight decisions; it is committed locally on its branches and awaits owner QA (plan section 6.5). See [P09-C](#nineteenth-batch-p09-c-theme-specific-website-content). Next after it: P09-B (images).
 
 ## Prioritized gap inventory
 

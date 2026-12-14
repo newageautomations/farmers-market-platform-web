@@ -70,6 +70,69 @@ const same = (a: unknown, b: unknown) =>
   JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 
 /**
+ * P09-C: the theme settings (Modern Farmhouse Premium, Editorial Market) that stay hand edits:
+ * pictures, products and categories, and settings the editor does not offer or the site does
+ * not render. The assistant may change the rest (text, options, homepage order). The server
+ * refuses these too; this keeps the editor from applying them. Not an authority boundary.
+ */
+function handEditedThemeSettings(
+  template: StorefrontAppearance['template'],
+  market: boolean,
+): unknown {
+  if (!template) return null;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const s = template.settings as any;
+  if (template.id === 'modern-farmhouse')
+    return {
+      id: template.id,
+      version: template.version,
+      logo: s.header?.logo ?? null,
+      overlay: s.header?.overlay,
+      message: s.header?.message,
+      footer: s.footer,
+      gallery: s.pages?.gallery,
+      natives: (s.sections ?? [])
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        .filter((section: any) => !('type' in section))
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        .map((section: any) => ({
+          id: section.id,
+          visible: section.visible,
+          photo: section.photo,
+          productIds: section.productIds,
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          tiles: (section.tiles ?? []).map((tile: any) => ({
+            destination: tile.destination,
+            photo: tile.photo,
+          })),
+          ...(section.id === 'discovery'
+            ? { label: section.label, destination: section.destination }
+            : section.id === 'collection'
+              ? { destination: section.destination }
+              : {}),
+        }))
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        .sort((a: any, b: any) => String(a.id).localeCompare(String(b.id))),
+    };
+  return {
+    id: template.id,
+    version: template.version,
+    assets: s.assets,
+    categories: s.categories,
+    products: s.products,
+    impact: s.impact,
+    ...(market
+      ? {
+          findUsLabel: s.header?.findUsLabel,
+          footerShopLabel: s.footer?.shopLabel,
+          footerStoryLabel: s.footer?.storyLabel,
+          pages: s.pages,
+        }
+      : {}),
+  };
+}
+
+/**
  * Why a candidate changes a control the open theme does not show, or null. The editor's own hide
  * rules (`themePageStructure`, `headingOnlyMarketText`, the Pasture hero shape and the button
  * hover rule) decide, so the assistant never sets a value the person cannot see or edit here.
@@ -82,8 +145,13 @@ export function hiddenControlChange(
 ): string | null {
   const theme = candidate.theme;
   const structure = themePageStructure(theme, market ? 'MARKET' : 'VENDOR');
-  if (!same(saved.template, candidate.template))
-    return 'It changes this theme’s own homepage settings, which you edit by hand.';
+  if (
+    !same(
+      handEditedThemeSettings(saved.template, market),
+      handEditedThemeSettings(candidate.template, market),
+    )
+  )
+    return 'It changes pictures, products or a theme setting you edit by hand.';
   if (
     !themeOffersButtonHover(theme) &&
     !same(saved.buttonHover, candidate.buttonHover)
@@ -217,9 +285,8 @@ export function WebsiteAiDrawer(props: WebsiteAiDrawerProps) {
       value.version !== p.version
     )
       return stale;
-    // The server builds the candidate from the saved draft without the theme's own settings
-    // (`template`, Modern Farmhouse and Editorial Market), which proposals never change, so the
-    // editor keeps its saved ones.
+    // The server returns the theme's own settings (`template`, Modern Farmhouse and Editorial
+    // Market) with the candidate (P09-C). Without them, the editor keeps its saved ones.
     const raw = value.draft;
     const draft = (
       raw && typeof raw === 'object' && !('template' in raw) && p.saved.template

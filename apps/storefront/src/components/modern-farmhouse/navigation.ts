@@ -1,12 +1,20 @@
 import type { StorefrontContext } from '@market/storefront-core';
+import { farmhouseNavigationDefaults } from '@market/theme/storefront';
 export function farmhouseLinks(context: StorefrontContext) {
   const a = context.appearance;
   const h = a?.template?.settings.header;
   return [
-    { href: '/products', label: h?.shopLabel || 'The shop', enabled: true },
+    {
+      href: '/products',
+      label: h?.shopLabel || farmhouseNavigationDefaults.shopLabel,
+      enabled: true,
+    },
     {
       href: '/about',
-      label: h?.storyLabel || a?.about.title || 'Our story',
+      label:
+        h?.storyLabel ||
+        a?.about.title ||
+        farmhouseNavigationDefaults.storyLabel,
       enabled: a?.about.enabled,
     },
     {

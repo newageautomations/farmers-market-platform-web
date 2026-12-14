@@ -8,6 +8,7 @@ import {
   type WebsiteSection,
   type SectionTarget,
 } from './website-section-contract';
+import { pageHeroHeadingDefaults } from './website-display-defaults';
 import {
   themePageStructure,
   type StorefrontSiteKind,
@@ -81,13 +82,7 @@ export function effectiveWebsitePageSections(
             : appearance.policies;
   const intro =
     page === 'find-us' ? appearance.findUs?.introduction : undefined;
-  const headings = {
-    about: 'Our story',
-    contact: 'Get in touch',
-    'find-us': 'Find us at the market',
-    faq: 'Frequently asked questions',
-    policies: 'Our policies',
-  };
+  const headings = pageHeroHeadingDefaults;
   const copy = config && 'description' in config ? config.description : '';
   hero.content.heading = (
     intro?.heading ||
