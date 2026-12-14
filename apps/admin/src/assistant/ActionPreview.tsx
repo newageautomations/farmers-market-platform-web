@@ -45,6 +45,8 @@ const states: Record<
   queued: { label: 'Queued', tone: 'info' },
   // P13-9: an approved provider refund that the payment provider has not finished yet; it settles on its own.
   refund_pending: { label: 'Refund pending', tone: 'info' },
+  // An approved saved-card charge the provider has not finished yet; the per-minute sweep settles it.
+  collection_pending: { label: 'Payment processing', tone: 'info' },
   uncertain: { label: 'Needs reconciliation', tone: 'warning' },
   expired: { label: 'Expired', tone: 'neutral' },
   succeeded: { label: 'Approved', tone: 'success' },
@@ -68,6 +70,11 @@ function outcome(action: AssistantAction) {
     return typeof action.result?.headline === 'string'
       ? action.result.headline
       : 'The refund failed. No money was returned.';
+  // An approved saved-card charge that failed or was not started: the server's plain reason.
+  if (action.status === 'failed' && action.outcomeCode === 'COLLECTION_FAILED')
+    return typeof action.result?.headline === 'string'
+      ? action.result.headline
+      : 'The payment failed. Nothing was charged.';
   if (action.status === 'failed')
     return action.outcomeCode === 'VALIDATION_FAILED'
       ? 'Validation rejected these details. Nothing was changed. Ask again with corrected details.'
@@ -167,8 +174,14 @@ export function ActionPreview({
   loadEmailPreview,
   loadRentalImage,
   attachRentalImage,
+  collapsed = false,
 }: {
   action: AssistantAction;
+  /**
+   * Experiment 2026-12-13 (saved-card charge only): the decided request card shows just its title
+   * and status; the outcome follows as a chat message.
+   */
+  collapsed?: boolean;
   deciding: string | null;
   confirmation: Confirmation | undefined;
   onDecide: (
@@ -188,12 +201,22 @@ export function ActionPreview({
   const state =
     action.status === 'failed' && action.outcomeCode === 'REFUND_FAILED'
       ? { label: 'Refund failed', tone: 'danger' as const }
-      : (states[action.status] ?? {
-          label: action.status,
-          tone: 'neutral' as const,
-        });
+      : action.status === 'failed' && action.outcomeCode === 'COLLECTION_FAILED'
+        ? {
+            label:
+              typeof action.result?.headline === 'string' &&
+              !action.result.headline.startsWith('Payment failed')
+                ? 'Not collected'
+                : 'Payment failed',
+            tone: 'danger' as const,
+          }
+        : (states[action.status] ?? {
+            label: action.status,
+            tone: 'neutral' as const,
+          });
   const open = action.status === 'pending';
-  const invoice = action.tool.startsWith('market.invoice.');
+  const collection = action.tool === 'market.collection.collect';
+  const invoice = action.tool.startsWith('market.invoice.') || collection;
   const checking =
     action.status === 'executing' || action.status === 'uncertain';
   const unchecked = open && confirmation === 'unchecked';
@@ -236,9 +259,25 @@ export function ActionPreview({
     !confirmText ||
     typed.normalize('NFKC').trim().toLowerCase() ===
       confirmText.normalize('NFKC').trim().toLowerCase();
+  const badge = (
+    <Badge tone={unchecked ? 'warning' : state.tone}>
+      {unchecked ? 'Result not confirmed' : state.label}
+    </Badge>
+  );
+  if (collapsed)
+    return (
+      <div className="assistant-action" role="group" aria-label={preview.title}>
+        <div className="assistant-action-head">
+          <h3>{preview.title}</h3>
+          {badge}
+        </div>
+      </div>
+    );
   const headline =
     !plan &&
-    (action.status === 'succeeded' || action.status === 'refund_pending') &&
+    (action.status === 'succeeded' ||
+      action.status === 'refund_pending' ||
+      action.status === 'collection_pending') &&
     typeof action.result?.headline === 'string'
       ? action.result.headline
       : null;
@@ -246,9 +285,7 @@ export function ActionPreview({
     <div className="assistant-action" role="group" aria-label={preview.title}>
       <div className="assistant-action-head">
         <h3>{preview.title}</h3>
-        <Badge tone={unchecked ? 'warning' : state.tone}>
-          {unchecked ? 'Result not confirmed' : state.label}
-        </Badge>
+        {badge}
       </div>
       <p className="assistant-muted">{preview.effect}</p>
       {preview.notes && preview.notes.length > 0 && (
@@ -287,7 +324,9 @@ export function ActionPreview({
           <Alert severity="warning">
             {action.tool === 'market.invoice.refund'
               ? 'The refund result is not confirmed. Check the invoice history for reconciliation before taking another action.'
-              : 'The approval was sent, but the result is not confirmed. Check the status before taking another action.'}
+              : collection
+                ? 'The payment result is being checked. Do not collect again until the invoice updates.'
+                : 'The approval was sent, but the result is not confirmed. Check the status before taking another action.'}
           </Alert>
           <div className="assistant-action-buttons">
             {invoice ? (
@@ -323,6 +362,30 @@ export function ActionPreview({
               </RouteLink>
             ) : action.tool.startsWith('vendor.order.') ? (
               <RouteLink to="/vendor/orders">Open Orders</RouteLink>
+            ) : null}
+            <FarmstandButton
+              variant="secondary"
+              loading={deciding === action.id}
+              disabled={!!deciding}
+              onClick={() => onCheck(action)}
+            >
+              Check status
+            </FarmstandButton>
+          </div>
+        </>
+      )}
+      {action.status === 'collection_pending' && !unchecked && (
+        <>
+          <Alert severity="info">
+            The payment provider has not finished this payment yet. It finishes
+            on its own. Do not collect again; use Check status to see the latest
+            result.
+          </Alert>
+          <div className="assistant-action-buttons">
+            {invoice ? (
+              <RouteLink to="/market/finances/invoices">
+                Open Booth invoices
+              </RouteLink>
             ) : null}
             <FarmstandButton
               variant="secondary"
