@@ -67,6 +67,7 @@ import {
   type VendorChargeState,
 } from '../market/phase14/AdditionalCharges';
 import { VendorExpenseApprovals } from './ExpenseApprovals';
+import { DirectEmailButton } from '../email/DirectEmail';
 import {
   useBoothFeesAnchor,
   useRefreshBoothFeesOnFocus,
@@ -153,6 +154,14 @@ function MarketDetailContent({
             this market.
           </p>
         </div>
+        {/* P13-13: a vendor-owned private market has no manager to email. */}
+        {!state.membership.market.ownerVendorId && (
+          <DirectEmailButton
+            kind="MARKET"
+            recordId={String(state.membership.marketId)}
+            label="Email the market"
+          />
+        )}
         <VisitMarket origin={detail.website ?? null} />
       </header>
       <FarmstandPanel

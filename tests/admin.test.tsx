@@ -83,7 +83,6 @@ describe('shared Admin scope', () => {
       'Settings',
       'Subscription',
       'Team',
-      'Contact Submissions',
       'Market Day',
     ]);
     for (const [parent, children] of [

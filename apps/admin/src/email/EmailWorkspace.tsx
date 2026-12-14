@@ -12,12 +12,17 @@ import {
   createEmailAutomationApi,
   createEmailCampaignApi,
   createEmailTemplateApi,
+  createMarketContactApi,
+  createVendorContactApi,
 } from '@market/api';
 import { WorkspaceFrame, type WorkspaceTab } from '../WorkspaceFrame';
 import { EmailActivity } from './EmailActivity';
 import { EmailAutomations } from './EmailAutomations';
 import { EmailAudience } from './EmailAudience';
 import { EmailCampaigns } from './EmailCampaigns';
+import { DirectEmailView } from './DirectEmail';
+import { createDirectEmailHost } from './direct-email-host';
+import { ContactSubmissions } from '../vendor/contact-submissions';
 import { EmailCreditPurchases } from './EmailCreditPurchases';
 import { EmailOverview } from './EmailOverview';
 import { EmailSettings } from './EmailSettings';
@@ -40,6 +45,8 @@ const search = () => window.location.search;
 const tabs: Omit<WorkspaceTab<EmailView>, 'href'>[] = [
   { value: 'overview', label: 'Overview', icon: 'chart-column' },
   { value: 'campaigns', label: 'Bulk', icon: 'inbox' },
+  { value: 'direct', label: 'Direct', icon: 'user-round' },
+  { value: 'messages', label: 'Website messages', icon: 'inbox' },
   { value: 'automations', label: 'Automations', icon: 'clock' },
   { value: 'audience', label: 'Audience', icon: 'user-round' },
   { value: 'templates', label: 'Templates', icon: 'palette' },
@@ -99,6 +106,23 @@ export function EmailWorkspace({
       createEmailTemplateApi({ endpoint, channelToken, onAuthorityFailure }),
     [endpoint, channelToken, onAuthorityFailure],
   );
+  const direct = useMemo(
+    () =>
+      createDirectEmailHost(context, {
+        endpoint,
+        channelToken,
+        onAuthorityFailure,
+      }),
+    [context, endpoint, channelToken, onAuthorityFailure],
+  );
+  // The website message inbox, which lives only here.
+  const messages = useMemo(
+    () =>
+      (context.scope === 'MARKET'
+        ? createMarketContactApi
+        : createVendorContactApi)({ endpoint, channelToken }),
+    [context.scope, endpoint, channelToken],
+  );
   const activityHref = emailViewAllowed(context, 'activity')
     ? href('activity')
     : undefined;
@@ -136,11 +160,15 @@ export function EmailWorkspace({
             ? 'Email audience'
             : view === 'campaigns'
               ? 'Bulk email'
-              : view === 'templates'
-                ? 'Email templates'
-                : view === 'credits'
-                  ? 'Email credits'
-                  : 'Email'
+              : view === 'direct'
+                ? 'Direct email'
+                : view === 'messages'
+                  ? 'Website messages'
+                  : view === 'templates'
+                    ? 'Email templates'
+                    : view === 'credits'
+                      ? 'Email credits'
+                      : 'Email'
       }
       description={
         view === 'settings'
@@ -149,13 +177,17 @@ export function EmailWorkspace({
             ? 'Configure and track scheduled business emails.'
             : view === 'campaigns'
               ? 'Draft, schedule and track one-time marketing emails.'
-              : view === 'audience'
-                ? 'Browse contacts, review email preferences and save audience segments.'
-                : view === 'templates'
-                  ? 'Choose your email theme and branding, and customize individual emails.'
-                  : view === 'credits'
-                    ? 'Review your allowance, email usage and credit purchases.'
-                    : 'Track the emails sent by your business and review their delivery status.'
+              : view === 'direct'
+                ? 'Write to one person at a time and see whether your message was delivered.'
+                : view === 'messages'
+                  ? 'Read and answer messages sent through your website\u2019s Contact page.'
+                  : view === 'audience'
+                    ? 'Browse contacts, review email preferences and save audience segments.'
+                    : view === 'templates'
+                      ? 'Choose your email theme and branding, and customize individual emails.'
+                      : view === 'credits'
+                        ? 'Review your allowance, email usage and credit purchases.'
+                        : 'Track the emails sent by your business and review their delivery status.'
       }
       menuLabel="Email"
       tabs={available.map((tab) => ({ ...tab, href: href(tab.value) }))}
@@ -182,6 +214,10 @@ export function EmailWorkspace({
               : undefined
           }
         />
+      ) : view === 'direct' ? (
+        direct && <DirectEmailView key={String(channelToken)} host={direct} />
+      ) : view === 'messages' ? (
+        <ContactSubmissions key={String(channelToken)} api={messages} />
       ) : view === 'automations' ? (
         <EmailAutomations
           api={automations}

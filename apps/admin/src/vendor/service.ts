@@ -23,7 +23,6 @@ import {
   createMarketDiscoveryApi,
   type ApplicantApplicationsApi,
 } from '@market/api';
-import { createVendorContactApi, type VendorContactApi } from '@market/api';
 import { createVendorCategoryApi, type VendorCategoryApi } from '@market/api';
 import {
   createBusinessProfileImageApi,
@@ -91,7 +90,6 @@ export interface VendorService extends VendorApi {
   marketAttendance?: AttendanceApi;
   applications?: ApplicantApplicationsApi;
   marketDiscovery?: MarketDiscoveryApi;
-  contact?: VendorContactApi;
   categories?: VendorCategoryApi;
   /** This Vendor's own profile picture, and other businesses' for tables. */
   profileImage?: BusinessProfileImageApi;
@@ -286,7 +284,6 @@ export function createLiveVendorService(
         throw error;
       }
     },
-    contact: createVendorContactApi({ endpoint, channelToken }),
     team: createTeamService(
       context,
       endpoint,

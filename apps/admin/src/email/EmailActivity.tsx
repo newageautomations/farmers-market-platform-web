@@ -81,6 +81,7 @@ export const emailPurposeLabels: Record<BusinessEmailPurpose, string> = {
   BOOTH_ASSIGNED: 'Booth assigned',
   BOOTH_CHANGED: 'Booth changed',
   DOCUMENT_REQUESTED: 'Document requested',
+  DIRECT_MESSAGE: 'Direct email',
 };
 const categories: Record<BusinessEmailCategory, string> = {
   TRANSACTIONAL: 'Transactional',

@@ -47,6 +47,7 @@ import type {
   VendorFlagsApi,
 } from '@market/api';
 import { VendorNotesDialog } from './VendorNotes';
+import { DirectEmailButton, useDirectEmailKind } from '../email/DirectEmail';
 import { ListingReview } from './ListingReview';
 import { periodRange, periods } from './occurrences';
 import { addDays, readableDate } from './occurrences-data';
@@ -481,6 +482,9 @@ function Relationship({
     service.documents,
   );
   const documentsHref = `/market/documents?vendor=${vendorId}#vendor-${vendorId}`;
+  // P13-13: Direct email to this vendor's owner; withdrawn memberships are not reachable.
+  const canEmail =
+    !!useDirectEmailKind('VENDOR') && member.status !== 'withdrawn';
   return (
     <>
       <header className="application-detail-heading">
@@ -489,14 +493,22 @@ function Relationship({
           <AccountBadge state="LINK_VERIFIED" />
           <Badge>{member.status}</Badge>
         </div>
-        {canNotes && (
+        {(canNotes || canEmail) && (
           <div className="occurrence-detail-actions">
-            <FarmstandButton
-              variant="secondary"
-              onClick={() => setEditing('notes')}
-            >
-              <CompactLabel icon="edit">Edit private notes</CompactLabel>
-            </FarmstandButton>
+            {canEmail && (
+              <DirectEmailButton
+                kind="VENDOR"
+                recordId={String(member.vendorId)}
+              />
+            )}
+            {canNotes && (
+              <FarmstandButton
+                variant="secondary"
+                onClick={() => setEditing('notes')}
+              >
+                <CompactLabel icon="edit">Edit private notes</CompactLabel>
+              </FarmstandButton>
+            )}
           </div>
         )}
       </header>

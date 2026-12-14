@@ -63,7 +63,7 @@ Example text for Policies, Terms & Conditions and any future page is written as 
 ### Contact
 
 - The page starts with a short hero section (image height 220px).
-- The page has a contact form, and visitors don't need an account to use it. Each message is saved for the market and creates a **New website message** notification for the managers. The notification opens **Website › Website messages** (`/market/contact-submissions`), where the manager reads the message and marks it read or unread.
+- The page has a contact form, and visitors don't need an account to use it. Each message is saved for the market and creates a **New website message** notification for the managers who can open it (they also need `ReadOwnCommunications`). The notification opens **Email › Website messages** (`/market/email/messages`; until 2026-12-13 it was **Website › Website messages** at `/market/contact-submissions`, which now redirects), where the manager reads the message and marks it read or unread.
 - In the editor the form is a dropdown in the side panel. Its fields are rows you drag to reorder, as with Policies. Selecting a field opens its label, its required switch and, for a dropdown, its choices.
 - Full name, email and message are always on the form and always required, so every message can be answered. Phone and subject can be removed. Managers can add their own fields: short answer, long answer and dropdown. There is no checkbox field. The form holds up to 12 fields, and a dropdown up to 10 choices.
 - On wider screens (above 760px) the form has two columns. The message and any long-answer field span both columns; every other field takes one. Phones show one column.

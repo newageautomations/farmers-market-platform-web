@@ -18,6 +18,7 @@ import {
   visibleNavigation,
   vendorPath,
   marketPath,
+  canonicalEmailPath,
   canonicalSettingsPath,
   canonicalNotificationsPath,
   notificationsBase,
@@ -26,16 +27,11 @@ import {
   type AdminContext,
   type AdminScope,
 } from '@market/admin-core';
-import {
-  AppError,
-  createAssistantApi,
-  createMarketContactApi,
-} from '@market/api';
+import { AppError, createAssistantApi } from '@market/api';
 import {
   storefrontEditorDocument,
   stripeInvoiceDocument,
 } from '@market/config';
-import { ContactSubmissions } from './vendor/contact-submissions';
 import {
   Button,
   Card,
@@ -78,6 +74,10 @@ const MarketRoutes = lazy(() =>
 import type { MarketService } from './market/service';
 import './market.css';
 import { MarketCompactProvider, PhoneSheet } from './market/mobile';
+import {
+  createDirectEmailHost,
+  DirectEmailHostContext,
+} from './email/direct-email-host';
 import type { ManagementService } from './management/service';
 import { isManagementRoute, isSettingsRoute } from './management/routes';
 const SettingsWorkspace = lazy(() =>
@@ -167,12 +167,14 @@ const DocumentsWorkspace = lazy(() =>
 );
 /**
  * Current pathname, replacing a former Integrations route with its Settings tab,
+ * a former website message page with the Website messages tab of Email,
  * and a former unscoped `/notifications` route with this role's inbox.
  */
 function currentPath(scope: AdminScope) {
   const path = window.location.pathname,
     next =
-      canonicalNotificationsPath(scope, path) ?? canonicalSettingsPath(path);
+      canonicalNotificationsPath(scope, path) ??
+      canonicalEmailPath(canonicalSettingsPath(path));
   if (next !== path)
     window.history.replaceState(
       window.history.state,
@@ -740,8 +742,6 @@ function Shell({
                             vendorPath(path) === '/vendor/orders' ||
                             vendorPath(path) === '/vendor/team' ||
                             vendorPath(path) === '/vendor/customers' ||
-                            vendorPath(path) ===
-                              '/vendor/contact-submissions' ||
                             vendorPath(path) === '/vendor/markets' ||
                             vendorPath(path).startsWith('/vendor/markets/') ||
                             vendorPath(path) === '/vendor/booths' ||
@@ -776,7 +776,6 @@ function Shell({
                           // Overview, Team, Occurrences, Operations, Listing approvals and Applications render their own heading.
                           (marketPath(path) === '/market' ||
                             path === '/market/team' ||
-                            path === '/market/contact-submissions' ||
                             /^\/market\/(occurrences|preparation|day|operations|listing-approvals|applications|application-submissions|rentals|directory|vendors)(\/|$)/.test(
                               path,
                             ) ||
@@ -804,19 +803,6 @@ function Shell({
                           connection={documentConnection}
                           market={context.scope === 'MARKET'}
                         />
-                      ) : context.scope === 'MARKET' &&
-                        path === '/market/contact-submissions' ? (
-                        documentConnection ? (
-                          <ContactSubmissions
-                            key={documentConnection.channelToken}
-                            api={createMarketContactApi({
-                              endpoint: documentConnection.endpoint,
-                              channelToken: documentConnection.channelToken,
-                            })}
-                          />
-                        ) : (
-                          <EmptyState title="Connect to the backend to view website messages" />
-                        )
                       ) : notificationsView(context.scope, path) ? (
                         documentConnection ? (
                           <NotificationsWorkspace
@@ -1084,7 +1070,7 @@ const vendorSections: NavigationSection[] = [
   { title: 'Markets', pages: ['markets', 'day', 'applications', 'documents'] },
   {
     title: 'Customers & Marketing',
-    pages: ['customers', 'loyalty', 'sales', 'contact-submissions', 'email'],
+    pages: ['customers', 'loyalty', 'sales', 'email'],
   },
   { title: 'Business', pages: ['finances', 'storefront', 'billing'] },
   { title: 'Workspace', pages: ['team', 'settings'] },
@@ -1206,6 +1192,24 @@ export function AdminShell(
     }),
     [props.context.branding?.accent],
   );
+  // P13-13: record pages open the Direct email composer through this host (null without
+  // ManageOwnMarketing). Only the scope, permissions and connection matter, so the API object
+  // stays the same while the shell's derived context changes. The backend re-authorises every call.
+  const { scope, permissions } = props.context;
+  const endpoint = props.documentConnection?.endpoint,
+    channelToken = props.documentConnection?.channelToken,
+    onAuthorityFailure = props.documentConnection?.onAuthorityFailure;
+  const directEmailHost = useMemo(
+    () =>
+      createDirectEmailHost(
+        props.context,
+        endpoint && channelToken
+          ? { endpoint, channelToken, onAuthorityFailure }
+          : undefined,
+      ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [scope, permissions, endpoint, channelToken, onAuthorityFailure],
+  );
   return (
     <DashboardAppearanceProvider
       key={props.accountId ?? 'fixture'}
@@ -1213,7 +1217,9 @@ export function AdminShell(
       connection={props.documentConnection}
       defaults={defaults}
     >
-      <Shell {...props} />
+      <DirectEmailHostContext.Provider value={directEmailHost}>
+        <Shell {...props} />
+      </DirectEmailHostContext.Provider>
     </DashboardAppearanceProvider>
   );
 }

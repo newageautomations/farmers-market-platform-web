@@ -21,7 +21,6 @@ import type {
   OrderView,
   VendorService,
 } from './service';
-import { createFixtureContactApi } from './contact-fixture';
 
 export type FixtureFault =
   'none' | 'unavailable' | 'conflict' | 'forbidden' | 'validation';
@@ -1013,7 +1012,6 @@ export function createFixtureVendorService(
     ...guarded,
     context,
     vendorId,
-    contact: createFixtureContactApi(),
     availability: async () =>
       hasPermission(context.permissions, 'ReadOwnVendorAnalytics')
         ? availability

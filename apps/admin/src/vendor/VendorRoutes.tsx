@@ -13,7 +13,6 @@ import {
 import { RouteLink } from './common';
 import { VendorApplicationDetail } from './application-detail';
 import { ApplicantApplications } from '@market/ui';
-import { ContactSubmissions } from './contact-submissions';
 import { VendorPos } from './pos';
 import { Finances } from '../finance/Finances';
 import { CloverOAuthReturn } from './clover';
@@ -73,8 +72,6 @@ export function VendorRoutes({
     return <CloverOAuthReturn service={service} />;
   if (module === 'pos' && id === 'square-return')
     return <SquareMobileReturn service={service} />;
-  if (module === 'contact-submissions')
-    return <ContactSubmissions key={service.vendorId} api={service.contact} />;
   if (module === 'pos') return <VendorPos service={service} />;
   if (module === 'loyalty')
     return <VendorLoyalty service={service} path={path} />;

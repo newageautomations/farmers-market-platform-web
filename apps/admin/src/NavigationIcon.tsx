@@ -58,15 +58,13 @@ export function NavigationIcon({ path }: { path: string }) {
         ? 'email'
         : (segments[1] ?? 'overview');
   const key =
-    name === 'contact-submissions'
-      ? 'notifications'
-      : name === 'application-submissions'
-        ? 'applications'
-        : name === 'booth-billing' || name === 'payments'
-          ? 'billing'
-          : ['customers', 'tenants', 'test-accounts'].includes(name)
-            ? 'vendors'
-            : name;
+    name === 'application-submissions'
+      ? 'applications'
+      : name === 'booth-billing' || name === 'payments'
+        ? 'billing'
+        : ['customers', 'tenants', 'test-accounts'].includes(name)
+          ? 'vendors'
+          : name;
   return (
     <svg
       className="navigation-icon"

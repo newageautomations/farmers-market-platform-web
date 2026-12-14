@@ -22,6 +22,7 @@ export type AdminChannel = AdminUser['channels'][number];
 export type Permission = admin.Permission;
 export * from './business-email-sender';
 export * from './business-email-activity';
+export * from './direct-email';
 export * from './in-person';
 export * from './native-mobile';
 export type Entitlement =
