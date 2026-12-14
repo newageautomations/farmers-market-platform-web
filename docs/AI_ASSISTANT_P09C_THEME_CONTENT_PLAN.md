@@ -666,3 +666,45 @@ The owner's retest passed steps 5, 6 and 9 and raised three items:
 - **Start focus (web).** Choosing a Start suggestion moves focus to the chat region while the message sends, then to the composer.
 
 **Checks:** `build:local`, `test:assistant-p09c`, `test:assistant-p09a` and `test:assistant-runtime` pass, each run alone. Worst case **323,098 B** of 328,000 B (P09-C FAQ shape with a pending 30-step proposal; 321,324 B without it); P09-A 307,259 B. Options a to c add about 614 B to every website request; the rule is the bulk of it. New suite cases: several names in one catalog and categories search (p09c); the reworded refusal text and the rule in every turn (runtime). Web: a typecheck of `WebsiteAiDrawer.tsx` shows no errors in it; Prettier clean; no browser check.
+
+### 10.10 Addendum: pictures in P09-C (owner decision 2026-12-14, "Add pictures to P09-C") — not built, decisions open
+P09-B's design (P09 plan sections 4.4 and 6.3; decisions 6b, 7, 13 and 14) is folded into P09-C. A read-only research pass (file:line in the session report) found what follows. Building waits on the open choices at the end.
+
+**Design as it would be built (needs no new choice):**
+- A new step `setPicture` (`field`: a picture position id from the read, `alt`: optional alt text). The model asks for a picture at a position; it never sees or picks one.
+- The card lists each requested position with a "Choose picture" button. It opens `CategoryImageField` in library presentation (Upload, My Images, Theme Images). Its upload runs the hardened intake (virus scan and re-encode) and then stores the clean copy as a channel asset.
+- The chosen asset id goes to the pending proposal as a server-only input through a new website attach mutation (the P13-11b pattern, `tool-executor.ts:719-742`). The server derives the URL, re-plans, and the native validator checks ownership.
+- **Correction to the P09 plan:** the button goes in the website card's own controls (`website-proposal.tsx`), not the `ActionPreview` button row, which website cards never render (`ActionPreview.tsx:233-240`).
+- The drawer stops locking the picture positions it now offers (`WebsiteAiDrawer.tsx:80-157`).
+
+**Picture positions that store a checked asset id, and so can be covered now:**
+- About story pictures.
+- The Find Us introduction picture.
+- Library section pictures: Image Banner, Image with Text and existing Image Gallery photographs.
+- Modern Farmhouse native section photos (cinematic, discovery, products, story, collection, invitation) and saved discovery tiles.
+- Editorial Market desktop and mobile hero and footer pictures.
+- The market hero (`homepage.image` with `market.heroImageAssetId`), once decision 7 checks it.
+
+Category pictures stay manual (step 4, default 4). Tiles the Assistant cannot create stay manual.
+
+**Decisions 7, 13 and 14, and the migration:**
+- **Decision 7 (market hero):** fits now. The id field exists and needs only the native ownership check.
+- **Decision 7 (vendor hero and About image):** the vendor hero and About image are plain URLs with no asset id, set through free URL inputs (`VisualStorefrontEditor.tsx:806-816`, `StorefrontAppearance.tsx:828-835`). Checking them needs new asset-id fields and a picture control in the editor, which the P09 plan did not foresee.
+- **Decision 7 (a gap the plan did not list):** Image Banner and Image Gallery pictures on the Modern Farmhouse and Editorial Market homepages pass only a URL check, not the ownership check (`storefront-appearance.service.ts:192,220`).
+- **Decision 13 (rental card):** fits now.
+- **Decision 14 (scanning native uploads):** the shared `storeBusinessImage` also serves email-template uploads, and `test:test-data` uploads a 24×16 PNG. Re-encoding would refuse that image (the minimum edge is 200 px), and a fail-closed scan needs a stand-in scanner in that suite.
+- **Migration:** none needed (Inferred). The rental table is market-only and is not used; website pictures are public assets that the save already checks. `1803800000000` stays free.
+
+**Bytes (Inferred, to be measured):** about 2 KB per website request for the outline's picture positions (two reads), the step schema and one rule. That would be about 325 KB of 328,000 B.
+
+**Open choices (with recommendations):**
+1. Vendor hero and About image: add asset-id fields and swap the URL inputs for the picture dialog (recommended), keeping saved external URLs until they are edited, as decision 11a did for contacts. Or leave these two manual for now.
+2. Fold the Farmhouse and Editorial homepage banner and gallery ownership gap into decision 7: recommended yes.
+3. Gallery: can the Assistant add picture slots (up to 8) and remove or move them, or only fill existing ones? Recommended: add, remove and move, each added slot waiting for its picture.
+4. Positions with no hand control (Farmhouse header logo, Editorial category pictures): recommended not offered.
+5. A refined proposal keeps the pictures already chosen for steps it carries over: recommended yes.
+6. Accept waits until every requested picture is chosen, as the rental card does: recommended yes.
+7. Upload processing: the intake re-encodes to a 1,568 px long edge, which is soft for full-width heroes. Recommended for website pictures: scan and strip metadata, re-encode at a 2,560 px long edge, with the native 10 MB limit.
+8. Farmhouse desktop and mobile versions and the Editorial hero pairs: does one chosen picture fill both? Recommended: one picture fills the position; the separate mobile picture stays a manual refinement.
+9. Decision 14's scope: scan only (recommended), for every storefront upload including email-template uploads (they share the function), with a stand-in scanner in `test:test-data`.
+10. The picture button appears only on the card in the website editor (recommended); the dock card keeps "Open Websites".
