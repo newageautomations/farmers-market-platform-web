@@ -583,7 +583,7 @@ The owner passed steps 1, 2, 3, 7, 8, 10, 11 and 12. Fixed on both branches:
   - **Not changed (a choice for the owner):** an empty introduction or body still shows nothing. A default text would need owner approval.
 - **Step 4, featured products and categories by name:** see 10.7.
 
-### 10.7 Addendum: featured products and categories by name (owner QA step 4, not built yet)
+### 10.7 Addendum: featured products and categories by name (owner QA step 4)
 **Owner decision (2026-12-14):** this narrows D40's product-choice exclusion. "Not being able to change photos is fine, but i would like it to be able to change the featured products / categories. These can be deleniated by name, the AI doesnt havve to read the image." Photos stay with P09-B. The Assistant offers only what the person could pick by hand, from the editor's own choice lists, and passes the editor's own validation.
 
 **What the editor lets a person pick (Verified by reading; file:line from the research pass):**
@@ -606,9 +606,27 @@ The owner passed steps 1, 2, 3, 7, 8, 10, 11 and 12. Fixed on both branches:
 - When two products share a name, the Assistant asks which one, showing the slug.
 - The drawer's hand-edit locks on these ids are lifted (`WebsiteAiDrawer.tsx` `handEditedThemeSettings`); photo locks stay.
 
-**Open choices for the owner (stop point):**
+**Answered by the owner (2026-12-14, relayed by the orchestrating session): "Yes, use defaults".** The four choices below are settled as proposed: 1, offer exactly what each choice's save accepts; 2, include the Farmhouse discovery tiles, offering only the vendor's own categories that have products plus the fixed pages; 3, search the whole own catalog; 4, `categoryPresentation` stays manual.
+
+**The choices as put to the owner:**
 1. **Products without a priced variant.** The showcase picker lists products that the showcase save then rejects (no enabled variant priced in the channel currency). Farmhouse and `featuredIds` accept them. Proposed: on each choice, offer exactly what that choice's save accepts.
 2. **Farmhouse discovery tiles.** These are the Farmhouse's featured categories, but the editor offers every active platform category, including ones where the vendor has no products, which would show an empty list. Proposed: include the tiles and offer only the vendor's own non-empty categories plus the fixed pages. Alternatively, mirror the editor exactly.
 3. **More than 100 products on Farmhouse.** By hand, the Farmhouse dialog can reach only the first 100 products by name. Proposed: the Assistant searches the whole own catalog, as the showcase picker does.
 4. **`categoryPresentation`** (category order and visibility on Harvest and Bloom vendor sites). Proposed: leave it manual.
+
+**Built (2026-12-14).** The design changed from the proposal in one way: no new tool. The choice lists are two more pages of the existing `readPage` (`catalog` with an optional `search`, and `categories`), so the tool set and the registry are unchanged. The rest:
+
+- **API `StorefrontAppearanceService.assistantChoices`.** It returns the names of the given own products (own, enabled, not deleted, in the channel, as Farmhouse and featured products save them), the products a showcase accepts (an enabled variant priced in the channel currency), and the vendor's own categories with products. It returns null for a market.
+- **Step engine `website-change.ts`:**
+  - `choiceFields`: Farmhouse `theme.section:products|collection.productIds` (12; empty = the catalog selection), Harvest and Bloom `vendor.featuredIds` (3; empty = automatic), and `section:<id>.productIds` / `.categoryIds` on every showcase (8 each);
+  - the `setChoices` step checks each id against its choice's own set and limit;
+  - the Farmhouse tile links offer the fixed pages plus `/products?category=<id>` for the vendor's own visible categories with products;
+  - reads list `choices` by name, and cards show names.
+- **Not offered:**
+  - Editorial's legacy `products` and `categories` settings, which have no hand control; its showcase sections carry the choice once the homepage order is saved;
+  - `categoryPresentation`;
+  - pictures;
+  - adding, hiding or removing a showcase.
+- **Drawer:** the Farmhouse featured and collection products and the tile links are no longer locked.
+- **Suite:** `p09c-theme-content.ts` creates real products, so names, ownership and disabled products are checked for real, and saves the candidate natively. It stands in for the showcase projection (priced variants and catalog categories) by wrapping `assistantChoices`.
 

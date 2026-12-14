@@ -71,9 +71,11 @@ const same = (a: unknown, b: unknown) =>
 
 /**
  * P09-C: the theme settings (Modern Farmhouse Premium, Editorial Market) that stay hand edits:
- * pictures, products and categories, and settings the editor does not offer or the site does
- * not render. The assistant may change the rest (text, options, homepage order). The server
- * refuses these too; this keeps the editor from applying them. Not an authority boundary.
+ * pictures, and settings the editor does not offer or the site does not render. The assistant
+ * may change the rest (text, options, homepage order) and, since owner QA on 2026-12-14, the
+ * Farmhouse featured and collection products and discovery tile links, chosen by name. Editorial
+ * keeps its legacy products and categories settings locked (no hand control; its showcase
+ * sections carry the choice). The server refuses these too. Not an authority boundary.
  */
 function handEditedThemeSettings(
   template: StorefrontAppearance['template'],
@@ -99,10 +101,11 @@ function handEditedThemeSettings(
           id: section.id,
           visible: section.visible,
           photo: section.photo,
-          productIds: section.productIds,
+          ...(section.id === 'products' || section.id === 'collection'
+            ? {}
+            : { productIds: section.productIds }),
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
           tiles: (section.tiles ?? []).map((tile: any) => ({
-            destination: tile.destination,
             photo: tile.photo,
           })),
           ...(section.id === 'discovery'
@@ -151,7 +154,7 @@ export function hiddenControlChange(
       handEditedThemeSettings(candidate.template, market),
     )
   )
-    return 'It changes pictures, products or a theme setting you edit by hand.';
+    return 'It changes pictures or a theme setting you edit by hand.';
   if (
     !themeOffersButtonHover(theme) &&
     !same(saved.buttonHover, candidate.buttonHover)

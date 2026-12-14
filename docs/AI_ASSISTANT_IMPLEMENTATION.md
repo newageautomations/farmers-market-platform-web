@@ -19,7 +19,7 @@ This is the single cumulative technical handoff for the AI assistant project. Th
 | P06 Implement usage metering, allowances and top-ups | TEST metering and purchased-credit infrastructure implemented. D06 commercial activation and owner manual QA remain open. See [P06](#p06-assistant-usage-metering-allowances-and-top-ups) and [TEST purchases](#p06-continuation-test-ai-credit-purchases). |
 | P07 Vendor workflows | Owner testing passed. Implementation remains in progress for the partial capabilities in P07.15. |
 | P08 Market-manager workflows | Owner testing passed. Implementation remains in progress for the recorded partial capabilities. |
-| P09 Storefront editing | In progress, no longer deferred (D40). P09-0 and P09-A implemented 2026-12-13 and passed owner QA. P09-C (theme-specific content) implemented 2026-12-14, committed locally, awaiting owner QA. P09-B (images) is not built. See [P09-0 and P09-A](#eighteenth-batch-p09-0-and-p09-a-storefront-website-editing) and [P09-C](#nineteenth-batch-p09-c-theme-specific-website-content). |
+| P09 Storefront editing | In progress, no longer deferred (D40). P09-0 and P09-A implemented 2026-12-13 and passed owner QA. P09-C (theme-specific content) implemented 2026-12-14 and committed locally. Owner QA passed steps 1 to 3, 7, 8 and 10 to 12; steps 4, 5, 6 and 9 were fixed the same day and await a retest. P09-B (images) is not built. See [P09-0 and P09-A](#eighteenth-batch-p09-0-and-p09-a-storefront-website-editing) and [P09-C](#nineteenth-batch-p09-c-theme-specific-website-content). |
 | P10 and P11 Layout design and reference images | The owner passed the live output-limit retest. The booth typography follow-up has local verification and shares the P12 owner handoff. |
 | P12 Operational hardening and integrated pilot | Local development under the owner's exception. On 2026-12-04 the owner reported that P12 testing passed. Release qualification and the release gates remain open. |
 | P13 Coverage parity | In progress. All 172 action rows reconciled. P13-1 (vendor email), P13-2 (market workspace email), P13-3 (market layout management) and P13-4 (vendor QuickBooks read and payment-account readiness) reported passed by the owner. P13-5 (market team parity and invitation resend/cancel) implemented, awaiting owner QA. POS AI capabilities deferred by owner decision D33 (2026-12-05). Full parity is not claimed. See [P13](#p13-capability-parity-reconciliation-and-first-gap-closing-batch), [P13-3](#third-batch-p13-3-market-layout-management-parity) and [P13-4](#fourth-batch-p13-4-vendor-financial-integration-reads-pos-deferred) and [P13-5](#fifth-batch-p13-5-market-team-parity-and-invitation-resendcancel). |
@@ -5027,6 +5027,30 @@ All run on 2026-12-14. Each database-backed suite ran alone, with no other suite
   - ESLint on the touched TypeScript files: clean.
   - Prettier: the touched files are formatted. `HarvestHero.astro` was already unformatted on `main` and was left as it was apart from the change.
 - No browser checks, screenshots or new web tests, as instructed.
+
+### Owner QA fixes (2026-12-14)
+
+The owner passed steps 1, 2, 3, 7, 8, 10, 11 and 12. The rest were fixed on both branches; causes and file references are in the plan's sections 10.6 and 10.7.
+
+- **Step 5, a refined proposal dropped a pending line:**
+  - the reference block now names the newest proposal not yet accepted (`website_editor.pending`);
+  - `propose` takes `refines` (its steps carry over; a step on the same target replaces one) and `withdraw`;
+  - the rules say to describe only what the returned card lists.
+- **Step 6, editing a section before it exists, and "at most 2" features:**
+  - `refines` lets a follow-up edit a section the pending card adds;
+  - a Feature Grid's features are an item list (`section:<id>`), up to the editor's 6.
+- **Step 9, empty hero:** an empty Modern Farmhouse cinematic or Editorial hero heading shows the business name (storefront), and the read reports it.
+- **Step 4, featured products and categories by name.** This is an owner decision that narrows D40; the four defaults were approved ("Yes, use defaults"):
+  - on vendor websites, `setChoices` sets Farmhouse featured and collection products (12), Harvest and Bloom featured products (3), and every product showcase (8) and category showcase (8);
+  - Farmhouse discovery tile links take the fixed pages or the vendor's own categories with products;
+  - `readPage catalog` (search by name) and `readPage categories` list what each choice accepts (`StorefrontAppearanceService.assistantChoices`);
+  - market websites have none;
+  - `categoryPresentation` and pictures stay manual;
+  - the drawer no longer locks the Farmhouse product and tile-link settings.
+- **Checks:** `build:local`, `test:assistant-p09c` and `test:assistant-p09a` pass, each run alone.
+  - Worst case **317,523 B** of the 320,000 B cap: P09-A's FAQ shape on a near-maximal Farmhouse website, with a 30-step pending proposal in the reference block.
+  - P09-A suite: 305,865 B.
+  - Web: a typecheck of `WebsiteAiDrawer.tsx` has no errors in it; ESLint and Prettier are clean; `astro check` cannot load its config in the worktree.
 
 ### Owner QA
 
