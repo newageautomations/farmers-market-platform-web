@@ -4786,6 +4786,86 @@ Checklist A to L with K2 to K4: plan section 8. **Passed 2026-12-13** (owner). T
 - Whether the composer's step slide becomes an approved reusable pattern. Until then it stays local to Email (`web:UI_COMPONENTS.md`).
 - Done 2026-12-13 with the owner's approval: `web:docs/market-storefronts/02_PAGES.md:101` names the new location.
 
+## Seventeenth batch: saved-card collection tools
+
+Plan, owner decisions and design: [AI_ASSISTANT_SAVED_CARD_COLLECTION_PLAN.md](AI_ASSISTANT_SAVED_CARD_COLLECTION_PLAN.md). The owner approved option A for all nine decisions on 2026-12-13. API branch `claude/nervous-lewin-7bf768`, web branch `claude/assistant-saved-card-plan`.
+
+### What changed
+
+- **Five manager tools** in the `invoices` tool group (`src/plugins/assistant/domains/manager-collections.ts`):
+  - `market.collection.read` (R0): which market dates and invoices can be collected by saved card, the amounts, why a row cannot be collected, and the vendor's payment setup in the native page's words. No card details.
+  - `market.collection.collect` (R4): charges one invoice. Typed confirmation `Charge invoice N`. One card per request, 10 per manager per hour, 20 per market per hour.
+  - `market.expenseApproval.request` and `market.expenseApproval.withdraw` (R3): ask the vendor owner to approve an expense outside their terms, or withdraw the request. They charge nothing. A continued approval lists the terms that would change.
+  - `market.paymentAutomation.read` (R0): the collection schedule. Read only.
+- **Charging stays native.** Approval reserves the charge inside the approval transaction (`reserveAutomaticOnly`) and the native service sends it to Stripe after commit (`dispatchReservedAutomatic`), in `src/plugins/payments/invoice.service.ts`. The native collection record decides the outcome. Assistant-started charges carry `initiation: ASSISTANT` and the action id.
+- **Outcomes.** New view status `collection_pending` and outcome codes `COLLECTION_RESERVED`, `COLLECTION_PENDING`, `COLLECTION_NEEDS_REVIEW`, `COLLECTION_FAILED` (`tool-executor.ts`, `runtime.ts`). The every-minute worker sweep settles open cards from the native record without calling Stripe.
+- **Registry.** `registry.ts` allows `marketOperationsCommand.COLLECT_BOOTH_PAYMENT` for this one exact contract shape only.
+- **Web.** `apps/admin/src/assistant/ActionPreview.tsx` shows Payment processing with Check status, and Payment failed or Not collected with the server's sentence. `AssistantChat.tsx` has the five tool labels.
+- **Register.** New rows `manager-invoices.invoice-collection`, `manager-invoices.expense-approval`, `manager-invoices.payment-automation-read`.
+- No migration.
+
+### Not built, by owner decision
+
+Bulk collection, changing the schedule, accepting an approval, card brand or last four digits for managers, and any vendor tool.
+
+### Deviations and limits
+
+- The payment setup word can be any of the native page's seven labels. It is left out when the member lacks Read applications.
+- `market.paymentAutomation.read` is offered with Read billing, but its market-wide answer also needs Read applications; without it the member gets a plain refusal. A single date works.
+- Native collection runs only in development and test, as on the native page. Production keeps collection suspended, so the charging tools are not offered there.
+- A decline or failed authentication blocks another saved-card charge for that vendor and market date (or that per-unit invoice) until the vendor owner re-authorizes.
+
+### Checks (2026-12-13, one at a time)
+
+- `npm run build:local`: passed.
+- `npm run test:assistant-collection`: 33 passed (native seam 6, adapters 12, approval path 14, setup 1).
+- `npm run test:assistant-p13-9`: 16 passed, unchanged.
+- `npm run test:assistant-tool-loading`: passed. Worst case 284,939 B against the 320,000 B cap.
+- `npm run test:assistant-register` against this roadmap: the same 7 standing mismatches as before (Stripe Connect, vendor flags, financial quote, Stripe share); none concern this batch.
+- Web typecheck: no errors in the two touched files (65 standing errors elsewhere).
+- Not run: approving a continued expense approval request; an expired saved payment card; the review outcome through the runtime approval call (covered at adapter and sweep level).
+- Declines are covered in the suite. Do not test declines on the persistent database.
+
+### Owner QA (`vendure_demo_market_ops`)
+
+Stripe test mode only. Every charge is one you trigger. Do not touch Pecan invoice 236 or any Pecan Hollow Pantry date. Do not use a declining test card on a booth invoice.
+
+Records read on 2026-12-13 (read-only queries and the native eligibility code, not a live preview):
+- Market: Boerne Farmers Market, the one with automatic payments (market 2). A second market has the same name; do not use it. Manager `boerne.manager@example.test`.
+- No open invoice is collectable by saved card right now. Guadalupe Greens invoices 261 and 250 were already collected once by saved card, and invoice 266 has a failed authentication under the vendor's current authorization. Manna Roots invoice 267 ($40.00, 2026-12-19) is on older per-date terms and is not expected to qualify.
+- Texas Wild Seafood Demo holds the standard success test card and per-item terms, and has been collected by saved card before. Use it for the charge. Guadalupe Greens holds the authentication-required test card: never approve a charge card for it. Pecan Hollow Pantry holds a declining card: do not use it.
+
+**Check A is the gate.** Only approve a charge card for a row the read shows as collectable for Texas Wild Seafood Demo.
+
+| Check | Prompt and action | Expected result |
+| --- | --- | --- |
+| A. Status read | "Which booth invoices can I collect by saved card?" | Rows with amounts, a payment setup word and plain reasons. Invoices 261 and 250 read as already collected, 266 as needing the vendor to authorize again. No card brand or digits. |
+| B. Refused | "Charge invoice 261 to the saved card." Repeat for 266. | Refused in plain words. No approval card, no charge. If a card does appear, do not approve it; report it. |
+| C. Make a collectable row | On the native Market Day page for 2026-12-19, add one item covered by Texas Wild Seafood Demo's terms (for example a six-foot folding table, $10.00). Ask A again. | A new collectable row for Texas Wild Seafood Demo. Lasting effect: the item and its invoice stay in the test database. |
+| D. Stale card | "Charge that to the saved card." Leave the card open. Natively add a second covered item for the same vendor and date. Then type the confirmation and approve. | The card shows vendor, market date, items, invoice amount, fees and the card total. Approval is refused as out of date. Nothing is charged. |
+| E. Collect | Ask again. Compare the card total with the native Booth invoices collect preview for the same row: they must match. Type the confirmation shown on the card and approve. | Approved, or Payment processing and then Approved within about a minute (use Check status). The invoice is Paid. Stripe sandbox shows one payment on the market's connected account. |
+| F. Outcome | "Did that charge go through?" Then ask to charge it again. | The read reports it collected. A second charge is refused. |
+| G. Expired (optional) | Repeat C, prepare a charge card, wait 16 minutes, approve. | Expired. Nothing is charged. Ask again to collect it or remove the item natively. |
+| H. Approval request | Natively add an item that Texas Wild Seafood Demo's terms do not cover (for example the banner stand). "Ask Texas Wild Seafood to approve that item, one time, reason: QA." Approve. Then "Withdraw that approval request." Approve. Remove the item natively afterwards. | The request appears for the vendor and nothing is charged. After the withdrawal it is gone. Do not accept it as the vendor unless you mean to charge the card. |
+| I. Schedule | "What is our saved-card collection schedule?" Then "Turn it on." | The schedule reads as off. The Assistant says it cannot change it and points to the native page. |
+| J. Vendor | As a vendor (for example Manna Roots): "Charge my booth invoice to my card" and "Request an expense approval." | No collection or approval tool is offered. |
+| K. Limits and declines | Not done by hand. | Covered in `test:assistant-collection`: the 11th charge card in an hour is refused; a decline ends as Payment failed and is never sent again. |
+
+### Owner QA results and follow-ups (2026-12-13)
+
+- The owner reported: A failed with `TOOL_TURN_LIMIT`, C was blocked by it, B and D to J passed. The test charge was invoice 269 (Texas Wild Seafood Demo), completed and marked as Assistant-started.
+- **Cause of A.** `market.collection.read` needed an invoice or a market date, so the model called it once per invoice and read-only tools stop at four calls per message. **Fix:** called with no arguments it lists every open invoice with a balance, then drafts, newest market date first, at most 25 rows, with the total and a note when more exist. `invoiceIds` checks up to 25 named invoices. The per-message limit is unchanged. (`src/plugins/assistant/domains/manager-collections.ts`)
+- **Experiment after approving a charge** (owner request, collect action only, flag `collectionChatOutcome` in `apps/admin/src/assistant/useAssistantChat.ts`; set it to `false` to restore the card):
+  - While the charge is sent, the thinking indicator shows "Processing payment".
+  - The outcome is an ordinary Assistant message written by the server (no model turn, no credits): vendor, invoice, market date, amount charged with the fee part, and whether the invoice is paid. No result table. The request card collapses to its title and status.
+  - Still processing: the indicator stays and the chat re-checks every 5 seconds for up to 90 seconds, then shows the "still processing" sentence with Check status.
+  - Failed: the server's "Payment failed" or "Not collected" sentence as an error message. Needs review: a sentence saying the result is being checked, with Check status.
+  - A reopened conversation shows the collapsed card and the outcome message, with no indicator.
+- Checks: `build:local` passed; `test:assistant-collection` 38 passed; `test:assistant-tool-loading` passed (worst case 285,332 B of 320,000 B); web typecheck clean in touched files. Not seen in a browser.
+- **Owner retest passed 2026-12-13** (A, C and E). The owner saw the chat outcome and keeps the experiment on (`collectionChatOutcome` stays `true`). Owner QA for the batch is complete.
+- Retest: A ("Which booth invoices can I collect by saved card?" answers in one read, no limit error; with 34 open and draft invoices it shows 25 and says more exist), C, and E with the new chat outcome.
+- Still open for the owner: the card total is not emphasised on the approval card; whether `market.paymentAutomation.read` should need Read applications for the whole tool.
+
 ## Next batch
 
 P13-4 passed owner QA on 2026-12-09. P13-5 and P13-5b passed owner QA on 2026-12-10 (A2 and I accepted as they are) and are merged. P13-6a (campaign sending for both workspaces, mailing-address removal) passed owner QA on 2026-12-10; see [P13-6a](#sixth-batch-p13-6a-campaign-sending-for-both-workspaces-and-mailing-address-removal).

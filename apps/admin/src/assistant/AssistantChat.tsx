@@ -47,6 +47,9 @@ import { guidanceSources } from './links';
 import { effortLabels } from './preferences';
 import type { RentalImageAttacher, RentalImageLoader } from './rental-image';
 import {
+  collectionChatOutcome,
+  collectionTool,
+  collectionWaiting,
   maxChars,
   offeredEfforts,
   withoutMax,
@@ -355,6 +358,38 @@ export function ConversationView({
     if (visible) followReply();
   }, [finished, visible, followReply]);
 
+  // Experiment 2026-12-13 (collectionChatOutcome): each saved-card charge's outcome is shown once,
+  // as a chat message, by the last message carrying that action (the result, the failure notice,
+  // or the request card itself when the server appended nothing, as for needs review).
+  const outcomeHosts = new Map<string, string>();
+  for (const message of messages)
+    if (
+      chatOutcome(message.action) &&
+      (message.role === 'tool'
+        ? message.toolOutcome === 'APPROVAL_REQUIRED' ||
+          message.toolOutcome === 'SUCCEEDED'
+        : message.role === 'notice')
+    )
+      outcomeHosts.set(message.action.id, message.id);
+  const watch =
+    collectionChatOutcome &&
+    chat.collectionWatch &&
+    chat.collectionWatch.conversationId === conversation?.id
+      ? chat.collectionWatch
+      : null;
+  const watched = watch
+    ? (messages.find((message) => message.action?.id === watch.actionId)
+        ?.action ?? null)
+    : null;
+  // Approved here and not finished: the thinking indicator stands in for the outcome message.
+  const charging =
+    !!watch &&
+    (watch.phase === 'approving'
+      ? !watched ||
+        watched.status === 'pending' ||
+        collectionWaiting(watched.status)
+      : !!watched && collectionWaiting(watched.status));
+
   const items: ReactNode[] = [];
   let day: string | null = null;
   let run = false;
@@ -385,40 +420,65 @@ export function ConversationView({
         </li>,
       );
     }
+    // Experiment: the saved-card charge whose outcome this message shows, if any.
+    const outcome =
+      message.action && outcomeHosts.get(message.action.id) === message.id
+        ? message.action
+        : null;
+    // The result or failure notice is replaced by the outcome; the request card stays (collapsed).
+    const replaced =
+      !!outcome &&
+      !(message.role === 'tool' && message.toolOutcome === 'APPROVAL_REQUIRED');
+    const showOutcome = !!outcome && !(charging && watched?.id === outcome.id);
     const fromAssistant =
-      message.role === 'assistant' || message.role === 'tool';
+      message.role === 'assistant' || message.role === 'tool' || replaced;
     const revealing = visible && isFresh(message) && !finished.has(message.id);
     if (revealing) animated.current.add(message.id);
-    items.push(
-      <Message
-        key={message.id}
-        message={message}
-        name={name}
-        head={fromAssistant && !run}
-        fold={folded.has(message.id)}
-        reveal={
-          revealing
-            ? 'active'
-            : motion && animated.current.has(message.id)
-              ? 'done'
-              : undefined
-        }
-        onRevealed={() =>
-          setFinished((current) => new Set([...current, message.id]))
-        }
-        onGrow={followReply}
-        allowed={allowed}
-        deciding={deciding}
-        confirmations={chat.confirmations}
-        onDecide={chat.decide}
-        onCheck={chat.check}
-        loadEmailPreview={chat.actionEmailPreview}
-        loadRentalImage={chat.rentalImage}
-        attachRentalImage={chat.attachRentalImage}
-        financeConnection={financeConnection}
-      />,
-    );
-    run = fromAssistant;
+    if (!replaced)
+      items.push(
+        <Message
+          key={message.id}
+          message={message}
+          name={name}
+          head={fromAssistant && !run}
+          fold={folded.has(message.id)}
+          reveal={
+            revealing
+              ? 'active'
+              : motion && animated.current.has(message.id)
+                ? 'done'
+                : undefined
+          }
+          onRevealed={() =>
+            setFinished((current) => new Set([...current, message.id]))
+          }
+          onGrow={followReply}
+          allowed={allowed}
+          deciding={deciding}
+          confirmations={chat.confirmations}
+          onDecide={chat.decide}
+          onCheck={chat.check}
+          loadEmailPreview={chat.actionEmailPreview}
+          loadRentalImage={chat.rentalImage}
+          attachRentalImage={chat.attachRentalImage}
+          financeConnection={financeConnection}
+        />,
+      );
+    if (outcome && showOutcome)
+      items.push(
+        <CollectionOutcome
+          key={`outcome:${message.id}`}
+          action={outcome}
+          at={message.createdAt}
+          name={name}
+          // After the request card it continues that card's run; in place of a message it may lead one.
+          head={replaced && !run}
+          deciding={deciding}
+          onCheck={chat.check}
+        />,
+      );
+    // A replaced message hidden behind the indicator leaves the run as it was.
+    if (!replaced || showOutcome) run = fromAssistant;
     // Later messages (tool cards, approvals) wait until this reply is fully shown.
     if (revealing) {
       revealingNow = true;
@@ -520,6 +580,16 @@ export function ConversationView({
         meta,
       };
     }
+  } else if (charging) {
+    // Experiment: a saved-card charge approved here, until its outcome is known or the cut-off.
+    status = {
+      state: 'processing',
+      title: 'Processing payment',
+      subtitle:
+        watch?.phase === 'approving'
+          ? 'Charging the saved card'
+          : 'Waiting for the payment provider',
+    };
   } else if (doneTurn) {
     const steps =
       revealAfter === null
@@ -963,6 +1033,11 @@ const toolLabels: Record<string, string> = {
   'market.rentals.read': 'Rentals',
   'market.rental.save': 'Rental change',
   'market.rental.image': 'Rental picture',
+  'market.collection.read': 'Saved-card collection',
+  'market.collection.collect': 'Saved-card charge',
+  'market.expenseApproval.request': 'Approval request',
+  'market.expenseApproval.withdraw': 'Withdraw approval request',
+  'market.paymentAutomation.read': 'Collection schedule',
 };
 const routine = ['SUCCEEDED', 'APPROVAL_REQUIRED', 'ALREADY_COMPLETED'];
 
@@ -1073,6 +1148,111 @@ function Meta({ who, at }: { who: string; at: string }) {
       <span className="assistant-meta-name">{who}</span>
       {date && <time dateTime={at}>{clock.format(date)}</time>}
     </p>
+  );
+}
+
+/**
+ * Experiment 2026-12-13 (collectionChatOutcome): a decided saved-card charge whose outcome is shown
+ * as a chat message after its collapsed request card. Anything else (declined, expired, failed
+ * before the charge, or no preview or headline to show) keeps today's card.
+ */
+function chatOutcome(
+  action: AssistantAction | null | undefined,
+): action is AssistantAction {
+  if (
+    !collectionChatOutcome ||
+    !action ||
+    action.tool !== collectionTool ||
+    !action.preview
+  )
+    return false;
+  if (action.status === 'succeeded')
+    return typeof action.result?.headline === 'string';
+  return (
+    collectionWaiting(action.status) ||
+    action.status === 'uncertain' ||
+    (action.status === 'failed' && action.outcomeCode === 'COLLECTION_FAILED')
+  );
+}
+const collectionProcessing =
+  'The payment is still processing. It finishes on its own, so do not collect again. Use Check status to see the latest result.';
+const collectionUnconfirmed =
+  'I could not confirm the result of this payment. Do not collect again until the invoice updates. Check the Booth invoices page.';
+
+/**
+ * Experiment: a saved-card charge's outcome as an ordinary assistant message. The prose is the
+ * server's live `result.headline` (the stored message text and data can be older); a failure uses
+ * the error Alert, and an unfinished or unconfirmed charge keeps Check status.
+ */
+function CollectionOutcome({
+  action,
+  at,
+  name,
+  head,
+  deciding,
+  onCheck,
+}: {
+  action: AssistantAction;
+  at: string;
+  name: string;
+  head: boolean;
+  deciding: string | null;
+  onCheck: (action: AssistantAction) => void;
+}) {
+  const headline =
+    typeof action.result?.headline === 'string' ? action.result.headline : null;
+  const waiting = collectionWaiting(action.status);
+  const failed = action.status === 'failed';
+  const checkable = waiting || action.status === 'uncertain';
+  const text =
+    headline ??
+    (failed
+      ? 'The payment failed. Nothing was charged.'
+      : waiting
+        ? collectionProcessing
+        : collectionUnconfirmed);
+  return (
+    <li
+      className={`assistant-message assistant-message-assistant${head ? '' : ' assistant-message-continued'}`}
+    >
+      {head && <Avatar />}
+      <div className="assistant-message-body">
+        {head && <Meta who={name} at={at} />}
+        <div className="assistant-bubble">
+          <span className="sr-only">Assistant said: </span>
+          {/* Server prose with vendor names: plain text, never formatting markers. */}
+          {failed ? (
+            <Alert severity="error">{text}</Alert>
+          ) : (
+            <p className="assistant-text">{text}</p>
+          )}
+          <div className="assistant-sources">
+            <div
+              className={
+                checkable
+                  ? 'assistant-action-buttons'
+                  : 'assistant-source-links'
+              }
+            >
+              <RouteLink variant="text" to="/market/finances/invoices">
+                Open Booth invoices
+              </RouteLink>
+              {checkable && (
+                <FarmstandButton
+                  variant="secondary"
+                  size="compact"
+                  loading={deciding === action.id}
+                  disabled={!!deciding}
+                  onClick={() => onCheck(action)}
+                >
+                  Check status
+                </FarmstandButton>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+    </li>
   );
 }
 
@@ -1196,6 +1376,10 @@ function Message({
         ? resultTable(message.data)
         : null;
     const financeScope = financeConnection ? financeExportScope(message) : null;
+    // Experiment: a decided saved-card request card shows only its title and status.
+    const collapsed =
+      message.toolOutcome === 'APPROVAL_REQUIRED' &&
+      chatOutcome(message.action);
     const { records, empty } = toolRecords(
       message.toolOutcome === 'SUCCEEDED' && !invoices && !generic
         ? message.data
@@ -1209,20 +1393,23 @@ function Message({
         <div className="assistant-message-body">
           {head && <Meta who={name} at={message.createdAt} />}
           <div className="assistant-tool-card">
-            <div className="assistant-tool-line">
-              <Badge
-                tone={
-                  message.toolOutcome && !routine.includes(message.toolOutcome)
-                    ? 'warning'
-                    : 'neutral'
-                }
-              >
-                {toolLabels[message.toolName ?? ''] ??
-                  message.toolName ??
-                  'Tool'}
-              </Badge>
-              <span>{message.text}</span>
-            </div>
+            {!collapsed && (
+              <div className="assistant-tool-line">
+                <Badge
+                  tone={
+                    message.toolOutcome &&
+                    !routine.includes(message.toolOutcome)
+                      ? 'warning'
+                      : 'neutral'
+                  }
+                >
+                  {toolLabels[message.toolName ?? ''] ??
+                    message.toolName ??
+                    'Tool'}
+                </Badge>
+                <span>{message.text}</span>
+              </div>
+            )}
             {records.length > 0 && (
               <details className="assistant-records">
                 <summary>Show {records.length} record(s)</summary>
@@ -1271,6 +1458,7 @@ function Message({
                 loadEmailPreview={loadEmailPreview}
                 loadRentalImage={loadRentalImage}
                 attachRentalImage={attachRentalImage}
+                collapsed={collapsed}
               />
             )}
           </div>

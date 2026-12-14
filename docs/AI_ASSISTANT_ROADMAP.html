@@ -83,7 +83,7 @@
   "roadmapId": "farmerlane-ai-assistant-roadmap",
   "schemaVersion": "1.0",
   "edition": "1.1",
-  "lastUpdated": "2026-12-12",
+  "lastUpdated": "2026-12-13",
   "title": "Farmerlane AI Assistant — Implementation Roadmap",
   "canonicalStorage": "Single version-controlled HTML file. Download an updated HTML after each browser editing session and replace/commit the canonical repository file. Browser edits are not auto-saved.",
   "recommendedRepoPath": "farmers-market-platform-web/docs/AI_ASSISTANT_ROADMAP.html",
@@ -470,7 +470,7 @@
       "actor": "Manager",
       "targetPhase": "P08",
       "status": "not-mapped",
-      "notes": "Category parent. 5 action rows prefixed \"manager-invoices.\" (read 1, draft 0, consequential 4); 1 unresolved. Not fully mapped: invoice-reminders.",
+      "notes": "Category parent. 8 action rows prefixed \"manager-invoices.\" (read 2, draft 0, consequential 6); 1 unresolved. Not fully mapped: invoice-reminders.",
       "entry": "category"
     },
     {
@@ -7365,6 +7365,157 @@
       "p13Note": "P13-9 (2026-12-12): market.invoice.refund v2 adds resolveOvercharge (\"Refund removed items\"), which lowers the invoice total once the refund completes so the invoice stays settled. Pending provider refunds read as pending and settle through the sweep. Refunds stuck in REVIEW stay frozen (native issue deferred by the owner, shared backlog). Owner sandbox QA passed 2026-12-12. Refund status follow-ups (2026-12-13, owner QA passed 2026-12-13): a card refund the invoice service closes as FAILED now settles the card as Refund failed (outcome REFUND_FAILED, with the plain reason and that no money was returned) instead of Needs reconciliation; cards an earlier version left as REFUND_NEEDS_REVIEW follow on the next sweep. Owner QA of the follow-ups pending."
     },
     {
+      "id": "manager-invoices.invoice-collection",
+      "name": "Collect a booth invoice from the vendor's saved card",
+      "actor": "Manager",
+      "targetPhase": "P13",
+      "status": "verified",
+      "notes": "Saved-card collection batch (2026-12-13): Implemented and verified. Consequential · confirm: explicit approval with typed confirmation · Multi-step orchestration · complexity High · confidence Medium. Route: /market/finances/invoices. Gate: ManageOwnMarketBilling. BILLING read (automatic collection view), then COLLECT_BOOTH_PAYMENT (two-step: reserve inside the approval transaction, provider charge after commit; the native collection record decides the outcome).",
+      "areaId": "manager-invoices",
+      "entry": "action",
+      "route": "/market/finances/invoices",
+      "detail": "COLLECT_BOOTH_PAYMENT; charges the vendor's saved card off-session through the native collection service.",
+      "operations": [
+        {
+          "name": "ownMarketOperations",
+          "kind": "Query",
+          "api": "admin",
+          "gate": "any market-operations permission at the resolver; exact per-section or per-action permission checked in the service (market-operations/service.ts sectionPermission, actionPermission)",
+          "owner": "MarketOperationsAdminResolver plugins/market-operations/api.ts",
+          "clientRefs": [
+            "packages/api/src/market-operations.ts"
+          ]
+        },
+        {
+          "name": "marketOperationsCommand",
+          "kind": "Mutation",
+          "api": "admin",
+          "gate": "any market-operations permission at the resolver; exact per-section or per-action permission checked in the service (market-operations/service.ts sectionPermission, actionPermission)",
+          "owner": "MarketOperationsAdminResolver plugins/market-operations/api.ts",
+          "clientRefs": [
+            "packages/api/src/market-operations.ts",
+            "apps/admin/src/market/phase14/AutomaticCollection.tsx"
+          ]
+        }
+      ],
+      "subActions": [
+        {
+          "action": "COLLECT_BOOTH_PAYMENT",
+          "permission": "ManageOwnMarketBilling"
+        }
+      ],
+      "effect": "consequential",
+      "confirmation": "explicit-approval",
+      "integrationClass": "multi-step-orchestration",
+      "aiComplexity": "High",
+      "confidence": "Medium",
+      "aiExecution": "tool",
+      "toolNames": [
+        "market.collection.read",
+        "market.collection.collect"
+      ],
+      "riskClass": "R4",
+      "toolStatus": "owner-verified",
+      "p13Outcome": "Implemented and verified",
+      "p13Engineering": "Executed in the disposable-database suite test:assistant-collection (native reserve-only and dispatch-by-id seam, the adapters, and approval through the tool executor against a controlled off-session transport: one provider request per approval, stale preview refused, decline ends failed with outcome COLLECTION_FAILED, a pending charge settles through the sweep without a provider call). The shared approval path is rechecked by test:assistant-p13-9. Register parity: test:assistant-register.",
+      "p13OwnerQA": "Owner sandbox QA passed 2026-12-13 (docs/AI_ASSISTANT_IMPLEMENTATION.md, Seventeenth batch).",
+      "p13Note": "Owner decisions 2026-12-13: one invoice per approval card, typed confirmation \"Charge invoice N\", no card brand or last four digits for managers, no bulk collection, 10 charge cards per manager per hour and 20 per market per hour, nothing for vendors. Assistant-started charges are marked ASSISTANT on the native collection record. A decline blocks another saved-card charge for that vendor and market date (or that per-unit invoice) until the vendor owner re-authorizes. Native collection runs only where the native page runs it (development and test); production keeps collection suspended."
+    },
+    {
+      "id": "manager-invoices.expense-approval",
+      "name": "Request or withdraw a vendor expense approval",
+      "actor": "Manager",
+      "targetPhase": "P13",
+      "status": "verified",
+      "notes": "Saved-card collection batch (2026-12-13): Implemented and verified. Consequential · confirm: explicit approval · Reusable backend op · complexity Medium · confidence Medium. Route: /market/finances/invoices. Gate: ManageOwnMarketBilling. PREVIEW_EXPENSE_APPROVAL then REQUEST_EXPENSE_APPROVAL; WITHDRAW_EXPENSE_APPROVAL. Charges nothing: only the vendor owner can accept, natively.",
+      "areaId": "manager-invoices",
+      "entry": "action",
+      "route": "/market/finances/invoices",
+      "detail": "PREVIEW_EXPENSE_APPROVAL, REQUEST_EXPENSE_APPROVAL, WITHDRAW_EXPENSE_APPROVAL; notifies the vendor, charges nothing.",
+      "operations": [
+        {
+          "name": "marketOperationsCommand",
+          "kind": "Mutation",
+          "api": "admin",
+          "gate": "any market-operations permission at the resolver; exact per-section or per-action permission checked in the service (market-operations/service.ts sectionPermission, actionPermission)",
+          "owner": "MarketOperationsAdminResolver plugins/market-operations/api.ts",
+          "clientRefs": [
+            "packages/api/src/market-operations.ts",
+            "apps/admin/src/market/phase14/ExpenseApprovalRequest.tsx"
+          ]
+        }
+      ],
+      "subActions": [
+        {
+          "action": "PREVIEW_EXPENSE_APPROVAL",
+          "permission": "ManageOwnMarketBilling"
+        },
+        {
+          "action": "REQUEST_EXPENSE_APPROVAL",
+          "permission": "ManageOwnMarketBilling"
+        },
+        {
+          "action": "WITHDRAW_EXPENSE_APPROVAL",
+          "permission": "ManageOwnMarketBilling"
+        }
+      ],
+      "effect": "consequential",
+      "confirmation": "explicit-approval",
+      "integrationClass": "reusable-backend",
+      "aiComplexity": "Medium",
+      "confidence": "Medium",
+      "aiExecution": "tool",
+      "toolNames": [
+        "market.expenseApproval.request",
+        "market.expenseApproval.withdraw"
+      ],
+      "riskClass": "R3",
+      "toolStatus": "owner-verified",
+      "p13Outcome": "Implemented and verified",
+      "p13Engineering": "Executed in the disposable-database suite test:assistant-collection (request and withdraw through the native expense approval service). Register parity: test:assistant-register.",
+      "p13OwnerQA": "Owner sandbox QA passed 2026-12-13 (docs/AI_ASSISTANT_IMPLEMENTATION.md, Seventeenth batch).",
+      "p13Note": "The Assistant never accepts an approval: acceptance charges the card and stays with the vendor owner on the native page."
+    },
+    {
+      "id": "manager-invoices.payment-automation-read",
+      "name": "Read the scheduled collection settings",
+      "actor": "Manager",
+      "targetPhase": "P13",
+      "status": "verified",
+      "notes": "Saved-card collection batch (2026-12-13): Implemented and verified. Read-only · confirm: none · Reusable backend op · complexity Low · confidence Medium. Route: /market/finances/invoices. Gate: ReadOwnMarketBilling. BILLING read (payment automation) and PAYMENT_ARRANGEMENT read. Changing the schedule (SAVE_PAYMENT_AUTOMATION) stays native by owner decision 2026-12-13.",
+      "areaId": "manager-invoices",
+      "entry": "action",
+      "route": "/market/finances/invoices",
+      "detail": "ownMarketOperations sections BILLING and PAYMENT_ARRANGEMENT; read only.",
+      "operations": [
+        {
+          "name": "ownMarketOperations",
+          "kind": "Query",
+          "api": "admin",
+          "gate": "any market-operations permission at the resolver; exact per-section or per-action permission checked in the service (market-operations/service.ts sectionPermission, actionPermission)",
+          "owner": "MarketOperationsAdminResolver plugins/market-operations/api.ts",
+          "clientRefs": [
+            "packages/api/src/market-operations.ts"
+          ]
+        }
+      ],
+      "effect": "read-only",
+      "confirmation": "none",
+      "integrationClass": "reusable-backend",
+      "aiComplexity": "Low",
+      "confidence": "Medium",
+      "aiExecution": "tool",
+      "toolNames": [
+        "market.paymentAutomation.read"
+      ],
+      "riskClass": "R0",
+      "toolStatus": "owner-verified",
+      "p13Outcome": "Implemented and verified",
+      "p13Engineering": "Executed in the disposable-database suite test:assistant-collection. Register parity: test:assistant-register.",
+      "p13OwnerQA": "Owner sandbox QA passed 2026-12-13 (docs/AI_ASSISTANT_IMPLEMENTATION.md, Seventeenth batch).",
+      "p13Note": "Read only. The Assistant does not change the collection schedule."
+    },
+    {
       "id": "manager-invoices.invoice-reminders",
       "name": "Booth invoice reminders and payment statuses",
       "actor": "Manager",
@@ -12245,6 +12396,14 @@
     {
       "date": "2026-12-13",
       "change": "P13-12 owner QA complete: check H passed on retest after the fix (account.email.contacts relationship and withSubscription filters, Subscribed to column, earlier tool tables folded in the chat). All checks A to L passed."
+    },
+    {
+      "date": "2026-12-13",
+      "change": "Saved-card collection batch implemented (owner approved the plan 2026-12-13, option A for all nine decisions; docs/AI_ASSISTANT_SAVED_CARD_COLLECTION_PLAN.md). New manager tools: market.collection.read (R0), market.collection.collect (R4, one invoice per card, typed confirmation \"Charge invoice N\", 10 per manager per hour and 20 per market per hour), market.expenseApproval.request and market.expenseApproval.withdraw (R3, charge nothing), market.paymentAutomation.read (R0). New rows manager-invoices.invoice-collection, manager-invoices.expense-approval, manager-invoices.payment-automation-read. The charge is reserved inside the approval transaction and sent to the provider after commit by the native collection service; the native record decides the outcome (new view status collection_pending, outcome codes COLLECTION_RESERVED, COLLECTION_PENDING, COLLECTION_NEEDS_REVIEW, COLLECTION_FAILED) and the every-minute sweep settles open cards without calling the provider. Assistant-started charges are marked ASSISTANT natively. No migration. Managers never see card details; vendors get no collection tool; bulk collection, schedule changes and accepting an approval stay native. Suite test:assistant-collection. Owner sandbox QA pending."
+    },
+    {
+      "date": "2026-12-13",
+      "change": "Saved-card collection owner QA passed 2026-12-13. Fix after the first round: market.collection.read answers the whole market in one call (open invoices with a balance, then drafts, at most 25 rows with the total when more exist; invoiceIds for named invoices), after the per-invoice calls hit TOOL_TURN_LIMIT. Experiment kept on by the owner: after approving a saved-card charge the chat shows the thinking indicator as Processing payment and then a server-written Assistant message with the outcome instead of the card and a table (flag collectionChatOutcome)."
     }
   ],
   "implementationLogPath": "farmers-market-platform-web/docs/AI_ASSISTANT_IMPLEMENTATION.md",
@@ -12939,6 +13098,7 @@
       "P13-8c automations: done and merged 2026-12-11 (owner QA A-H passed). P13-6c email design and HTML mode: done and merged 2026-12-11 (owner QA A-F passed). P13-11a finance CSV button, dashboard layout and manager Market Day preparation: implemented 2026-12-11, owner QA A-H passed. P13-11b rental image upload: implemented 2026-12-11, owner QA A-J and K-O passed 2026-12-12.",
       "P13-9 refunds against Stripe test mode: implemented and merged 2026-12-12, owner sandbox QA passed (web docs/AI_ASSISTANT_P13_9_PLAN.md). Marked for later by the owner 2026-12-12: Assistant collection from saved vendor cards (individual, bulk, scheduled, expense approvals), its own batch with an approval-charge design; and booth invoice refunds stuck in REVIEW, a native payments issue logged in the shared backlog.",
       "P13-12 contact data: implemented 2026-12-12, owner QA A-L pending (web docs/AI_ASSISTANT_P13_12_PLAN.md). Follow-up: a retention or purge rule for contact details held in saved Assistant conversations (shared backlog).",
+      "Saved-card collection (the batch the owner marked for later on 2026-12-12): implemented 2026-12-13 for the approved scope (status read, collect one invoice, outcome follow-up, expense approval request and withdraw, schedule read); owner sandbox QA passed 2026-12-13 (web docs/AI_ASSISTANT_SAVED_CARD_COLLECTION_PLAN.md). Not built by owner decision: bulk collection, schedule changes, card details for managers, any vendor tool.",
       "Owner acceptance (D): explicit exclusions, borderline handoffs, vendor-authority limits and P09 rows."
     ],
     "releaseRestrictions": "P09 storefront editing is deferred by owner decision. P12 release gates remain open. No production AI billing, live provider deployment or external pilot. POS AI capabilities are deferred by owner decision D33. Full parity is not claimed.",

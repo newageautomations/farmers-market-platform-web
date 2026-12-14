@@ -80,6 +80,26 @@ export interface AssistantTurn {
   stopped: boolean;
 }
 
+// Experiment 2026-12-13: remove to restore the card (set false to restore today's saved-card approval card).
+export const collectionChatOutcome = true;
+/** The saved-card charge tool whose approval outcome the experiment shows as a chat message. */
+export const collectionTool = 'market.collection.collect';
+/** A saved-card charge whose provider result is not known yet. */
+export const collectionWaiting = (status: string) =>
+  status === 'executing' || status === 'collection_pending';
+const collectionPollMs = 5000;
+const collectionCutoffMs = 90_000;
+/**
+ * A saved-card charge approved in this visit: `approving` while the approval request is in
+ * flight, `polling` while its provider result is re-read quietly (until it settles or the cut-off).
+ */
+export interface CollectionWatch {
+  conversationId: string;
+  actionId: string;
+  phase: 'approving' | 'polling';
+  since: number;
+}
+
 /** Effort levels in their canonical order, whatever order the server lists them in. */
 const effortOrder: readonly AssistantEffort[] = [
   'low',
@@ -203,6 +223,13 @@ export function useAssistantChat(
   const [confirmations, setConfirmations] = useState<
     Record<string, Confirmation>
   >({});
+  const [collectionWatch, setCollectionWatch] =
+    useState<CollectionWatch | null>(null);
+  /** One quiet saved-card re-read at a time; `pollTick` re-arms the timer after each. */
+  const polling = useRef(false);
+  const [pollTick, setPollTick] = useState(0);
+  /** Bumped by every other conversation write, so a quiet re-read never overwrites a newer one. */
+  const conversationWrites = useRef(0);
   // Kept until the backend answers, so resending after a network error or client
   // timeout reuses the id and the backend deduplicates the message.
   const unconfirmed = useRef<{ text: string; id: string } | null>(null);
@@ -253,6 +280,7 @@ export function useAssistantChat(
   );
   const loadConversation = useCallback(
     async (id: string) => {
+      conversationWrites.current += 1;
       setLoadingConversation(true);
       try {
         setConversation(await api.conversation(id));
@@ -353,6 +381,70 @@ export function useAssistantChat(
     return () => window.clearTimeout(timer);
   }, [activeRun, activeId, conversation, sending, loadConversation]);
 
+  // Saved-card charge approved in this visit and not finished yet: re-read the conversation
+  // quietly every few seconds (never the approval itself) until it settles or the cut-off.
+  useEffect(() => {
+    if (!collectionWatch || collectionWatch.phase !== 'polling') return;
+    const watch = collectionWatch;
+    const end = () =>
+      setCollectionWatch((current) => (current === watch ? null : current));
+    if (activeId !== watch.conversationId) {
+      end();
+      return;
+    }
+    if (conversation?.id !== watch.conversationId) return;
+    const action = conversation.messages.find(
+      (message) => message.action?.id === watch.actionId,
+    )?.action;
+    if (!action || !collectionWaiting(action.status)) {
+      end();
+      return;
+    }
+    if (sending || deciding) return;
+    const remaining = watch.since + collectionCutoffMs - Date.now();
+    const timer = window.setTimeout(
+      () => {
+        if (Date.now() - watch.since >= collectionCutoffMs) {
+          end();
+          return;
+        }
+        if (polling.current) return;
+        polling.current = true;
+        const writes = conversationWrites.current;
+        api
+          .conversation(watch.conversationId)
+          .then(
+            (value) => {
+              if (
+                mounted.current &&
+                openId.current === watch.conversationId &&
+                conversationWrites.current === writes
+              )
+                setConversation((current) =>
+                  current?.id === watch.conversationId ? value : current,
+                );
+            },
+            // A passing failure: the next tick (or Check status) tries again.
+            () => undefined,
+          )
+          .finally(() => {
+            polling.current = false;
+            if (mounted.current) setPollTick((tick) => tick + 1);
+          });
+      },
+      Math.max(0, Math.min(collectionPollMs, remaining)),
+    );
+    return () => window.clearTimeout(timer);
+  }, [
+    api,
+    collectionWatch,
+    activeId,
+    conversation,
+    sending,
+    deciding,
+    pollTick,
+  ]);
+
   const chooseModel = (id: string) => {
     const next = catalog?.models.find(
       (entry) => entry.enabled && entry.id === id,
@@ -372,6 +464,7 @@ export function useAssistantChat(
     if (sending) return;
     setRevealAfter(null);
     setLastTurn(null);
+    setCollectionWatch(null);
     setActiveId(id);
     remember(id);
     setNotice(null);
@@ -447,6 +540,7 @@ export function useAssistantChat(
       data: null,
       action: null,
     };
+    conversationWrites.current += 1;
     setConversation((current) =>
       current
         ? { ...current, messages: [...current.messages, pendingUser] }
@@ -550,9 +644,22 @@ export function useAssistantChat(
   ): Promise<string | null> => {
     if (!activeId || deciding) return null;
     let status: string | null = null;
+    // Experiment: an approved saved-card charge shows the thinking indicator, then a chat message.
+    const collect =
+      collectionChatOutcome &&
+      approve &&
+      !!action.previewHash &&
+      action.tool === collectionTool;
     setDeciding(action.id);
     setSendError(null);
     setNotice(null);
+    if (collect)
+      setCollectionWatch({
+        conversationId: activeId,
+        actionId: action.id,
+        phase: 'approving',
+        since: Date.now(),
+      });
     const unconfirm = () =>
       setConfirmations((all) => ({ ...all, [action.id]: 'unchecked' }));
     try {
@@ -565,7 +672,16 @@ export function useAssistantChat(
         );
         status = decision.status;
         if (decision.status === 'UNCERTAIN') unconfirm();
-        else if (decision.status === 'FAILED')
+        // A failed saved-card charge is reported by the server's own sentence in the chat; when
+        // its outcome code is unknown (the view read failed) the server notice is enough.
+        else if (
+          decision.status === 'FAILED' &&
+          !(
+            collect &&
+            (!decision.action?.outcomeCode ||
+              decision.action.outcomeCode === 'COLLECTION_FAILED')
+          )
+        )
           setNotice('The approved action failed. Nothing was changed.');
         else if (decision.status === 'ALREADY_COMPLETED')
           setNotice('That action already completed. Nothing was repeated.');
@@ -581,6 +697,13 @@ export function useAssistantChat(
     } finally {
       await loadConversation(activeId);
       setDeciding(null);
+      // The polling effect ends the watch at once when the charge already settled.
+      if (collect)
+        setCollectionWatch((current) =>
+          current?.actionId === action.id
+            ? { ...current, phase: 'polling', since: Date.now() }
+            : current,
+        );
     }
     return status;
   };
@@ -601,6 +724,7 @@ export function useAssistantChat(
     const upload = await api.uploadRentalImage(file);
     try {
       const updated = await api.attachActionImage(action.id, upload.id);
+      if (updated) conversationWrites.current += 1;
       if (updated)
         setConversation((current) =>
           current && current.id === id
@@ -675,6 +799,7 @@ export function useAssistantChat(
     sendError,
     deciding,
     confirmations,
+    collectionWatch,
     loadList,
     select,
     refresh,
