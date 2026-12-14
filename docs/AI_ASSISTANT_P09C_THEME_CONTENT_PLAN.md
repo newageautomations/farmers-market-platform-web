@@ -529,16 +529,18 @@ Market Editorial keeps `marketsCardTheme`, `vendorsCardTheme` (`VisualStorefront
 ### 10.3 Checks
 All run on 2026-12-14. Each database-backed suite ran alone, with no other suite running.
 - API `npx tsc --noEmit` and `npm run build:local`: pass.
-- `npm run test:assistant-p09c`: **pass** (9 PASS lines, disposable database dropped; the final run after the line-ending change to the defaults check also passed). It covers:
+- `npm run test:assistant-p09c`: **pass** (9 PASS lines, disposable database dropped; final run after the last suite additions). It covers:
   - the defaults module SHA-256 and byte equality with the web copy (run with `WEB_REPO` pointing at the web worktree);
   - the fingerprint unit check;
   - Farmhouse reads, every theme step kind and the candidate query with settings;
   - native save of the candidate (validator parity);
   - the refusals: natives, product content, tile destinations, pictures, decision-2 fields, D11 shared fields, raw settings, choices, length, id clash;
-  - Editorial: the vendor order refused until saved by hand, trimming, the market anomalies and D11 refused, the market default order written;
+  - Editorial: the vendor order refused until saved by hand, then moved after a native save of the order; trimming; the market anomalies and D11 refused; the market default order written;
   - empty-field markers on Harvest, Hearth and Meadow, `replaceText` refused, and setting exactly the default;
-  - `STALE` after a theme-settings save.
-- Measured Farmhouse website turn at every per-turn rate: the draft is 79,495 characters and the theme settings 12,930 characters, both in 3-byte text. The worst case, with a full history and a maximum-length message, is **288,452 B** of the 320,000 B cap.
+  - `STALE` after a theme-settings save, and after a settings-only change at the same version (raw SQL), from both the candidate query and the approval.
+- Measured Farmhouse website turns at every per-turn rate. The draft is 79,495 characters and the theme settings 12,930 characters, both in 3-byte text. Each worst case is taken with a full history and a maximum-length message, against the 320,000 B cap:
+  - rewriting the theme sections: 288,452 B;
+  - P09-A's FAQ shape (page reads and three 30-answer proposals) on the same website: **308,252 B**, the P09-C worst case.
 - `npm run test:assistant-p09a`: pass after one expected change: the `templateConfig` refusal now reads "Theme settings are addressed by the theme.* field ids…", and the test's expected wording was updated. Its measured worst case is now **303,934 B** (was 302,427 B), because the website rules gained one line.
 - `npm run test:assistant-tool-loading`: pass. Worst case: full market registry on the layout editor, 285,618 B at 16,000 output tokens (cap 320,000 B). Website editor turn: first request 15,724 B.
 - `npm run test:assistant-register` (with `ASSISTANT_ROADMAP` pointing at the web worktree): exactly the 7 standing mismatches (two Stripe Connect operations and five unclassified native operations); none concerns websites.
@@ -554,7 +556,8 @@ All run on 2026-12-14. Each database-backed suite ran alone, with no other suite
 - With no discovery tiles saved, the outline notes on the section that the page shows the first three product categories; there is no tile field to mark.
 - The Farmhouse fields with no control or no rendering (decision 2) are refused as unknown field ids rather than with a separate message; they are absent from every read.
 - An Editorial vendor homepage without a saved order lists no sections. A section step there says the section is unknown and adds the pointer to save the order once by hand.
+- On the test fixture the Farmhouse outline lists no `vendor.text.*` ids: P09-A offers them only when the draft has a `vendor` object (`website-change.ts:331`), and the Farmhouse starter has none. A Farmhouse draft that has one gets them as not shown, and the step engine refuses them either way.
 - Reads show at most 60 characters of a default in the outline (`shows`, clipped with "…") and the whole default in the page read.
 
 ### 10.5 Owner QA
-Section 6.5, steps 1 to 12, on `vendure_demo_market_ops`, signed in as the Manna Roots Vendor and the Boerne Market Manager, after the setup in section 6.5 (a Farmhouse and an Editorial website for Manna Roots and an Editorial website for Boerne, none live). Both repositories must be on these branches and the API restarted. There are no open prerequisites.
+Section 6.5, steps 1 to 12, on `vendure_demo_market_ops`, signed in as the Manna Roots Vendor and the Boerne Market Manager, after the setup in section 6.5 (a Farmhouse and an Editorial website for Manna Roots and an Editorial website for Boerne, none live). **Deployment for QA:** these branches must first be merged into, or checked out in, the main checkouts, by the owner or the orchestrating session. The demo servers run from the main checkouts, and the web worktree resolves `@market/*` to the main checkout's packages, so QA cannot run from the worktrees. Then restart all four demo processes (`demo:market-operations:serve`, `worker`, `admin`, `storefront`). There are no other prerequisites.
