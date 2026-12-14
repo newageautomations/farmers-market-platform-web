@@ -438,9 +438,27 @@ export function WebsiteAiDrawer(props: WebsiteAiDrawerProps) {
     sending: chat.sending || saving,
   };
 
-  const start = (kind: keyof typeof starters) =>
+  // A starter removes the Start menu with its focused button. Focus waits on the chat region
+  // (the composer is disabled while sending) and moves to the composer once it is enabled again.
+  const chatRegion = useRef<HTMLDivElement>(null);
+  const [focusComposer, setFocusComposer] = useState(false);
+  const start = (kind: keyof typeof starters) => {
+    chatRegion.current?.focus({ preventScroll: true });
+    setFocusComposer(true);
     void send({ text: starters[kind] });
+  };
   const locked = chat.sending || !!chat.deciding || busy || saving;
+  useEffect(() => {
+    if (!focusComposer || drawerChat.sending) return;
+    setFocusComposer(false);
+    const composer = chatRegion.current?.querySelector('textarea');
+    if (
+      composer &&
+      !composer.disabled &&
+      chatRegion.current?.contains(document.activeElement)
+    )
+      composer.focus({ preventScroll: true });
+  }, [focusComposer, drawerChat.sending]);
   // Owner 2026-12-14: the intro and the Start menu only stand before a conversation. A sent
   // message (shown at once as pending) or a remembered conversation still loading counts.
   const started = !!chat.activeId || !!chat.conversation?.messages.length;
@@ -485,7 +503,7 @@ export function WebsiteAiDrawer(props: WebsiteAiDrawerProps) {
         </PanelSection>
       )}
       {applyError && <Alert severity="warning">{applyError}</Alert>}
-      <div className="designer-ai-chat">
+      <div className="designer-ai-chat" ref={chatRegion} tabIndex={-1}>
         <WebsiteProposalContext.Provider value={proposals}>
           <ConversationView
             chat={drawerChat}

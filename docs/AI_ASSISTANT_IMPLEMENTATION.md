@@ -5061,6 +5061,14 @@ The retest passed steps 5, 6 and 9. Details and causes are in the plan's section
 - **C, editor slid up with the drawer open (web):** the drawer column now has `position: relative`, so the chat's visually hidden composer label no longer makes the fixed workspace scrollable when the preview scrolls a selected section into view.
 - **Checks:** `build:local`, `test:assistant-p09c` (worst case 322,484 B of 328,000 B), `test:assistant-p09a` (306,645 B) and `test:assistant-tool-loading` (285,618 B; Opus reservation $10.42) pass, each run alone. Web: Prettier clean; C not reproduced in a browser.
 
+### Retest step 4.1 and the editor layout (2026-12-14)
+
+The retest passed 4.2, 4.3 and items A to C. Causes and details are in the plan's section 10.9.
+- **Step 4.1 stopped:** the website had no saved discovery tiles (no category link to set), and the model then hit `readPage`'s 3 reads per message (`TOOL_TURN_LIMIT`). Tokens were not involved.
+- **Built (owner decision, "Yes, build them"):** the outline says tiles and their links are added by hand; tile categories are links (`setDestination`), not `setChoices`; `readPage catalog` and `categories` search several names separated by `|`; a rule in every turn says to finish what it can, say what is left and offer to continue in the next message when a per-message limit stops part of a request; the `TOOL_TURN_LIMIT` refusal says the request can run again in the next message.
+- **Editor layout (web 5fa7117):** the left panel has an always-present toggle and collapses to a rail while Write with AI is open; Write with AI is 440px wide and resizable up to half the window (pointer or arrow keys); no floating Assistant bubble on the website editor; the intro and the Start menu hide once a conversation starts, and choosing a Start suggestion moves focus to the chat, then the composer.
+- **Checks:** `build:local`, `test:assistant-p09c` (worst case 323,098 B of 328,000 B), `test:assistant-p09a` (307,259 B) and `test:assistant-runtime` pass, each run alone. Web typecheck of the touched files: no errors in them.
+
 ### Owner QA
 
 The plan's section 6.5, steps 1 to 12, on `vendure_demo_market_ops`, as the Manna Roots Vendor and the Boerne Market Manager. The setup is done by hand first: a Farmhouse Premium and an Editorial website for Manna Roots and an Editorial website for Boerne, none live, plus Boerne website 35 (Hearth). The branches must first be merged into, or checked out in, the main checkouts (the demo runs from there), and all four demo processes restarted.
