@@ -16,7 +16,6 @@ import {
 import {
   FarmstandButton,
   FarmstandIcon,
-  FarmstandLink,
   FarmstandPanel,
   FarmstandSelect,
   FarmstandTable,
@@ -29,6 +28,12 @@ import './orders.css';
 import './customers.css';
 import './contact-submissions.css';
 import { DetailSheet, usePhoneRecords } from '../market/mobile';
+import {
+  DirectEmailButton,
+  DirectEmailStateBadge,
+  useDirectEmailKind,
+  useSendingPoll,
+} from '../email/DirectEmail';
 
 const pageSize = 10;
 /** The backend returns fixed 20-row pages; each holds two 10-row display pages. */
@@ -69,7 +74,8 @@ function StatusBadge({ row }: { row: Pick<ContactSummary, 'read_at'> }) {
 /**
  * Feature composition of the Customers workspace presentation (Farmstand panels,
  * table, select and preview facts). No shared inbox composition supplies a
- * paged contact list with an always-open message preview.
+ * paged contact list with an always-open message preview. It renders only as the
+ * Website messages tab of Email, whose frame shows the title.
  */
 export function ContactSubmissions({ api }: { api?: VendorContactApi }) {
   const [skip, setSkip] = useState(0),
@@ -81,6 +87,7 @@ export function ContactSubmissions({ api }: { api?: VendorContactApi }) {
     // Phones open a tapped message in a bottom sheet.
     [sheet, setSheet] = useState(false);
   const records = usePhoneRecords();
+  const canReply = !!useDirectEmailKind('WEBSITE_MESSAGE');
   useEffect(() => {
     const selectFromUrl = () => {
       const id = submissionFromUrl();
@@ -139,18 +146,11 @@ export function ContactSubmissions({ api }: { api?: VendorContactApi }) {
   return (
     <div className="order-detail customers-page contact-page">
       <header className="order-page-heading">
-        <div className="order-heading-title">
-          <span className="order-heading-icon">
-            <UtilityIcon name="email" />
-          </span>
-          <div>
-            <h1>Contact Submissions</h1>
-            <p>
-              Review messages sent through your website&rsquo;s Contact page.
-              Reply using your own email or phone.
-            </p>
-          </div>
-        </div>
+        <p className="email-list-description">
+          {canReply
+            ? 'Reply by email from here.'
+            : 'Reply using your own email or phone.'}
+        </p>
         <FarmstandButton
           variant="secondary"
           onClick={query.refresh}
@@ -358,6 +358,7 @@ function ContactPreview({
     [busy, setBusy] = useState(false),
     [notice, setNotice] = useState(''),
     [revision, setRevision] = useState(0);
+  const canReply = !!useDirectEmailKind('WEBSITE_MESSAGE');
   useEffect(() => {
     let live = true;
     (markRead ? api.read(id, true) : api.detail(id))
@@ -374,6 +375,17 @@ function ContactPreview({
       live = false;
     };
   }, [api, id, markRead, onChange, revision]);
+  // Replies still sending are re-read until they settle (without changing read status).
+  const rereadReplies = useCallback(() => {
+    api.detail(id).then(
+      (value) => setRow(value),
+      () => undefined,
+    );
+  }, [api, id]);
+  useSendingPoll(
+    !!row?.replies?.some((reply) => reply.state === 'QUEUED'),
+    rereadReplies,
+  );
   async function copy(value: string, label: string) {
     try {
       await navigator.clipboard.writeText(value);
@@ -528,19 +540,49 @@ function ContactPreview({
         <h3>Message</h3>
         <p className="contact-message">{row.message}</p>
       </FarmstandPanel>
+      {!!row.replies?.length && (
+        <FarmstandPanel className="customers-recent-panel contact-message-panel">
+          <h3>Replies</h3>
+          <FarmstandTable
+            label={`Replies to ${row.full_name}`}
+            headings={['Subject', 'Sent', 'Delivery']}
+          >
+            {row.replies.map((reply) => (
+              <tr key={reply.id}>
+                <th scope="row">{reply.subject}</th>
+                <td>
+                  <time dateTime={reply.sentAt}>
+                    {receivedTime(reply.sentAt)}
+                  </time>
+                </td>
+                <td>
+                  <DirectEmailStateBadge state={reply.state} />
+                </td>
+              </tr>
+            ))}
+          </FarmstandTable>
+        </FarmstandPanel>
+      )}
       {notice && (
         <p role="status" className="contact-notice">
           {notice}
         </p>
       )}
       <div className="contact-actions">
-        <FarmstandLink
-          variant="primary"
-          href={`mailto:${row.email}?subject=${encodeURIComponent(`Re: ${row.subject}`)}`}
-        >
-          <UtilityIcon name="email" />
-          Reply by Email
-        </FarmstandLink>
+        {canReply && (
+          <DirectEmailButton
+            kind="WEBSITE_MESSAGE"
+            recordId={row.id}
+            contactSubmissionId={row.id}
+            label="Reply"
+            variant="primary"
+            onSent={() => {
+              // Re-read the message (without changing its read status) so Replies shows the
+              // new reply as Sending.
+              rereadReplies();
+            }}
+          />
+        )}
         <FarmstandButton
           variant="secondary"
           loading={busy}

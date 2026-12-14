@@ -34,7 +34,8 @@ export type BusinessEmailPurpose =
   | 'FINANCIAL_AGREEMENT'
   | 'BOOTH_ASSIGNED'
   | 'BOOTH_CHANGED'
-  | 'DOCUMENT_REQUESTED';
+  | 'DOCUMENT_REQUESTED'
+  | 'DIRECT_MESSAGE';
 export type BusinessEmailStatus =
   | 'SCHEDULED'
   | 'QUEUED'

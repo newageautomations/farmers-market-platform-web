@@ -4122,14 +4122,14 @@
     },
     {
       "id": "vendor-orders.contact-messages",
-      "name": "Read storefront contact messages with sender details, draft a reply as text, and mark them read",
+      "name": "Read storefront contact messages with sender details, reply with approval, and mark them read",
       "actor": "Vendor",
       "targetPhase": "P07",
       "status": "implemented",
-      "notes": "P13 (2026-12-04): Implemented, awaiting specific owner QA. Draft/edit · confirm: none · Reusable backend op · complexity Low · confidence Medium. Route: /vendor/contact-submissions. Gate: Authenticated. Authenticated-only resolver; service requireVendor(ctx,\"crm\") (contact.ts:145,175). Operation names are built dynamically in packages/api/src/contact.ts. Message bodies are untrusted external text (prompt-injection surface).",
+      "notes": "P13 (2026-12-04): Implemented, awaiting specific owner QA. Draft/edit · confirm: none · Reusable backend op · complexity Low · confidence Medium. Route: /vendor/email/messages (Email, Website messages tab since 2026-12-13; /vendor/contact-submissions redirects there). Gate: Authenticated. Authenticated-only resolver; service requireVendor(ctx,\"crm\") (contact.ts:145,175). Operation names are built dynamically in packages/api/src/contact.ts. Message bodies are untrusted external text (prompt-injection surface).",
       "areaId": "vendor-orders",
       "entry": "action",
-      "route": "/vendor/contact-submissions",
+      "route": "/vendor/email/messages",
       "detail": "Authenticated-only resolver; service requireVendor(ctx,\"crm\") (contact.ts:145,175). Operation names are built dynamically in packages/api/src/contact.ts. Message bodies are untrusted external text (prompt-injection surface).",
       "operations": [
         {
@@ -4174,7 +4174,7 @@
       "p13Outcome": "Implemented and verified",
       "p13Engineering": "Executed in disposable-database suite test:assistant-p13-12 for vendor.contactMessages.read v2 (sender name, email, phone, order number, bounded message, another vendor and a member without the CRM grant refused). Contract-level checks in test:assistant-p07 for vendor.contactMessage.setRead. Register parity: test:assistant-register.",
       "p13OwnerQA": "Reported passed: vendor.contactMessages.read (P07.13, version 1); vendor.contactMessages.read v2 (P13-12 checks A, E, 2026-12-13).",
-      "p13Note": "P13-12 (2026-12-12, D36): vendor.contactMessages.read v2 returns the sender name, email, phone, order number and the message (bounded), the same treatment as the market inbox. A reply is drafted as chat text; nothing is sent or deleted. Owner QA has not exercised: vendor.contactMessage.setRead."
+      "p13Note": "P13-12 (2026-12-12, D36): vendor.contactMessages.read v2 returns the sender name, email, phone, order number and the message (bounded), the same treatment as the market inbox. P13-13 (2026-12-13): v3 also lists each message’s replies and their delivery state; the Assistant replies with approval through account.directEmail.send (shared-account.direct-email). Nothing is deleted. Owner QA has not exercised: vendor.contactMessage.setRead."
     },
     {
       "id": "vendor-orders.pos-sale",
@@ -7108,14 +7108,14 @@
     },
     {
       "id": "manager-vendors.website-messages",
-      "name": "Read market website messages with sender details, draft a reply as text, and mark read",
+      "name": "Read market website messages with sender details, reply with approval, and mark read",
       "actor": "Manager",
       "targetPhase": "P08",
       "status": "implemented",
-      "notes": "P13 (2026-12-04): Partially implemented. Draft/edit · confirm: none · Reusable backend op · complexity Low · confidence Medium. Route: /market/contact-submissions. Gate: Authenticated. Authenticated-only resolver with service-level market scope (contact.ts:205-209). Untrusted external text.",
+      "notes": "P13 (2026-12-04): Partially implemented. Draft/edit · confirm: none · Reusable backend op · complexity Low · confidence Medium. Route: /market/email/messages (Email, Website messages tab since 2026-12-13; /market/contact-submissions redirects there). Gate: Authenticated. Authenticated-only resolver with service-level market scope (contact.ts:205-209). Untrusted external text.",
       "areaId": "manager-vendors",
       "entry": "action",
-      "route": "/market/contact-submissions",
+      "route": "/market/email/messages",
       "detail": "Authenticated-only resolver with service-level market scope (contact.ts:205-209). Untrusted external text.",
       "operations": [
         {
@@ -7160,7 +7160,7 @@
       "p13Outcome": "Implemented and verified",
       "p13Engineering": "Executed in disposable-database suite test:assistant-p13-12 for market.contactMessages.read v2 (sender name, email, phone, answers, bounded message, another market and a vendor workspace refused, message text returned as data only; a market member without the market read grant cannot exist, so that case is not built); test:assistant-p08 and test:assistant-security for market.contactMessage.setRead. Register parity: test:assistant-register.",
       "p13OwnerQA": "Reported passed 2026-12-13: market.contactMessages.read v2 (P13-12 checks B, C, D, F).",
-      "p13Note": "P13-12 (2026-12-12, D36): market.contactMessages.read v2 returns the sender name, email, phone, subject, order number, form answers and the message (bounded). A reply is drafted as chat text and sent by the person from their own email. No tool sends or deletes a message; deletion stays native. The contact form carries a required third-party-tools notice checkbox, enforced by the API and stored as notice_version."
+      "p13Note": "P13-12 (2026-12-12, D36): market.contactMessages.read v2 returns the sender name, email, phone, subject, order number, form answers and the message (bounded). P13-13 (2026-12-13): v3 also lists each message’s replies and their delivery state; the Assistant replies with approval through account.directEmail.send (shared-account.direct-email). No tool deletes a message; deletion stays native. The contact form carries a required third-party-tools notice checkbox, enforced by the API and stored as notice_version."
     },
     {
       "id": "manager-invoices.invoices-read",
@@ -9065,10 +9065,81 @@
       ],
       "riskClass": "R2",
       "toolStatus": "security-tested",
-      "p13Outcome": "Implemented, awaiting specific owner QA",
+      "p13Outcome": "Implemented and verified",
       "p13Engineering": "Executed in disposable-database suite test:assistant-p13 (P13-6a sections 14-16): approved vendor send creates exactly the reviewed native intents once (concurrent approvals, replay and a second approval refused), market APPLICATION_OPPORTUNITY send with counts equal to native and zero intents for a directory contact without consent, grant parity for market members, contract limit equal to the native recipient limit, STALE after a campaign edit. Contract-level checks also in test:assistant-p07. Register parity: test:assistant-register.",
       "p13OwnerQA": "P13-6a market checklist (2026-12-10) reported passed: market send attempted through the Assistant and refused by the native review with no eligible recipients (check N). A real send was not owner-exercised (demo has no market subscribers); covered by test:assistant-p13 sections 14-16.",
       "p13Note": "P13-6a (2026-12-10, owner decisions): account.email.campaignSend is shared (vendor and market) with the native limit of 5,000 eligible recipients; previews name the business first and show only eligible and excluded counts. Deferred (quiet-hours) release is not applicable: native confirmation always records delivery approval, so only legacy campaigns can be released (owner decision: dropped)."
+    },
+    {
+      "id": "shared-account.direct-email",
+      "name": "Email one vendor, market, customer or website message sender, reply to a website message, and read sent messages",
+      "actor": "Shared",
+      "targetPhase": "P13",
+      "status": "implemented",
+      "notes": "P13-13 (2026-12-13): Implemented and verified; owner QA passed 2026-12-13. Consequential · confirm: explicit approval · Reusable backend op. Route: the Direct email page of /vendor/email and /market/email. Gate: manageOwnMarketing, plus the read grant of the recipient kind (checked in DirectEmailService). One plain-text message to one server-issued recipient reference; no operation accepts an email address. Uses one email credit.",
+      "areaId": "shared-account",
+      "entry": "action",
+      "route": "/vendor/email, /market/email",
+      "detail": "DirectEmailService (communications/direct-email.service.ts): recipients, draft (the no-send check), send, list and detail, scoped to the current vendor or market. Login addresses are shown as a label (decision 6). Message text from the public is untrusted.",
+      "operations": [
+        {
+          "name": "ownDirectEmailRecipients",
+          "kind": "Query",
+          "api": "admin",
+          "gate": "manageOwnMarketing",
+          "owner": "DirectEmailAdminResolver plugins/communications/direct-email.api.ts",
+          "clientRefs": []
+        },
+        {
+          "name": "ownDirectEmailDraft",
+          "kind": "Query",
+          "api": "admin",
+          "gate": "manageOwnMarketing",
+          "owner": "DirectEmailAdminResolver plugins/communications/direct-email.api.ts",
+          "clientRefs": []
+        },
+        {
+          "name": "ownDirectEmails",
+          "kind": "Query",
+          "api": "admin",
+          "gate": "manageOwnMarketing",
+          "owner": "DirectEmailAdminResolver plugins/communications/direct-email.api.ts",
+          "clientRefs": []
+        },
+        {
+          "name": "ownDirectEmail",
+          "kind": "Query",
+          "api": "admin",
+          "gate": "manageOwnMarketing",
+          "owner": "DirectEmailAdminResolver plugins/communications/direct-email.api.ts",
+          "clientRefs": []
+        },
+        {
+          "name": "sendOwnDirectEmail",
+          "kind": "Mutation",
+          "api": "admin",
+          "gate": "manageOwnMarketing",
+          "owner": "DirectEmailAdminResolver plugins/communications/direct-email.api.ts",
+          "clientRefs": []
+        }
+      ],
+      "effect": "consequential",
+      "confirmation": "explicit-approval",
+      "integrationClass": "reusable-backend",
+      "aiComplexity": "Medium",
+      "confidence": "Medium",
+      "aiExecution": "tool",
+      "toolNames": [
+        "account.directEmail.recipients",
+        "account.directEmail.send",
+        "account.directEmail.sent"
+      ],
+      "riskClass": "R2",
+      "toolStatus": "adapter-implemented",
+      "p13Outcome": "Implemented and verified",
+      "p13Engineering": "Executed in disposable-database suite test:assistant-p13-13 (no address input, made-up and foreign references refused, full card with the whole text, unverified-address note, approving twice sends once, stale after a sender change, market cannot reach a customer, grant refusals, reply linked and shown on the v3 website message reads, sent read with state, no login address in any output, a hostile website message produces no tool call). Register parity: test:assistant-register.",
+      "p13OwnerQA": "P13-13 owner QA passed 2026-12-13 (plan section 8, checks A to L).",
+      "p13Note": "P13-13 (2026-12-13, owner decisions 1 to 16): account.directEmail.send is R2 with one recipient per card; the card shows To, From, Reply-To, subject, the complete text, for a reply the original subject and date, any warning (a category unsubscribe, 100 or more direct emails in a day) and the one email credit. It is bound to the native draft stamp (sender identity and recipient address), so a change makes it stale. The outcome reads \"Sending\", not sent; the state shows in account.directEmail.sent and on the Direct email page."
     },
     {
       "id": "shared-account.email-audience",
@@ -11125,7 +11196,7 @@
     {
       "id": "D36",
       "status": "fixed",
-      "statement": "Owner decision 2026-12-11, conditional. Website messages: the Assistant may see the sender name and contact details and may draft a reply; it must never delete messages. Email audience: the Assistant may read and edit individually selected (MANUAL) segments and see their contacts, and may withdraw a contact's consent; it must never grant or record consent. Conditions for seeing contact details: contact submissions carry a notice that the information is shared with third-party providers such as Anthropic, and the owner confirms the sharing is lawful. If it is not lawful, contact details are not exposed. Until the owner confirms, nothing that exposes contact details is built (see U-02 and S-12). The owner did not tie consent withdrawal to that condition, but it needs the contact to be identified, so it is planned with the same batch. Update 2026-12-11: the owner confirmed the sharing is lawful. Senders must tick a checkbox stating that third-party tools may see their information and that those providers have stated they will not share it; for purchasing customers the statement goes in the terms and conditions or privacy policy. All messages are treated alike (test data, production not started), the vendor storefront inbox gets the same treatment, and consent withdrawal stays in the same batch (P13-12)."
+      "statement": "Owner decision 2026-12-11, conditional. Website messages: the Assistant may see the sender name and contact details and may draft a reply; it must never delete messages. Email audience: the Assistant may read and edit individually selected (MANUAL) segments and see their contacts, and may withdraw a contact's consent; it must never grant or record consent. Conditions for seeing contact details: contact submissions carry a notice that the information is shared with third-party providers such as Anthropic, and the owner confirms the sharing is lawful. If it is not lawful, contact details are not exposed. Until the owner confirms, nothing that exposes contact details is built (see U-02 and S-12). The owner did not tie consent withdrawal to that condition, but it needs the contact to be identified, so it is planned with the same batch. Update 2026-12-11: the owner confirmed the sharing is lawful. Senders must tick a checkbox stating that third-party tools may see their information and that those providers have stated they will not share it; for purchasing customers the statement goes in the terms and conditions or privacy policy. All messages are treated alike (test data, production not started), the vendor storefront inbox gets the same treatment, and consent withdrawal stays in the same batch (P13-12). Amendment 2026-12-13 (P13-13, owner): the Assistant may now send a reply or other direct email that the person approves on a card (account.directEmail.send, row shared-account.direct-email); before, it could only draft reply text. It still must never delete messages and never grant or record consent."
     },
     {
       "id": "D37",

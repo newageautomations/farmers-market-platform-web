@@ -101,6 +101,35 @@ const emailAutomationMessages: Record<string, string> = {
     'Marketing delivery is unavailable in this environment.',
   EMAIL_AUTOMATION_SEARCH_INVALID:
     'Use a search term of 100 characters or fewer.',
+  // P13-13 Direct email.
+  DIRECT_EMAIL_EMAIL_UNAVAILABLE:
+    'Email sending is not available right now. Try again later.',
+  DIRECT_EMAIL_RECIPIENT_UNAVAILABLE:
+    'This recipient can no longer be emailed from your business. Choose another recipient.',
+  DIRECT_EMAIL_SENDER_REQUIRED:
+    'Set up a verified sender and reply address first.',
+  DIRECT_EMAIL_SUPPRESSED:
+    'Emails to this address are blocked because an earlier email bounced or was reported.',
+  DIRECT_EMAIL_UNSUBSCRIBED_FROM_ALL:
+    'This customer unsubscribed from all emails from your business.',
+  DIRECT_EMAIL_NO_EMAIL_CREDITS:
+    'Your business has no email credits left. Add credits to send this email.',
+  DIRECT_EMAIL_RETRY_CHANGED:
+    'An earlier try of this message was already sent with different wording. Check your sent direct emails, then close this message and start a new one if you still need to send it.',
+  DIRECT_EMAIL_CHANGED:
+    'The recipient or your sender settings changed. Review the updated details and send again.',
+  DIRECT_EMAIL_REPLY_INVALID:
+    'This reply no longer matches the website message. Open the message again and reply from there.',
+  DIRECT_EMAIL_SUBJECT_INVALID:
+    'Enter a subject of up to 160 characters on one line.',
+  DIRECT_EMAIL_TEXT_INVALID:
+    'Enter a plain-text message of up to 5,000 characters.',
+  DIRECT_EMAIL_INPUT_INVALID: 'Enter a subject and a message.',
+  DIRECT_EMAIL_IDEMPOTENCY_KEY_INVALID:
+    'This message could not be prepared. Close it and start a new message.',
+  DIRECT_EMAIL_RECIPIENT_KIND_INVALID: 'Choose who you want to email.',
+  DIRECT_EMAIL_PAGE_INVALID:
+    'Use a search term of 100 characters or fewer and try again.',
 };
 
 export const emailAutomationValidationCodes = Object.keys(

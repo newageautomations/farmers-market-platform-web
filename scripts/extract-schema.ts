@@ -311,6 +311,10 @@ for (const api of ['shop', 'admin'] as const) {
         'campaignAdminSchema',
       ),
       extract(
+        'src/plugins/communications/direct-email.api.ts',
+        'directEmailAdminSchema',
+      ),
+      extract(
         'src/plugins/communications/email-design/api.ts',
         'emailTemplateAdminSchema',
       ),

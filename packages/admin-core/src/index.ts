@@ -176,12 +176,6 @@ export const navigation: readonly NavItem[] = [
     permission: 'ReadOwnOrders',
   },
   {
-    label: 'Contact Submissions',
-    path: '/vendor/contact-submissions',
-    scopes: ['VENDOR'],
-    permission: 'ReadOwnCRM',
-  },
-  {
     label: 'Customers',
     path: '/vendor/customers',
     scopes: ['VENDOR'],
@@ -343,13 +337,6 @@ export const navigation: readonly NavItem[] = [
     permission: 'ManageMarketStorefront',
   },
   {
-    label: 'Website messages',
-    path: '/market/contact-submissions',
-    parent: '/market/storefront',
-    scopes: ['MARKET'],
-    permission: 'ReadOwnMarket',
-  },
-  {
     label: 'Settings',
     path: '/market/settings',
     scopes: ['MARKET'],
@@ -460,7 +447,6 @@ export function visibleNavigation(context: AdminContext) {
         'Team',
         'Settings',
         'Submitted applications',
-        'Website messages',
         'Add external business',
         'Generate occurrences',
         'Manual occurrence',
@@ -810,6 +796,8 @@ export function isEmailSettingsRoute(scope: AdminScope, path: string) {
 export const emailViews = [
   'overview',
   'campaigns',
+  'direct',
+  'messages',
   'automations',
   'audience',
   'templates',
@@ -823,6 +811,15 @@ export function emailHref(scope: AdminScope, view: EmailView) {
   return `/${scope.toLowerCase()}/email/${view}`;
 }
 
+/** Former website message pages now open the Website messages tab of Email (query kept by the caller). */
+const emailLegacyRoutes: Record<string, string> = {
+  '/vendor/contact-submissions': '/vendor/email/messages',
+  '/market/contact-submissions': '/market/email/messages',
+};
+export function canonicalEmailPath(path: string) {
+  return emailLegacyRoutes[path] ?? path;
+}
+
 export function emailView(scope: AdminScope, path: string) {
   return scope === 'PLATFORM'
     ? undefined
@@ -830,6 +827,22 @@ export function emailView(scope: AdminScope, path: string) {
 }
 
 export function emailViewAllowed(context: AdminContext, view: EmailView) {
+  // P13-13 Direct email: senders need ManageOwnMarketing; each recipient kind also needs its read grant.
+  if (view === 'direct')
+    return (
+      (context.scope === 'VENDOR' || context.scope === 'MARKET') &&
+      context.permissions.includes('ManageOwnMarketing')
+    );
+  // Website messages (only in Email): the website message inbox grant, and (owner, 2026-12-13)
+  // the grant that reads the other email pages.
+  if (view === 'messages')
+    return (
+      context.permissions.includes('ReadOwnCommunications') &&
+      (context.scope === 'VENDOR'
+        ? hasPermission(context.permissions, 'ReadOwnCRM')
+        : context.scope === 'MARKET' &&
+          hasPermission(context.permissions, 'ReadOwnMarket'))
+    );
   if (view === 'campaigns')
     return (
       context.permissions.includes('ReadOwnCommunications') &&

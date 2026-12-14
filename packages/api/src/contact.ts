@@ -14,6 +14,13 @@ export interface ContactSubmissionInput {
   /** Market forms: answers to the manager's custom fields, by field id. */
   answers?: Array<{ id: string; value: string }>;
 }
+/** P13-13: a direct email the business sent in answer to a website message. */
+export interface ContactReply {
+  id: string;
+  subject: string;
+  sentAt: string;
+  state: 'QUEUED' | 'SENT' | 'NOT_DELIVERED';
+}
 export interface ContactSummary {
   id: string;
   full_name: string;
@@ -23,6 +30,8 @@ export interface ContactSummary {
   email?: string;
   subject?: string;
   order_number?: string;
+  /** Present from backends with Direct email (P13-13). */
+  replies?: ContactReply[];
 }
 export interface ContactSubmission extends ContactSummary {
   email: string;

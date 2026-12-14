@@ -1,10 +1,12 @@
 import { useCallback, useMemo } from 'react';
 import {
   AppError,
+  directEmailRef,
   type Customer,
   type Purchase,
   type LoyaltyRank,
 } from '@market/api';
+import { DirectEmailButton, useDirectEmailKind } from '../email/DirectEmail';
 import { readLoyaltyRanks } from './loyalty-leaderboard-data';
 import { UtilityIcon, InlineSkeleton } from '@market/ui';
 import { FarmstandIcon, FarmstandPanel } from '@market/ui/farmstand';
@@ -73,12 +75,15 @@ function CustomerSummary({
   orders,
   loyalty,
   loyaltyLoading,
+  emailable = false,
 }: {
   customer: Customer;
   purchases: readonly Purchase[];
   orders: OrdersRow[] | undefined;
   loyalty?: LoyaltyRank;
   loyaltyLoading: boolean;
+  /** P13-13: this customer has a verified account the vendor may email. */
+  emailable?: boolean;
 }) {
   const lastOrder = purchases.reduce<string | undefined>(
     (latest, purchase) =>
@@ -104,6 +109,12 @@ function CustomerSummary({
             )}
           </div>
         </div>
+        {emailable && (
+          <DirectEmailButton
+            kind="CUSTOMER"
+            recordId={String(customer.customerId)}
+          />
+        )}
       </header>
       <div className="customer-detail-overview">
         <FarmstandPanel className="customer-detail-stat">
@@ -223,6 +234,22 @@ export function CustomerDetail({
   const rank = loyalty.data?.find(
     (row) => String(row.customerId) === String(query.data?.customer.customerId),
   );
+  // P13-13: offer Email only when the server reaches this customer as a verified account
+  // (buyers without one are emailed from Direct email, at their order contact address).
+  const directEmail = useDirectEmailKind('CUSTOMER');
+  const customerId = query.data?.customer.customerId;
+  const readReachable = useCallback(
+    () =>
+      directEmail!.api
+        .draft(directEmailRef('CUSTOMER', String(customerId)))
+        .then((draft) => !!draft.recipient),
+    [directEmail, customerId],
+  );
+  const reachable = useRead(
+    `customer-direct-email:${service.vendorId}:${customerId}`,
+    readReachable,
+    !!directEmail && customerId != null,
+  );
   const scope = useMemo(
     () =>
       query.data
@@ -246,6 +273,7 @@ export function CustomerDetail({
               orders={orders}
               loyalty={rank}
               loyaltyLoading={loyalty.loading}
+              emailable={reachable.data === true}
             />
           )}
         />

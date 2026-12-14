@@ -3508,6 +3508,10 @@ type Query {
   ownEmailCampaign(id: String!, skip: Int, take: Int): EmailCampaignDetail!
   ownEmailCampaignReview(id: String!, revision: Int!): EmailCampaignReview!
   ownMarketingEmailSettings: MarketingEmailSettings!
+  ownDirectEmailRecipients(kind: DirectEmailRecipientKind!, search: String, skip: Int, take: Int): DirectEmailRecipientList!
+  ownDirectEmailDraft(recipientRef: String!, contactSubmissionId: String): DirectEmailDraft!
+  ownDirectEmails(skip: Int, take: Int): DirectEmailList!
+  ownDirectEmail(id: ID!): DirectEmail
   ownEmailTemplates: JSON!
   ownEmailTemplate(key: String!): JSON!
   ownEmailTemplatePreview(key: String!, config: JSON!): EmailTemplatePreview!
@@ -4274,6 +4278,7 @@ type Mutation {
   confirmOwnEmailCampaign(id: String!, revision: Int!, reviewToken: String!, quietHoursAcknowledged: Boolean): EmailCampaignConfirmation!
   releaseDeferredOwnEmailCampaign(id: String!, revision: Int!, quietHoursAcknowledged: Boolean!): Boolean!
   saveOwnMarketingMailingAddress(revision: Int!, address: MarketingMailingAddressInput, confirmed: Boolean!): Boolean!
+  sendOwnDirectEmail(input: SendOwnDirectEmailInput!): DirectEmailSendResult!
   saveOwnEmailTemplate(key: String!, revision: Int!, config: JSON!, name: String): EmailTemplateSaveResult!
   publishOwnEmailTemplate(key: String!, revision: Int!): EmailTemplatePublishResult!
   resetOwnEmailTemplate(key: String!, revision: Int!): EmailTemplateSaveResult!
@@ -9211,6 +9216,7 @@ enum BusinessEmailPurpose {
   BOOTH_ASSIGNED
   BOOTH_CHANGED
   DOCUMENT_REQUESTED
+  DIRECT_MESSAGE
 }
 
 enum BusinessEmailStatus {
@@ -9928,6 +9934,113 @@ type EmailCampaignDetail {
   metrics: EmailCampaignMetrics!
   recipients: [EmailCampaignRecipient!]!
   timezone: String!
+}
+
+enum DirectEmailRecipientKind {
+  VENDOR
+  APPLICANT
+  DIRECTORY_CONTACT
+  WEBSITE_MESSAGE
+  MARKET
+  CUSTOMER
+  ORDER_CONTACT
+}
+
+enum DirectEmailState {
+  QUEUED
+  SENT
+  NOT_DELIVERED
+}
+
+enum DirectEmailBlockedReason {
+  EMAIL_UNAVAILABLE
+  RECIPIENT_UNAVAILABLE
+  SENDER_REQUIRED
+  SUPPRESSED
+  UNSUBSCRIBED_FROM_ALL
+  NO_EMAIL_CREDITS
+}
+
+type DirectEmailRecipient {
+  ref: String!
+  kind: DirectEmailRecipientKind!
+  kindLabel: String!
+  name: String!
+  detail: String
+  addressLabel: String!
+  addressShown: Boolean!
+  addressVerified: Boolean!
+  available: Boolean!
+}
+
+type DirectEmailRecipientList {
+  items: [DirectEmailRecipient!]!
+  totalItems: Int!
+}
+
+type DirectEmailSender {
+  fromName: String!
+  fromAddress: String!
+  replyTo: String!
+}
+
+type DirectEmailWarning {
+  code: String!
+  message: String!
+}
+
+type DirectEmailOriginal {
+  id: String!
+  subject: String!
+  receivedAt: DateTime
+  name: String!
+}
+
+type DirectEmailDraft {
+  recipient: DirectEmailRecipient
+  sender: DirectEmailSender
+  senderReason: String
+  warnings: [DirectEmailWarning!]!
+  sentToday: Int!
+  blockedReason: DirectEmailBlockedReason
+  original: DirectEmailOriginal
+  defaultSubject: String
+  stamp: String
+  creditCost: Int!
+}
+
+type DirectEmail {
+  id: ID!
+  recipientKind: DirectEmailRecipientKind!
+  recipientKindLabel: String!
+  recipientName: String!
+  subject: String!
+  text: String!
+  sentBy: String!
+  createdAt: DateTime!
+  contactSubmissionId: String
+  state: DirectEmailState!
+  reason: String
+}
+
+type DirectEmailList {
+  items: [DirectEmail!]!
+  totalItems: Int!
+}
+
+type DirectEmailSendResult {
+  state: DirectEmailState!
+  replayed: Boolean!
+  email: DirectEmail!
+}
+
+input SendOwnDirectEmailInput {
+  recipientRef: String!
+  subject: String!
+  text: String!
+  contactSubmissionId: String
+  idempotencyKey: String!
+  stamp: String
 }
 
 type EmailTemplateIssue {

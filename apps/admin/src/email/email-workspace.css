@@ -482,3 +482,93 @@
 .email-workspace .ui-tabs {
   margin-bottom: 4px;
 }
+
+/* Direct email (P13-13): composer steps, message facts, the full message text and the
+   Sending badge. Label/value rows keep their centers aligned. */
+.direct-email-facts.market-application-facts > div {
+  align-items: center;
+}
+
+.direct-email-facts.market-application-facts dd {
+  margin: 0;
+  align-self: center;
+}
+
+.direct-email-text {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* The two composer steps slide into each other: forward from the right, back from the
+   left, with the wizard dialog easing (the dialog's size eases through
+   useWizardDialogHeight). The step that opens the dialog does not animate. */
+.direct-email-composer {
+  overflow-x: clip;
+  overflow-clip-margin: 4px;
+}
+
+.direct-email-stage {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+.direct-email-stage > p {
+  margin: 0;
+}
+
+.direct-email-stage[data-direction='forward'] {
+  animation: direct-email-step-forward 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.direct-email-stage[data-direction='back'] {
+  animation: direct-email-step-back 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes direct-email-step-forward {
+  from {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+}
+
+@keyframes direct-email-step-back {
+  from {
+    opacity: 0;
+    transform: translateX(-24px);
+  }
+}
+
+@keyframes direct-email-step-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Another recipient page or kind loads in place, without a spinner. */
+.direct-email-recipients[aria-busy='true'] {
+  opacity: 0.6;
+  transition: opacity 150ms ease;
+}
+
+/* A message on its way: the shared status badge, pulsing slowly (the skeleton pulse). */
+.direct-email-sending {
+  animation: ui-skeleton-pulse 2.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .direct-email-stage[data-direction] {
+    animation: direct-email-step-fade 120ms ease-out both;
+  }
+
+  .direct-email-recipients[aria-busy='true'] {
+    transition: none;
+  }
+
+  .direct-email-sending {
+    animation: none;
+  }
+}
