@@ -4,6 +4,7 @@ import {
   Button,
   Checkbox,
   Field,
+  formatPublicPhone,
   Input,
   PhoneInput,
   SelectField,
@@ -36,6 +37,38 @@ const fieldTypeLabels: Record<ContactFormField['type'], string> = {
   select: 'Dropdown',
 };
 const customFieldTypes = ['text', 'textarea', 'select'] as const;
+type ContactEntry = ContactConfig['entries'][number];
+/**
+ * P09-A: format errors for the public contact entries that are new or changed against the
+ * previously saved draft: a new id, or the same id with a different type or value. They block
+ * saving. Unchanged entries keep their saved value and only show today's advice, so websites
+ * saved before the rule keep saving and previewing. The rule itself is shared:
+ * `contactValueAdvice(type, value, 'required')`.
+ */
+export function contactEntryErrors(
+  entries: readonly ContactEntry[],
+  saved: readonly ContactEntry[] = [],
+): Array<{ id: string; type: ContactEntry['type']; message: string }> {
+  const before = new Map(saved.map((entry) => [entry.id, entry]));
+  return entries.flatMap((entry) => {
+    const previous = before.get(entry.id);
+    if (
+      previous &&
+      previous.type === entry.type &&
+      previous.value.trim() === entry.value.trim()
+    )
+      return [];
+    const value = entry.value.trim();
+    const message =
+      contactValueAdvice(entry.type, entry.value, 'required') ||
+      // The shared rule checks the E.164 shape; libphonenumber (through the public formatter,
+      // which returns a number it cannot parse as valid unchanged) checks the number itself.
+      (entry.type === 'phone' && formatPublicPhone(value) === value
+        ? contactValueAdvice('phone', '', 'required')
+        : '');
+    return message ? [{ id: entry.id, type: entry.type, message }] : [];
+  });
+}
 const sections = {
   'contact-settings': 'Contact page',
   'contact-intro': 'Introduction',
@@ -56,7 +89,10 @@ export function ContactEditor({
   busy,
   formAvailable = true,
   editableForm = false,
+  saved,
 }: {
+  /** The previously saved entries: new or changed values must pass the format rules. */
+  saved?: readonly ContactEntry[];
   /** Market websites have no contact inbox, so they show contact information only. */
   formAvailable?: boolean;
   /** Market themes with an inquiry form: managers add, remove and reorder its fields. */
@@ -74,6 +110,25 @@ export function ContactEditor({
 }) {
   const patch = (v: Partial<ContactConfig>) => onChange({ ...value, ...v });
   const details = contactDetails(value);
+  const entryErrors = new Map(
+    contactEntryErrors(value.entries, saved).map((error) => [
+      error.id,
+      error.message,
+    ]),
+  );
+  /** The entry each fixed field shows (the first public one with text). */
+  const shownEntry = (type: (typeof contactEntryTypes)[number]) =>
+    value.entries.find(
+      (entry) => entry.type === type && entry.visible && entry.value.trim(),
+    );
+  /** A blocking error for a new or changed value, otherwise today's advice. */
+  const detailError = (type: (typeof contactEntryTypes)[number]) => {
+    const entry = shownEntry(type);
+    return (
+      (entry && entryErrors.get(entry.id)) ||
+      contactValueAdvice(type, details[type])
+    );
+  };
   // Nudge only when every public detail is blank.
   const informationEmpty = !contactEntryTypes.some((type) =>
     details[type].trim(),
@@ -88,20 +143,27 @@ export function ContactEditor({
     setFields(formFields.map((f) => (f.id === id ? { ...f, ...next } : f)));
   const essential = (field: ContactFormField) =>
     (contactRequiredFieldTypes as readonly string[]).includes(field.type);
+  // Edits the shown entry in place, keeping its id, so untouched entries stay unchanged for the
+  // new-or-changed format rule; a blank field removes its entry.
   const setDetail = (
     type: (typeof contactEntryTypes)[number],
     input: string,
   ) => {
-    const next = { ...details, [type]: input };
+    const shown = shownEntry(type);
+    if (shown)
+      return patch({
+        entries: input.trim()
+          ? value.entries.map((entry) =>
+              entry === shown ? { ...entry, value: input } : entry,
+            )
+          : value.entries.filter((entry) => entry !== shown),
+      });
+    if (!input.trim()) return;
+    let id = `contact-${type}`;
+    for (let n = 2; value.entries.some((entry) => entry.id === id); n++)
+      id = `contact-${type}-${n}`;
     patch({
-      entries: contactEntryTypes
-        .filter((type) => next[type].trim())
-        .map((type) => ({
-          id: `contact-${type}`,
-          type,
-          value: next[type],
-          visible: true,
-        })),
+      entries: [...value.entries, { id, type, value: input, visible: true }],
     });
   };
   const field = (
@@ -399,13 +461,12 @@ export function ContactEditor({
                             value={details.phone}
                             onChange={(input) => setDetail('phone', input)}
                             validationMode="immediate"
-                            advisory
                           />
                         ) : (
                           <Field
                             key={type}
                             id={`contact-public-${type}`}
-                            error={contactValueAdvice(type, details[type])}
+                            error={detailError(type)}
                             label={
                               {
                                 email: 'Email',
@@ -418,7 +479,7 @@ export function ContactEditor({
                             <Input
                               id={`contact-public-${type}`}
                               aria-describedby={
-                                contactValueAdvice(type, details[type])
+                                detailError(type)
                                   ? `contact-public-${type}-error`
                                   : undefined
                               }

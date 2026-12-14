@@ -152,10 +152,16 @@ export function contactTextAdvice(
   if (required && !value.trim()) return 'Add text here when you are ready.';
   return '';
 }
+/**
+ * `advice` (default): today's non-blocking hints. `required`: the P09-A format rule
+ * (`contactValueError`), which the website editor applies to new or changed entries only.
+ */
 export function contactValueAdvice(
   type: (typeof contactEntryTypes)[number],
   value: string,
+  rule: 'advice' | 'required' = 'advice',
 ) {
+  if (rule === 'required') return contactValueError(type, value);
   if (!value.trim()) return '';
   const length = contactTextAdvice(
     value,
@@ -176,6 +182,44 @@ export function contactValueAdvice(
   )
     return `Use a complete HTTPS ${type === 'facebook' ? 'Facebook' : 'Instagram'} link.`;
   return '';
+}
+/**
+ * P09-A contact format rules, shared with the API's `validateContactConfig` (refusal codes
+ * INVALID_CONTACT_EMAIL, _PHONE, _ADDRESS, _SOCIAL). They apply only to entries that are new or
+ * changed against the previously saved draft (the website editor's `contactEntryErrors`);
+ * `contactSchema` does not enforce them, so saved websites with older values still load and
+ * preview. Reached through `contactValueAdvice(type, value, 'required')`.
+ *
+ * Phone: the API parses the number with libphonenumber (US default, no extension) and stores
+ * E.164. This package has no libphonenumber, so it checks the stored E.164 shape, and for +1
+ * numbers the North American plan's ten digits; the editor's PhoneInput supplies the full
+ * parse and emits E.164 only for a valid number.
+ */
+export function contactValueError(
+  type: (typeof contactEntryTypes)[number],
+  input: string,
+): string {
+  const value = input.trim();
+  if (type === 'email')
+    return value.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)
+      ? ''
+      : 'Enter a complete email address, such as hello@example.com.';
+  if (type === 'phone')
+    return /^\+[1-9][0-9]{6,14}$/.test(value) &&
+      (!value.startsWith('+1') || /^\+1[2-9][0-9]{2}[2-9][0-9]{6}$/.test(value))
+      ? ''
+      : 'Enter a complete phone number using digits only, such as (830) 555-0123. Phone numbers can’t contain letters or an extension.';
+  if (type === 'address')
+    return !value
+      ? 'Enter an address, or clear this field.'
+      : value.length > 500
+        ? 'Use 500 characters or fewer for the address.'
+        : /[\u0000-\u001f\u007f]/u.test(input)
+          ? 'Remove the line breaks and special characters from the address.'
+          : '';
+  return contactHref(type, value)
+    ? ''
+    : `Use a complete HTTPS ${type === 'facebook' ? 'Facebook' : 'Instagram'} link, such as https://www.${type}.com/yourfarm.`;
 }
 /** Unformatted public values remain readable text, never unsafe links. */
 export function contactHref(

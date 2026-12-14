@@ -225,13 +225,13 @@ function Shell({
     () => ({ ...baseContext, assistantAvailable: assistantAvailable === true }),
     [baseContext, assistantAvailable],
   );
-  // Embedded market assistant surfaces (the layout editor's Design with AI drawer) use the same
-  // gate and connection as the floating launcher.
+  // Embedded assistant surfaces (the market layout editor's Design with AI drawer and the website
+  // editor's Write with AI drawer, market or vendor) use the same gate and connection as the launcher.
   const assistantHost = useMemo(
     () =>
       assistantAvailable === true &&
       documentConnection &&
-      context.scope === 'MARKET'
+      (context.scope === 'MARKET' || context.scope === 'VENDOR')
         ? {
             connection: {
               endpoint: documentConnection.endpoint,

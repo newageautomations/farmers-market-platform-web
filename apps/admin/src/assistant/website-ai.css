@@ -1,0 +1,108 @@
+/* P09-A website proposal card (website-proposal.tsx) and the website editor's Write with AI
+   drawer (WebsiteAiDrawer.tsx). Arranges the shared assistant card, `.assistant-facts` rows,
+   Badge and buttons on the existing palette tokens (`--brand-*`, `--farmstand-border`); the
+   drawer itself reuses the layout designer's `.designer-ai` classes from designer.css. */
+.website-change {
+  display: grid;
+  gap: 10px;
+}
+.website-change p {
+  margin: 0;
+}
+.website-change h4 {
+  margin: 0 0 6px;
+  font-size: 14px;
+}
+.website-change-lines {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.website-change-line {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--farmstand-border);
+  border-radius: 8px;
+}
+.website-change-label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  overflow-wrap: anywhere;
+}
+/* Label/value rows: the component's own dd resets margin and centers (AGENTS.md). */
+.website-change-pair {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+}
+.website-change-pair > div {
+  display: grid;
+  grid-template-columns: 3.25rem minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+}
+.website-change-pair dt {
+  margin: 0;
+  color: var(--brand-muted);
+  font-size: 12px;
+}
+.website-change-pair dd {
+  margin: 0;
+  align-self: center;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.website-change-value {
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+  min-width: 0;
+}
+.website-change-text {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+/* Long before and after text shows six lines until Show full text. */
+.website-change-text[data-folded] {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 6;
+  line-clamp: 6;
+  overflow: hidden;
+}
+.website-change-note {
+  margin: 0;
+  color: var(--brand-muted);
+  font-size: 12px;
+}
+/* Contact details stay first and prominent. */
+.website-change-contact h4 {
+  color: var(--brand-foreground);
+}
+.website-change-contact .assistant-facts > div {
+  grid-template-columns: minmax(5rem, 7rem) minmax(0, 1fr);
+}
+.website-change-contact .assistant-facts dd {
+  display: grid;
+  gap: 4px;
+}
+/* Write with AI takes the website editor's right column while open (the inspector is hidden,
+   not unmounted). Same column surface as the inspector, without the inspector's field and
+   textarea rules, so the shared chat keeps its own look. */
+.website-editor-workspace .website-ai-column {
+  min-width: 0;
+  overflow: auto;
+  padding: 0 1rem 1rem;
+  background: var(--designer-panel);
+  border-left: 1px solid var(--designer-line);
+}
+.website-editor-workspace .website-ai-column .designer-drawer-header {
+  margin-inline: -1rem;
+}

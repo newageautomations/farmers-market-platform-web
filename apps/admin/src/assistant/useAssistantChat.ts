@@ -48,6 +48,8 @@ const blockedStatuses: Record<string, string> = {
 const blockedCodes: Record<string, string> = {
   IMAGE_SEND_LIMIT:
     'This reference image has already been sent the maximum number of times. The assistant keeps its saved description; continue without attaching it again, or upload a new image.',
+  WEBSITE_UNAVAILABLE:
+    'The assistant cannot work on this website. It may have been deleted, or you may no longer be able to edit it. Reload the editor and try again.',
 };
 /** Extra data one message may carry: a P10/P11 private layout reference image id. */
 export interface SendOptions {
@@ -144,11 +146,21 @@ function refused(error: unknown) {
   );
 }
 
+/**
+ * P09-A: what every message of one embedded surface is about. The website editor's Write with AI
+ * drawer binds its website here, so no send from that chat can leave it out. The server verifies
+ * it on every turn.
+ */
+export interface ChatBinding {
+  websiteId?: string;
+}
+
 /** `connection` and `memory` must not change workspace during one mount: callers key by it. */
 export function useAssistantChat(
   connection: AssistantConnection,
   memory: ConversationMemory,
   sharedPreferences?: AssistantPreferences,
+  binding?: ChatBinding,
 ) {
   const api = useMemo(
     () =>
@@ -581,6 +593,7 @@ export function useAssistantChat(
         context,
         selection: selected,
         ...(options.referenceId ? { referenceId: options.referenceId } : {}),
+        ...(binding?.websiteId ? { websiteId: binding.websiteId } : {}),
       });
       unconfirmed.current = null;
       advance('finishing');
@@ -766,6 +779,7 @@ export function useAssistantChat(
 
   return {
     actionEmailPreview: api.actionEmailPreview,
+    websiteCandidate: api.websiteCandidate,
     rentalImage,
     attachRentalImage,
     balance,
