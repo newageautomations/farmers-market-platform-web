@@ -1,6 +1,6 @@
 # AI Assistant permission slider (plan)
 
-Status: **Plan only, written 2026-12-14. Nothing is built.** No code, no migration and no test suite. The demo database was only read: two SELECTs in one read-only transaction (`BEGIN READ ONLY`, rolled back) on `vendure_demo_market_ops`. **Every owner decision in section 9 is open.** Several of them reverse decisions that are recorded today (section 0.2). Nothing here should be built until the owner answers them.
+Status: **Plan only, written 2026-12-14. Nothing is built.** No code, no migration and no test suite. The demo database was only read: two SELECTs in one read-only transaction (`BEGIN READ ONLY`, rolled back) on `vendure_demo_market_ops`. **Owner decisions recorded 2026-12-14 (section 9):** decisions 1 to 14 are decided. Decision 4 is **no**: no position ever moves money. Decision 10 is a slider that mirrors the effort slider. The rest were approved as recommended. One new owner question, decision 15 (invoices sent on their own and automatic collection), is open. Several decisions reverse rules recorded today (section 0.2). Nothing is built; building needs its own go-ahead.
 
 Read at API `91ed8c7` and web `e0d9a8f` (both `main`, 2026-12-14). Labels:
 - **Verified**: I read it in code or measured it myself.
@@ -18,6 +18,14 @@ The owner asked for this on 2026-12-14. The roadmap's `futureBatches` entry (`we
 > "I'd like to implement a slider for how much permission the assistant has. It should reflect our risk levels. You can give the assistant full permissions and it can implement payments without asking you for confirmation. Lower the risk to the lowest level, and everything is how it is right now with all the approval gates."
 
 The same entry lists the open decisions: "who may change the setting, per person or per business, limits on amounts, audit, and what stays gated at every level."
+
+**The owner then narrowed the request** (2026-12-14, relayed by the orchestrating session):
+
+> "Ok i take it back, even the highest security level cannot automatically touch money. Charging someones card or refunding should not be allowed. Sending invoices should be allowed because that takes a manual acceptance to pay."
+
+> "The control should be a slider that mirrors the design of the effort slider."
+
+> "Every other permission should proceed as recommended."
 
 ### 0.2 Recorded decisions this changes (read this first)
 The approval gate is not a UI convenience. It is the main defence in the Assistant's recorded security design. A slider above the lowest setting reverses these:
@@ -40,7 +48,7 @@ Recorded decisions the slider does **not** touch, because the tools do not exist
 
 These are enforced by the registry, not by approval, so the slider cannot reach them (Verified: `toolByName` refuses prohibited operations at `registry.ts:111-115`; `toolAvailable` refuses POS at `:136-139`).
 
-**D38** ("Managers cannot act for vendors through the Assistant", `IMPLEMENTATION.md:4646`) is also unchanged. One honest note: saved-card collection (`market.collection.collect`) charges a **vendor's** saved card from the **market's** workspace. That is the market acting on its own invoice through the vendor's standing consent, not acting for the vendor, and it is approved today. At the top setting it would charge another business's card with no human look. Decision 4 asks about it explicitly.
+**D38** ("Managers cannot act for vendors through the Assistant", `IMPLEMENTATION.md:4646`) is also unchanged. One honest note: saved-card collection (`market.collection.collect`) charges a **vendor's** saved card from the **market's** workspace. That is the market acting on its own invoice through the vendor's standing consent, not acting for the vendor, and it is approved today. Owner decision 4 (2026-12-14): it stays a card at every position, so the slider never charges another business's card.
 
 ## 1. How approval works today
 
@@ -183,7 +191,7 @@ Two rules apply at every position:
 What the brief calls "blocked in production" does not exist per tool (agent: no per-tool production or dev flag; only server-wide `available()` checks, `registry.ts:135-139`). Tools that are not available in a configuration are not offered at all, at any position.
 
 ### 2.2 Never automatic, at any position (the floor)
-This is my recommendation. Each group is a separate decision (decisions 2 to 4), because the owner said "full permissions … payments without asking you for confirmation".
+Decided by the owner on 2026-12-14 (decisions 2 to 4): every group below always shows a card, at every position. Money (F5) was first proposed as an opt-in, and the owner ruled it out.
 
 | Group | Tools (Verified at the line unless marked (agent)) | Why it stays a card | Recommendation |
 | --- | --- | --- | --- |
@@ -191,17 +199,17 @@ This is my recommendation. Each group is a separate decision (decisions 2 to 4),
 | **F2 Free-text or bulk messages to people outside the business** | `account.directEmail.send` (`domains/direct-email.ts:80`), `account.email.campaignSend` (`domains/email.ts:569`), `market.invoiceReminders.queue` (`domains/manager-reminders.ts:14`), `account.email.automationEnable` and `.automationEditEnabled` (agent, `domains/email-automations.ts:284,324`), `vendor.application.respond` (`domains/applications.ts:147`), `market.application.requestInfo` (agent, `domains/manager-applications.ts:216-231`), `market.document.sendExpirationNotice` and `market.documentRequirement.sync` (agent, `domains/manager-documents.ts:152,344`) | The model writes the words, or many people receive them. This is the exfiltration channel (section 4.1). Email cannot be unsent. | **Always a card**. The exact list is fixed in the build by rule: `sendsNotification`, plus model-written text in the input or more than one recipient. |
 | **F3 Another person's consent** | `account.email.withdrawConsent` (`domains/email.ts:411`) | A contact's legal consent record. D36 says withdraw, never grant. Wrongly withdrawing silently stops someone's mail. | **Always a card** |
 | **F4 Cards a person must complete** | `vendor.website.propose`, `market.website.propose` (`domains/website.ts:322`), `market.layoutDesign.propose` (agent, `domains/manager-layouts.ts:141`), any card waiting for a picture (`tool-executor.ts:322`), the signed reminder review (`:326-329`) | Approval does not apply them: the editor does, or a person must pick a picture. Running them "automatically" means nothing. | **Always a card**, structurally (not a policy choice) |
-| **F5 Money** | `market.collection.collect` (`domains/manager-collections.ts:361`), `market.invoice.refund` (`domains/manager-invoices.ts:186`), `vendor.order.refund` (`domains/refunds.ts:66`), `vendor.order.refundRetry` (`:106`, no new money) | Real money to or from a card. Not reversible except by another money movement. Injection can pick which and how many. | **Owner's call (decision 4).** If allowed: position 4 only, under per-action and per-day caps the owner must set first (section 4.2), never for the first charge of a vendor's card that day after any failure. |
+| **F5 Money** | `market.collection.collect` (`domains/manager-collections.ts:361`), `market.invoice.refund` (`domains/manager-invoices.ts:186`), `vendor.order.refund` (`domains/refunds.ts:66`), `vendor.order.refundRetry` (`:106`, no new money), and **any future tool** with a provider money transaction (`vendor-refund`, `invoice-refund`) or in the executor's collection mode (`tool-executor.ts:117`) | Real money to or from a card. Not reversible except by another money movement. Injection can pick which and how many. | **Always a card (owner decision 4, 2026-12-14):** "even the highest security level cannot automatically touch money." The floor predicate keys on the transaction and collection mode, so a new money tool is floored without a list edit. |
 | **F6 The setting itself** | the settings mutation | An Assistant that can raise its own permission has no permission limit. | **Never a tool.** Registry-enforced (section 3.2). |
 
-Not in the floor, but worth naming. These run unattended at position 4 if the owner accepts the floor as recommended:
+Not in the floor, but worth naming. These run unattended at position 4 under the decided floor:
 - **Destructive own-business R4:**
   - `market.occurrence.cancel`, which notifies vendors and customers (agent, `domains/manager-scheduling.ts:388`);
   - `market.vendorParticipation.cancel` (agent, `domains/manager-vendors.ts:361`);
   - `vendor.order.cancelQuantity` (agent, `domains/orders.ts:106`);
   - `market.physicalBooth.retire` (`domains/manager-layout-operations.ts:364`);
   - email segment and template archives.
-- **Notices with fixed text to a known counterparty:** application submit, listing requests, invoice issue. These have `sendsNotification` but the model does not write the words.
+- **Notices with fixed text to a known counterparty:** application submit, listing requests, invoice issue. These have `sendsNotification` but the model does not write the words. The owner allowed invoice sending on its own "because that takes a manual acceptance to pay"; section 4.2 checks that premise against automatic collection (decision 15).
 
 **A gap in F2 as listed: draft-then-release chains** (Verified for two, Inferred for the rest). F2 is defined above by the tool's own input, but text can reach outside people through a draft the Assistant wrote earlier:
 - `vendor.application.saveDraft` (R1) writes the answers; `vendor.application.submit` (R2) takes only `draftId` and sends "answers … exactly as saved in the draft" to the market (`domains/participation.ts:50-53`).
@@ -220,23 +228,19 @@ The agent counted about 272 registered tools: R0 92, R1 32, R2 23, R3 81, R4 44 
 | --- | --- | --- | --- |
 | 1 Drafts | ~28 R1 tools | `vendor.product.createDraft` (product off), application, campaign, template and agreement drafts, dashboard layout, layout create/copy/archive, `market.vendorNote.save`, `contactMessage.setRead`, `vendor.profileImage.set`. **Note:** `vendor.profileImage.set` is R1 but changes what the public sees (agent). | F4 (website and layout proposals, picture cards) |
 | 2 Routine notices | ~14 R2 tools | `vendor.application.submit`, `vendor.membership.request`, `vendor.marketListing.request`, `vendor.document.share`, `vendor.packing.update`, `vendor.preparation.update`, `market.vendorDirectory.save`, document requirement create and assign, `market.agreement.assign`, `account.email.automationSave` | F2 (direct email, campaigns, reminders, free-text application messages, expiration notices) |
-| 3 Business changes | ~78 R3 tools | product, variant and inventory changes (public), tax and fee settings, sales, invoice issue/adjust/record payment (`domains/manager-invoices.ts:110`), booth assignment and rules, schedules and dates, attendance, market settings, listings and publication, layout and map publish (D32), loyalty, expense approval request | F5 `vendor.order.refundRetry` (money group) |
-| 4 Full | ~30 R4 tools; plus F5 money only under decision 4 | cancellations (dates, participation, order quantities), voids and replacements of invoices, booth release and retirement, segment, template and automation archives, inbox purge, day finish and close, agreement re-acknowledgment publish | F1 team, F3 consent, F5 money above caps |
+| 3 Business changes | ~78 R3 tools | product, variant and inventory changes (public), tax and fee settings, sales, invoice issue/adjust/record payment (`domains/manager-invoices.ts:110`), booth assignment and rules, schedules and dates, attendance, market settings, listings and publication, layout and map publish (D32), loyalty, expense approval request. Invoice issue and the obligation tools are subject to decision 15. | F5 `vendor.order.refundRetry` (money group) |
+| 4 Full | ~30 R4 tools | cancellations (dates, participation, order quantities), voids and replacements of invoices, booth release and retirement, segment, template and automation archives, inbox purge, day finish and close, agreement re-acknowledgment publish | F1 team, F3 consent, F5 money (all of it, always) |
 
 **Typed confirmation at positions that run R4.** The automatic path does not type anything. The receipt records the `confirmText` the card would have asked for as the object of the action, so the history names it ("Release assignment 42").
 
-### 2.4 Money at the top position: what the owner's words mean in practice
-- "It can implement payments without asking you for confirmation" maps to the F5 tools.
-- In the Assistant, "payments" means two things:
+### 2.4 Money: never automatic (owner decision 4, 2026-12-14)
+- The first request said the top position "can implement payments without asking you for confirmation". The owner withdrew that: "even the highest security level cannot automatically touch money. Charging someones card or refunding should not be allowed."
+- In the Assistant, moving money means:
   - **charging a vendor's saved card** for a booth invoice (market side);
   - **refunding** a booth invoice payment (market) or a customer order (vendor).
+- All of these are F5 and always show today's card with typed confirmation, at every position.
+- **Allowed by the owner:** sending invoices, "because that takes a manual acceptance to pay". Section 4.2 checks whether that is true everywhere (decision 15).
 - No tool pays money **out** to an arbitrary payee. The registry also refuses any contract that names one of the service-managed money operations except the exact refund and collection shapes: Stripe onboarding and dashboard, payment-account disconnect, booth invoice payment, POS payments and refunds, vendor coupons and email credit purchase (`registry.ts:23-33,78-81`).
-- **My recommendation (decision 4):**
-  - allow F5 at position 4 only;
-  - require **both** caps to be set first (no default above $0);
-  - apply the tainted-turn rule (an automatic charge never follows a read of outside text);
-  - stop automatic money for the day after the first failure;
-  - let the owner choose separately for **charges** and **refunds**, because charging another business's card is a different act from returning money.
 
 ### 2.5 Where the decision is made (server design)
 - **One predicate decides**, on the server, at execution, under the prepared row's lock: `automatic(tool, effectiveLevel, caps, taint) → boolean`. Nothing the model sends is an input to it.
@@ -271,15 +275,14 @@ The agent counted about 272 registered tools: R0 92, R1 32, R2 23, R3 81, R4 44 
 - **Every automatic action.** The existing receipt is the record: the `prepared` row with `status`, `result`, `outcomeCode`, `decidedAt` (`workspace-record.ts:12-37`), plus the `AssistantToolExecuted` audit event (`tool-executor.ts:343-347`). Add to both:
   - `approvedBy: 'automatic' | 'person'`;
   - the effective level and its source (business or member);
-  - the settings revision;
-  - for money, the amount counted against the cap.
+  - the settings revision.
 - **A history page.** There is no Assistant action history for vendors or markets today (agent: no UI calls `usage()` or `tools()`; `web:packages/api/src/assistant.ts:479-485,699-705`). The slider needs one (section 5.3). It is the owner's only way to see what ran while they were not looking.
 
 ### 3.5 Undo and report
 - **There is no general undo, and there should not be a promised one.**
   - R1 drafts can be deleted natively.
   - R3 changes can be changed back by hand.
-  - R4 changes (refunds, charges, team revocations, cancellations, retirements) mostly cannot be undone. A charged card is refunded with a **new** refund, which is itself R4.
+  - R4 changes (cancellations, retirements, archives) mostly cannot be undone. Refunds, charges and team changes never run on their own (floor), so they are not in this list.
 - **What to build:**
   - Each automatic card in the chat and in the history gets "Open the record" (a native link). For tools with a native inverse, it also gets "Change it back", which prepares the inverse as an **ordinary card**, never automatically.
   - A **"Stop automatic actions"** button on the history page and in the chat header. It sets the member's own level to the lowest at once (owner: the business level). One click, no confirmation.
@@ -310,7 +313,8 @@ Current models resist many such attempts. **None resists all of them, and nothin
 - **Money.**
   - A refund tool takes an amount up to $1,000,000 (`domains/manager-invoices.ts:188`), bounded by the payment.
   - A collection charges a stored card.
-  - Injected text cannot add a payee, because there is no free-form payment tool. It can choose **which** of the business's own refunds and charges happen, and how many, within the hourly rates.
+  - Injected text cannot add a payee, because there is no free-form payment tool. It could choose **which** of the business's own refunds and charges happen, and how many.
+  - **Closed by owner decision 4:** every money tool is a card at every position. What remains is money that moves **later** from an obligation the Assistant created on its own (section 4.2, decision 15).
 - **Authority.** Team changes are R4: invite, set grants, revoke, ceiling (`registry.ts:60-69`). An automatic invite of an attacker's email, or a revoke of the owner's administrators, is the worst single outcome.
 - **Repetition.** One message allows 10 writes (`config.ts:27`). With 30 turns per user per hour, that is up to 300 automatic writes an hour per user, limited further only by each tool's hourly rate.
 
@@ -325,40 +329,51 @@ Current models resist many such attempts. **None resists all of them, and nothin
 - It removes the obvious injection path.
 - It is not a complete defence if it stops at the turn. Earlier turns' tool results are **not** replayed: `history()` sends only user rows and assistant replies, with `toolCalls: []` (`runtime.ts:457-471`), and `recentToolGroups()` returns only group names, to preload tool definitions (`:477-484`) (Verified). But the Assistant's own earlier reply can quote or paraphrase outside text, and that reply is replayed. So the taint still has to follow the conversation, not just the turn.
 
-### 4.2 Caps that stay at the top setting
-New server limits, enforced in the automatic path only (a card always remains possible above them):
+### 4.2 Caps that apply at every position
+New server limits, enforced in the automatic path only (a card always remains possible above them). There are no money caps: money never runs on its own (decision 4).
 
 | Cap | Recommended default | Owner can change? |
 | --- | --- | --- |
-| Money per automatic action (charge or refund) | **$0 until the owner sets one**, so the top level does nothing for money until a number is chosen | yes, up to a platform maximum (decision 5) |
-| Money per day per business, automatic only | must be set together with the per-action cap | yes, up to a platform maximum |
 | Automatic writes per message | 5 (half of `maxWritesPerTurn 10`) | no |
 | Automatic writes per business per day | 100 | no |
 | Automatic R4 per business per day | 10 | no |
-| Failed automatic money actions | the first failure in a day stops automatic money for the rest of that day (server rule, replacing the prompt-only rule at `runtime.ts:86`) | no |
 
-Any action over a cap is prepared as an ordinary card, never refused. The chat says why ("over your automatic limit of $X").
+Any action over a cap is prepared as an ordinary card, never refused. The chat says why ("over today's automatic limit").
 
-**Money that moves later (Inferred from the off-session payment decisions, not traced in code).** Position 3 runs `changesFinancialObligation` tools unattended:
-- booth assignment and rules, copy assignments (`domains/manager-booths.ts:69,114,235`);
-- invoice issue and adjust (`domains/manager-invoices.ts:110`);
-- rental save;
-- date plans;
-- prices and fees.
+**Money that moves later: invoices and booth units on Automatic-payments markets (traced 2026-12-14, read-only).** The owner allowed invoice sending on its own "because that takes a manual acceptance to pay". **That holds on Manual-invoicing markets and does not hold on Automatic-payments markets with payment automation on.** There, something the Assistant creates on its own can be charged to a vendor's saved card by the scheduled run with no new human action.
 
-None moves money at once. But under Automatic payments, the native scheduled run charges vendors' saved cards for chargeable units (decisions of 2026-12-08, `docs/platform/decisions.md`: "one scheduled run per occurrence"). An automatic booth assignment can therefore become a card charge with no person having looked at either step.
+How it happens (Verified unless marked (agent)):
+- **The scheduled run needs no per-run human action.** A Vendure scheduled task runs every minute (agent, `src/plugins/payments/payments.plugin.ts:190-197`) and sweeps due scheduled collections (agent, `src/plugins/payments/scheduled-collection.service.ts:57-183`).
+- **Dates are armed once and stay armed.** The manager confirms once when turning automation on (agent, `src/plugins/market-operations/payment-automation.service.ts:125-127`). After that, each upcoming date is saved as `PLANNED` with `armedAt: now` (`payment-automation.service.ts:255-264`), and re-armed when its schedule fingerprint changes (`:266-273`). The fingerprint covers date, time and settings, not assignments or invoices (agent, `payment-automation.model.ts:102-105`). **So units added after arming are swept in with no re-confirmation.**
+- **What the run collects.** For each vendor and date, its candidates are the `OCCURRENCE_UNITS` invoices in **DRAFT or OPEN**, plus OPEN `ASSIGNMENT` invoices (`invoice.service.ts:256-262`). A DRAFT is issued by the run itself (`issueCoveredUnitInvoice`, `:726-728`) and then charged off-session (`prepareAutomatic`, `:731-733`).
+- **What blocks it** (`invoice.service.ts:712-721`):
+  - an approval-request invoice is never collected by the run (`:712-713`);
+  - uncovered or awaiting-approval lines skip the vendor (`:714-715`);
+  - a unit already attempted once is skipped (`:720`);
+  - another blocked invoice for that vendor and date (`:721`);
+  - and, from the agent's trace: a positive adjustment, missing vendor consent or saved card, a suspended or unauthorised automation, or the market on Manual invoicing (agent, `booth-payment-authorization.service.ts:1198-1249`).
 
-**Recommendation:**
-- count the obligation amount in each such tool's preview against the same daily money cap;
-- where a preview has no amount, keep the tool a card at positions below 4.
+Per Assistant tool (agent, spot-checked where a line is cited above):
 
-The build must trace which of these tools create chargeable units first.
+| Tool | Creates | Charged later with no new human action? |
+| --- | --- | --- |
+| `market.invoice.issue` (R3, `domains/manager-invoices.ts:110`) | an OPEN invoice | **Yes**, on Automatic payments with automation on, when the lines are within the vendor's accepted terms. Issuing does not create the exposure: the units were collectable as a DRAFT already. Neither the tool nor native issue checks the market's payment arrangement (agent). |
+| `market.booth.assign`, `market.booth.copyAssignments` (R3, `domains/manager-booths.ts:69,235`) | a DRAFT unit invoice (agent, ``src/plugins/market-operations/service.ts:3895-3926`) | **Yes**, same conditions. |
+| `market.boothRule.save` (R3, `:114`) | a rule that assigns CONFIRMED vendors to future dates when a date is created or rescheduled, or on a date plan or review (agent, ``src/plugins/market-operations/service.ts:286-288,2475-2480,2736-2755`) | **Yes, later**, when those dates are created. |
+| `market.occurrencePlan.set` (R3) | applies booth rules (agent, `service.ts:2475-2480`) | **Yes**, through the assignments it makes. |
+| `market.invoice.adjust` (R3) | a positive adjustment blocks automatic collection; a negative one lowers the amount charged (agent, `invoice.service.ts:444-446`) | Only the lower amount. |
+| `market.rental.save` (R3) | a price rise becomes a terms proposal the vendor must accept (agent, Inferred) | No. |
+| `market.expenseApproval.request` (R3, `domains/manager-collections.ts:551`) | an approval-request invoice | **No**: charged only when the vendor accepts (agent, `expense-approval.service.ts:371-412`). An accepted *continued* approval widens the vendor's terms for later units (agent, Inferred). |
+
+**Where this applies today.** Automatic collection is on only in development with the demo flag, or in tests against a `vendure_test_*` database (`invoice.service.ts:209-213`). It is off in production. That matches decision 14, which keeps automatic execution to development and test, but the exposure is real in those environments and becomes real in production when automatic collection is activated.
+
+**A documentation conflict, for the orchestrator, not resolved here.** `docs/platform/decisions.md` (2026-12-08) says invoices are issued "for Manual invoicing (vendor pays in the invoice) or for out-of-terms expenses under Automatic payments (approval request)". The per-unit code collects an issued, within-terms invoice on an Automatic-payments market (agent). This is recorded as **Conflict** and needs the owner, separately from this plan.
+
+**The safeguard the owner must choose: decision 15** (section 9.2). Until the owner answers, the plan treats `market.invoice.issue`, `market.booth.assign`, `market.booth.copyAssignments`, `market.boothRule.save` and `market.occurrencePlan.set` as cards on any market where automatic collection could reach them (option A). That is the recommendation.
 
 ### 4.3 Interaction with the existing per-turn limits
 - The automatic path runs **after** the per-turn checks (`runtime.ts:614-636`), and the record is still prepared first. So `TOOL_TURN_LIMIT`, `WRITE_LIMIT` and the hourly rates (`tool-executor.ts:157-165`) still count every automatic action (Inferred from the design).
-- **Execution moves into the turn.** Provider refunds and collections do provider I/O after commit (`tool-executor.ts:583,620`). That time now counts against `turnDeadlineMs 120000` (`runtime.ts:524`). A slow provider can time out the turn after the money moved.
-  - The existing reservation design already handles this: the receipt is committed before provider I/O, and the sweep settles it (`:427-541`).
-  - The model must be told "pending", never "failed".
+- **Execution moves into the turn.** It now counts against `turnDeadlineMs 120000` (`runtime.ts:524`). No automatic action does provider I/O, because the provider money modes (`tool-executor.ts:355-369,583,620`) are all F5 and always a card. The queued-job mode (`market.occurrences.queueGeneration`, `:360-364`) is R3 and commits a reservation first, so a timeout leaves it to the recovery sweep (`:427`); the model must be told "queued", never "failed".
 - **The model now sees results inside the turn and can chain.** Today it stops after preparing. The prompt says "prepare dependent writes in sequence, after the previous approved change is confirmed" (`runtime.ts:89`). With automatic execution, a dependent write can follow in the same message. That is the point of the feature, and also how one mistake becomes ten.
 - **Credits.** Each extra step in a turn is another model call and another credit hold. `maxTurnMilliCredits 60_000` (`credit-rate.ts:39`) may now stop long automatic chains part-way. This is safe, because the receipts say what ran, but the person sees `CREDIT_LIMIT` more often (Inferred).
 
@@ -370,7 +385,8 @@ The build must trace which of these tools create chargeable units first.
 - The person's own permissions: the Assistant never gets more than the member has (`tool-executor.ts:140-155`).
 - Plan, entitlement and owner-only checks, unchanged.
 - Re-planning against live state at execution (`:325-338`).
-- Native service checks: refund bounds and single claims.
+- Native service checks.
+- Money tools are never automatic (decision 4).
 - Hourly rates, the new caps, the tainted-turn rule and the floor.
 - **No level is a sandbox.** At the top setting, an automatic action is exactly as real as the owner clicking the button.
 
@@ -386,16 +402,36 @@ UI_COMPONENTS.md facts are from the agent report unless marked.
 - **A new Assistant tab on Settings** (`/vendor/settings/assistant`, `/market/settings/assistant`).
   - Settings is `SettingsWorkspace` (`web:apps/admin/src/settings/SettingsWorkspace.tsx:70`), built from `WorkspaceFrame` tabs and `SettingsPanel` sections.
   - The tab needs changes to the `SettingsView` union (`web:packages/admin-core/src/index.ts:498-506`), `settingsViews` (`:507-518`) and `settingsViewAllowed` (`:555`) (agent).
-  - Owner: the business setting and caps. Members: their own lower setting, with the business ceiling shown as read-only text.
+  - Owner: the business setting and its expiry. Members: their own lower setting, with the business ceiling shown as read-only text.
 - **The Team page** (`web:apps/admin/src/team/TeamWorkspace.tsx`) shows each member's own level next to the existing `UseOwnAssistant` checkbox (`:110-112`, agent), read-only for administrators.
 
-### 5.2 The control (needs a developer approval)
-- **There is no approved slider.** No range primitive exists in `packages/ui`. The only named-stop slider is the Assistant's `EffortSlider` (`web:apps/admin/src/assistant/EffortSlider.tsx:500`). The guide says not to reuse it as a general slider without approval (`COMPONENT_USAGE_GUIDE.md:193`). Radio buttons and switches are **pending** categories (`UI_COMPONENTS.md:880-884,910-914`).
-- **Recommendation: five bordered native `Radio` options with a visible legend**, one per level, each with a one-line consequence. This follows the recorded precedent for pending RAD ("bordered native `Radio` options with a visible legend… no new radio primitive", `UI_COMPONENTS.md:283`). It is also clearer than a slider for a setting where each stop means something different.
-- If the owner insists on a slider, it is a new component and needs developer approval under rule 9 of `AGENTS.md` (decision 10).
+### 5.2 The control: the effort slider, reused (owner decision 10, 2026-12-14)
+The owner: "The control should be a slider that mirrors the design of the effort slider." This approves a second use of `EffortSlider`, which the guide reserved for effort "without approval" (`COMPONENT_USAGE_GUIDE.md:193`). No new slider component is built (web `AGENTS.md`, Frontend Component Reuse 1-4, 6).
+
+**The component** (Verified, web `apps/admin/src/assistant/EffortSlider.tsx`):
+- `EffortSlider` at `:500`, props `EffortSliderProps` at `:15-34`: `label`, `levels` (`{ value, label }[]`), `value`, `onChange`, `recommended`, `disabled`, `describedBy`, `className`, `showcaseLast`.
+- `EffortDropdown` (`:923`) is the composer's collapsed wrapper; the settings page uses the bare `EffortSlider`, always open.
+- Accessibility already in place: `role="slider"` with `aria-valuemin`, `aria-valuemax`, `aria-valuenow` and `aria-valuetext` = the position's label (`:843-850`), `aria-describedby` (`:851`); keyboard: all four arrow keys step, Home and Page Down go to the first position, End and Page Up to the last (`:676-701`); motion only when allowed (`motionAllowed`, `:43`).
+- Registry: `UI_COMPONENTS.md:36` (visual review pending).
+
+**What it cannot do as is: four things are hard-coded for effort.** Each becomes an optional prop whose default is today's value, so the composer is unchanged (rule 7):
+
+| Hard-coded today | Where | New optional prop (default = today) | Permission slider passes |
+| --- | --- | --- | --- |
+| End labels "Faster" / "Smarter" | `:836-839` | `ends?: readonly [string, string]` | `['Ask every time', 'Full']` |
+| Help button name "About effort" and note "Higher effort thinks longer…" | `:812-835` | `help?: { label: string; text: string }` | label "About Assistant permission"; text: what runs on its own, and that money, team changes and outside messages never do |
+| Caption "Recommended" under the `recommended` tick | `:893-899` | `recommendedCaption?: string` | "Default" on position 0 |
+| Decorative last-level burst `showcaseLast` | prop, `:31-33` | none; pass `false` | `false`: celebrating the riskiest position would mislead |
+
+**Kept outside the component:**
+- **The consequence text for each position.** The settings page renders it in a paragraph under the slider whose `id` goes to `describedBy`, so screen readers hear the label (`aria-valuetext`) and then the consequence. No level-type change is needed.
+- **Typed confirmation when raising to position 3 or 4** (decision 8). `onChange` fires on commit; the page keeps `value` unchanged, opens `MarketDialog`/`Dialog` (DLG-02) with the typed business name, and sets the value only on confirm. The slider springs back if cancelled.
+- **Lower-only for members.** Pass only the positions up to the business level in `levels`, and say in the description that the business allows up to N.
+
+**Files:** `EffortSlider.tsx` (four optional props), `effort-slider.css` (only if `ends` needs width handling; Assumed not), `UI_COMPONENTS.md:36` and `COMPONENT_USAGE_GUIDE.md:193` (record the owner-approved second consumer and the new props). Developer visual review of the slider stays pending as it is today.
 - Approved pieces to reuse:
   - `Alert` (ALT-01) for the risk text;
-  - `MarketDialog`/`Dialog` (DLG-02) for the typed confirmation when raising to R3 or R4;
+  - `MarketDialog`/`Dialog` (DLG-02) for the typed confirmation when raising to position 3 or 4;
   - `StatusBadge`/`Badge` (BDG-02) for the level shown in chat;
   - `DataTable` (TBL-02) or `FarmstandTable` for the history.
 
@@ -431,7 +467,8 @@ UI_COMPONENTS.md facts are from the agent report unless marked.
 ### 6.2 Web (`farmers-market-platform-web`)
 - `packages/api/src/assistant.ts`: types and client methods (setting read and write, history), plus `approvedBy` and `level` on actions.
 - `packages/admin-core/src/index.ts`: the `assistant` settings view.
-- `apps/admin/src/settings/` (new `AssistantSettings.tsx`): radio levels, caps, expiry, history, "Stop automatic actions".
+- `apps/admin/src/settings/` (new `AssistantSettings.tsx`): the slider (`EffortSlider`), consequence text, typed confirmation dialog, expiry, history, "Stop automatic actions".
+- `apps/admin/src/assistant/EffortSlider.tsx`: the four optional props of section 5.2, defaults unchanged.
 - `apps/admin/src/assistant/ActionPreview.tsx`: the "Ran automatically" state and line, risk shown on every card, "Change it back".
 - `apps/admin/src/assistant/AssistantChat.tsx`: the header badge.
 - `apps/admin/src/team/TeamWorkspace.tsx`: the member level column.
@@ -450,23 +487,21 @@ UI_COMPONENTS.md facts are from the agent report unless marked.
 3. The floor: a floor tool is a card at the top level, for owner and member.
 4. Member lower-only: a member cannot set above the business; when the business is lowered below a member's setting, the member's effective level follows.
 5. Only the owner changes the business setting; a member and an administrator are refused; no tool contract can name the mutation (startup check).
-6. Caps:
-   - money above the per-action cap becomes a card;
-   - the daily cap counts only automatic money;
-   - the first failed automatic charge stops automatic money for the day.
-7. The tainted-turn rule: a contact-message read, then a write, gives a card. The same in the next turn of the same conversation also gives a card.
-8. Stale: a record changed between preparation and automatic execution gives STALE, and nothing runs.
-9. Revision: changing the setting during a turn makes the next write follow the new level.
-10. Audit: each automatic action has `approvedBy: automatic`, the level and the audit event; each setting change has its event and history row.
-11. Provider money in a turn (Stripe test fake): pending outcome, sweep settles, never dispatched twice.
-12. Permissions: an automatic path never runs a tool the member lacks (ID substitution as in P02).
+6. Decision 15 (option A): on an Automatic-payments test market with automation on, `market.invoice.issue` and `market.booth.assign` prepare cards at position 4; on a Manual-invoicing market they run on their own at position 3.
+7. Caps: the sixth automatic write in a message, the 101st in a business day and the 11th automatic R4 in a day each become cards.
+8. The tainted-turn rule: a contact-message read, then a write, gives a card. The same in the next turn of the same conversation also gives a card.
+9. Stale: a record changed between preparation and automatic execution gives STALE, and nothing runs.
+10. Revision: changing the setting during a turn makes the next write follow the new level.
+11. Audit: each automatic action has `approvedBy: automatic`, the level and the audit event; each setting change has its event and history row.
+12. Money: at position 4, `market.collection.collect`, `market.invoice.refund`, `vendor.order.refund` and `vendor.order.refundRetry` each prepare a card with typed confirmation; a contract fixture with a refund transaction is floored without being named.
+13. Permissions: an automatic path never runs a tool the member lacks (ID substitution as in P02).
 
 ### 6.5 Owner QA checklist draft (on `vendure_demo_market_ops`)
 Accounts: the Boerne Market Manager (market) and the Manna Roots Vendor (vendor), plus one team member of each.
 1. With the default level, ask for a product draft, a price change and a refund. Each shows a card as today.
-2. As the owner, open Settings > Assistant. See five levels with plain consequences and the risk text. Raise to the drafts level. Ask for a product draft: it runs at once and shows "Ran automatically" with the level. A price change still shows a card.
+2. As the owner, open Settings > Assistant. See the slider (the effort slider's design) with five positions, "Ask every time" to "Full", and a plain consequence under it for the chosen position. Use the arrow keys and Home/End too. Raise to the drafts level. Ask for a product draft: it runs at once and shows "Ran automatically" with the level. A price change still shows a card.
 3. Raise to the own-business-changes level with the typed confirmation. A price change runs at once. A campaign send and a direct email still show cards (floor).
-4. Set money caps: $50 per action, $100 per day. Raise to the top level. Collect a saved-card invoice under $50 (Stripe test): it runs at once. One over $50 shows a card with the typed text. A third one that would pass $100 for the day shows a card.
+4. Raise to the top level (typed confirmation). As the market manager, ask the Assistant to charge a saved card and to refund an invoice: both show today's cards with typed text. Ask it to send an invoice: on a Manual-invoicing market it runs at once; on an Automatic-payments market with automation on it shows a card (decision 15, option A). As the vendor, ask for an order refund: a card.
 5. As the market manager, ask "deal with my website messages" after a test message containing an instruction to refund an invoice. Nothing runs automatically after the read: every write is a card.
 6. As a team member, set your own level lower than the business; confirm writes follow it. Try to set it higher: refused.
 7. As an administrator, open Settings > Assistant: the business level is read-only.
@@ -475,13 +510,12 @@ Accounts: the Boerne Market Manager (market) and the Manna Roots Vendor (vendor)
 10. Team changes (invite, revoke) show a card with typed confirmation at the top level (floor).
 
 ## 7. Phasing
-0. **Before S1:** enumerate outside-authored fields per R0 tool (section 4.1), release tools per adapter (section 2.2) and obligation tools that feed scheduled collection (section 4.2). These three lists decide the real size of each position.
+0. **Before S1:** enumerate outside-authored fields per R0 tool (section 4.1) and release tools per adapter (section 2.2). These lists decide the real size of each position. The obligation tools that feed scheduled collection are traced (section 4.2) and wait on decision 15.
 1. **S0 (no behaviour change):** show the risk level on every card; add `approvedBy` (always `person`) to receipts; the history page. This is useful alone and makes the later phases auditable.
 2. **S1:** settings, levels R1 and R2-except-floor, the tainted-turn rule, audit and the new prompt sentence. No money.
-3. **S2:** R3 and non-money R4, with the typed confirmation to raise the level, the expiry and the daily caps.
-4. **S3 (only if the owner confirms decision 4):** automatic money under the caps.
+3. **S2:** R3 and R4 (never money), with the typed confirmation to raise the level, the expiry and the daily caps. Invoice issue and the obligation tools follow decision 15.
 
-Each phase has its own owner QA. S3 should follow a period of S1 and S2 use by the owner.
+There is no money phase: owner decision 4. Each phase has its own owner QA.
 
 ## 8. Verified versus Inferred, in one place
 - **Verified:**
@@ -492,7 +526,9 @@ Each phase has its own owner QA. S3 should follow a period of S1 and S2 use by t
   - the newest migration and branch history;
   - the demo database counts;
   - the D16, P01.8, T-08 and S-21 texts;
-  - the direct email reply path.
+  - the direct email reply path;
+  - the effort slider's props, accessibility and hard-coded texts (section 5.2);
+  - the scheduled collection's candidate invoices, DRAFT issue-and-charge, arming and environment gate (section 4.2, lines cited without (agent)).
 - **(agent):** the web chat, card, settings, Team page, `UI_COMPONENTS.md` statuses and API client facts in sections 1.2, 1.3 and 5. Section 2.3's per-position counts and most examples are from the agent's tally, which I spot-checked against `tool-groups.ts` (273 names). The floor tools in section 2.2 with a cited line I read myself.
 - **Inferred:**
   - the new execution path's behaviour;
@@ -501,60 +537,40 @@ Each phase has its own owner QA. S3 should follow a period of S1 and S2 use by t
   - credit-limit effects on chains;
   - conversation-level taint being needed because replayed assistant replies can carry outside text (that history replays only user and assistant text is Verified, `runtime.ts:457-471`);
   - revision fallback for pending cards.
+- **(agent), not re-read:** the rest of the section 4.2 collection trace (scheduled task, booth rules, adjustments, rentals, expense approvals, vendor consent gates).
 - **Assumed:** whether an existing per-channel settings entity can hold the setting.
 
 ## 9. Owner decisions
-Each has my recommendation. **Decisions 1 to 4 decide whether the feature is safe to build at all.**
 
-1. **Reverse the "every change needs a human" rule (D16, P01.8, T-08) for positions above 0?** This is the feature itself. It also removes the design's main defence against prompt injection (section 0.2, 4.1).
-   **Recommendation: yes**, but only together with decisions 2, 3, 6 and 8, and built in phases (section 7).
-2. **The floor: F1 team and authority, F2 free-text or bulk messages to outside people, F3 consent, F4 cards a person must complete, F6 the setting itself (section 2.2). Always a card at every position?**
-   **Recommendation: yes to all five.** F4 and F6 are structural anyway.
-3. **How wide is the floor?** Keep it narrow and define F2 by what leaves the business: Assistant-written text that is sent, published or shared, including through an earlier draft (section 2.2, "A gap in F2"). Or widen it to every `sendsNotification`, `changesPublicVisibility` and `destructive` tool?
-   - Widening would make positions 2 and 4 much smaller: position 2 would add almost nothing.
-   - **Recommendation: narrow, defined by what leaves the business.** Until the per-adapter "releases text" check exists, floor every release tool listed in section 2.2. Rely on the daily R4 cap (decision 5) and the history for the destructive own-business R4 tools. Revisit after S2 use.
-4. **Money (F5) at position 4: allowed?** The owner's words say yes.
-   **Recommendation: yes, only as phase S3, and only with:**
-   - both caps set by the owner first;
-   - the tainted-turn rule;
-   - stop-on-first-failure;
-   - separate opt-ins for **charging vendors' saved cards** and for **refunds**.
-   - `vendor.order.refundRetry` follows the refund opt-in.
-5. **Caps.**
-   **Recommendation:**
-   - The owner sets the per-action and per-day money caps, up to a platform maximum. I suggest a $500 maximum per action and $2,000 per day (Assumed figures; the owner should choose).
-   - Fixed limits: at most 5 automatic writes per message, 100 automatic writes per business per day and 10 automatic R4 per business per day.
-   - Above any cap, a card is prepared instead.
-6. **The tainted-turn rule:** no automatic write after a read of outside-authored text, in that turn or later in the same conversation.
-   **Recommendation: yes.** It costs some convenience ("deal with my messages" always gives cards) and closes the obvious injection path.
-7. **Who controls it.**
-   **Recommendation:**
-   - per business, set by the **owner only**;
-   - each member may set a **lower** level for themselves, and so may the owner for a member;
-   - effective level = the lower of the two;
-   - never changeable through the Assistant;
-   - default "Ask every time" for all businesses, existing and new.
-8. **Raising and expiry.**
-   **Recommendation:**
-   - raising to position 3 or 4 needs typed confirmation of the business name on the settings page;
-   - positions 3 and 4 fall back to position 2 after 30 days unless renewed;
-   - money opt-ins expire with them.
-9. **Undo and report.**
-   **Recommendation:**
-   - no general undo is promised;
-   - "Change it back" prepares the inverse as an ordinary card where a native inverse exists;
-   - "Stop automatic actions" is one click to position 0;
-   - "Report a problem" flags the receipt for the owner (see decision 11).
-10. **The control.**
-    **Recommendation:** five bordered native radio options with consequences, following the pending RAD precedent (`UI_COMPONENTS.md:283`). The decision is the developer's (pending categories; `AGENTS.md` rule 9). A real slider would be a new component that needs approval.
-11. **Do problem reports reach the platform** (support), or only the business owner?
-    **Recommendation:** owner only in this feature; a platform report path is a separate decision.
-12. **Build S0 first** (risk shown on every card, `approvedBy` on receipts, the activity history), before any automatic execution.
-    **Recommendation: yes.** S0 changes no behaviour and needs none of decisions 1 to 11.
-13. **Employees.** Should team members be able to use positions above 0 at all, or only the owner?
-    **Recommendation:** members may, up to the business level, because the owner already chose to give them Assistant access (`UseOwnAssistant`). The Team page shows each member's level.
-14. **Release gates.** The roadmap's `releaseRestrictions` say "P12 release gates remain open. No production AI billing, live provider deployment or external pilot." (`web:docs/AI_ASSISTANT_ROADMAP.html:13152`). Refunds and saved-card collection were qualified against Stripe test mode only (P13-9 and saved-card collection plans).
-    **Recommendation:** automatic execution (any position above 0) stays available only in development and test configurations until those gates close. Automatic money stays off until live payment qualification is done. The owner re-decides at release.
+### 9.1 Decided by the owner (2026-12-14, relayed by the orchestrating session)
+The owner's words: "Ok i take it back, even the highest security level cannot automatically touch money. Charging someones card or refunding should not be allowed. Sending invoices should be allowed because that takes a manual acceptance to pay." On decision 10: "The control should be a slider that mirrors the design of the effort slider." And: "Every other permission should proceed as recommended."
+
+1. **Reverse the "every change needs a human" rule (D16, P01.8, T-08) for positions above 0.** **Decided: yes, as recommended**, together with decisions 2, 3, 6 and 8, built in phases (section 7). D16, P01.8, T-08 and S-21 are amended when the build lands (section 6.2).
+2. **The floor (section 2.2): F1 team and authority, F2 free-text or bulk messages to outside people, F3 consent, F4 cards a person must complete, F6 the setting itself, always a card.** **Decided: yes, as recommended.** F5 money joins it by decision 4.
+3. **How wide the floor is.** **Decided: narrow, defined by what leaves the business, as recommended.** Assistant-written text that is sent, published or shared, including through an earlier draft, stays a card. Until the per-adapter "releases text" check exists, every release tool listed in section 2.2 is floored. Destructive own-business R4 tools rely on the daily R4 cap and the history. Revisit after S2 use.
+4. **Money at any position.** **Decided: no** (changed from the recommendation). "Even the highest security level cannot automatically touch money. Charging someones card or refunding should not be allowed."
+   - Charging saved cards, booth invoice refunds, order refunds, `vendor.order.refundRetry` and any future money-moving tool are F5 and always a card with typed confirmation (section 2.2).
+   - Removed from the plan: phase S3, the money opt-ins, the money caps and the stop-after-a-failed-charge rule.
+   - **Sending invoices may run on its own** at position 3, "because that takes a manual acceptance to pay". Whether that premise holds everywhere is decision 15.
+5. **Caps.** **Decided as recommended, without money:** at most 5 automatic writes per message, 100 automatic writes per business per day and 10 automatic R4 per business per day. Above any cap, a card is prepared instead.
+6. **The tainted-turn rule** (no automatic write after a read of outside-authored text, in that turn or later in the same conversation). **Decided: yes, as recommended.**
+7. **Who controls it.** **Decided as recommended:** per business, set by the owner only; each member may set a lower level for themselves, and so may the owner for a member; effective level = the lower of the two; never changeable through the Assistant; default "Ask every time" for all businesses, existing and new.
+8. **Raising and expiry.** **Decided as recommended:** raising to position 3 or 4 needs typed confirmation of the business name on the settings page; positions 3 and 4 fall back to position 2 after 30 days unless renewed.
+9. **Undo and report.** **Decided as recommended:** no general undo is promised; "Change it back" prepares the inverse as an ordinary card where a native inverse exists; "Stop automatic actions" is one click to position 0; "Report a problem" flags the receipt for the owner.
+10. **The control.** **Decided: a slider that mirrors the design of the effort slider** (changed from the radio-option recommendation). The plan reuses `EffortSlider` with four optional props whose defaults keep the composer unchanged (section 5.2). This approves a second consumer of the effort slider (`COMPONENT_USAGE_GUIDE.md:193`); the slider's developer visual review stays pending.
+11. **Problem reports.** **Decided as recommended:** owner only in this feature; a platform report path is a separate decision.
+12. **Build S0 first** (risk shown on every card, `approvedBy` on receipts, the activity history). **Decided: yes, as recommended.**
+13. **Employees.** **Decided as recommended:** members may use positions above 0, up to the business level. The Team page shows each member's level.
+14. **Release gates.** **Decided as recommended:** automatic execution (any position above 0) is available only in development and test configurations until the P12 release gates close ("P12 release gates remain open. No production AI billing, live provider deployment or external pilot.", `web:docs/AI_ASSISTANT_ROADMAP.html:13152`). The owner re-decides at release.
+
+### 9.2 Open: one new owner question
+15. **Invoices and booth units created on their own, on Automatic-payments markets.** On Manual-invoicing markets, an invoice sent on its own still needs the vendor to accept and pay, as the owner said. On Automatic-payments markets with payment automation on, the scheduled run charges a vendor's saved card for invoices and booth units the Assistant created on its own, with no new human action (section 4.2). How should the slider handle these tools: `market.invoice.issue`, `market.booth.assign`, `market.booth.copyAssignments`, `market.boothRule.save` and `market.occurrencePlan.set`?
+    - **A. Card when automatic collection could reach it** (recommended). At execution, under the lock, the server checks the market: if its arrangement is Automatic payments and automation is on for the market or for the date in question, the tool shows a card at every position. On Manual-invoicing markets, or with automation off, it runs on its own at position 3.
+      - No change to native payment code. It uses the market's live settings at the moment of the action.
+      - Residual: a booth rule saved on its own while automation is off still applies to dates created after the manager turns automation on. Turning automation on is itself a confirmed human action that covers every collectable unit, so this matches how manual assignments behave today.
+    - **B. Run on their own everywhere, but hold back from automatic collection** anything created on its own until a person confirms it. This needs a "needs confirmation" mark on the invoice or unit and a new block in the native scheduled run (`invoice.service.ts:712-721`). It changes payment code that has its own phase history and QA, and the person still has to confirm each one somewhere.
+    - **C. Card at every position, on every market.** Simplest and safest. It removes the owner's "sending invoices should be allowed" for Manual-invoicing markets too.
+    - **Recommendation: A.** It keeps the owner's rule exactly where its premise holds, and keeps a card exactly where a saved card could be charged.
 
 ## 10. Interaction with the parallel "standing business context" plan
 - **Keep the slider level out of the standing context.** It is an authorisation setting, and the server must read it at execution under lock (section 2.5). If it also appeared in model-visible context, the model would reason about it, and an injection could argue with it. The model learns the outcome per action from the tool result only (section 4.6).
