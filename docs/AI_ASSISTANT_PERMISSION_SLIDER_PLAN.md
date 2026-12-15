@@ -1,6 +1,6 @@
 # AI Assistant permission slider (plan)
 
-Status: **Plan only, written 2026-12-14. Nothing is built.** No code, no migration and no test suite. The demo database was only read: two SELECTs in one read-only transaction (`BEGIN READ ONLY`, rolled back) on `vendure_demo_market_ops`. **Owner decisions recorded 2026-12-14 (section 9):** decisions 1 to 14 are decided. Decision 4 is **no**: no position ever moves money. Decision 10 is a slider that mirrors the effort slider. The rest were approved as recommended. One new owner question, decision 15 (invoices sent on their own and automatic collection), is open. Several decisions reverse rules recorded today (section 0.2). Nothing is built; building needs its own go-ahead.
+Status: **Plan only, written 2026-12-14. Nothing is built.** No code, no migration and no test suite. The demo database was only read: two SELECTs in one read-only transaction (`BEGIN READ ONLY`, rolled back) on `vendure_demo_market_ops`. **Owner decisions recorded 2026-12-14 (section 9):** decisions 1 to 15 are decided. Decision 4 is **no**: no position ever moves money. Decision 10 is a slider that mirrors the effort slider. The rest were approved as recommended. Decision 15 (invoices and booth units on Automatic-payments markets) is decided as option A. Several decisions reverse rules recorded today (section 0.2). Nothing is built; building needs its own go-ahead.
 
 Read at API `91ed8c7` and web `e0d9a8f` (both `main`, 2026-12-14). Labels:
 - **Verified**: I read it in code or measured it myself.
@@ -239,7 +239,7 @@ The agent counted about 272 registered tools: R0 92, R1 32, R2 23, R3 81, R4 44 
   - **charging a vendor's saved card** for a booth invoice (market side);
   - **refunding** a booth invoice payment (market) or a customer order (vendor).
 - All of these are F5 and always show today's card with typed confirmation, at every position.
-- **Allowed by the owner:** sending invoices, "because that takes a manual acceptance to pay". Section 4.2 checks whether that is true everywhere (decision 15).
+- **Allowed by the owner:** sending invoices, "because that takes a manual acceptance to pay". It is true on Manual-invoicing markets only, so on Automatic-payments markets with automation on invoice sending stays a card (section 4.2, decision 15, option A).
 - No tool pays money **out** to an arbitrary payee. The registry also refuses any contract that names one of the service-managed money operations except the exact refund and collection shapes: Stripe onboarding and dashboard, payment-account disconnect, booth invoice payment, POS payments and refunds, vendor coupons and email credit purchase (`registry.ts:23-33,78-81`).
 
 ### 2.5 Where the decision is made (server design)
@@ -358,8 +358,8 @@ Per Assistant tool (agent, spot-checked where a line is cited above):
 | Tool | Creates | Charged later with no new human action? |
 | --- | --- | --- |
 | `market.invoice.issue` (R3, `domains/manager-invoices.ts:110`) | an OPEN invoice | **Yes**, on Automatic payments with automation on, when the lines are within the vendor's accepted terms. Issuing does not create the exposure: the units were collectable as a DRAFT already. Neither the tool nor native issue checks the market's payment arrangement (agent). |
-| `market.booth.assign`, `market.booth.copyAssignments` (R3, `domains/manager-booths.ts:69,235`) | a DRAFT unit invoice (agent, ``src/plugins/market-operations/service.ts:3895-3926`) | **Yes**, same conditions. |
-| `market.boothRule.save` (R3, `:114`) | a rule that assigns CONFIRMED vendors to future dates when a date is created or rescheduled, or on a date plan or review (agent, ``src/plugins/market-operations/service.ts:286-288,2475-2480,2736-2755`) | **Yes, later**, when those dates are created. |
+| `market.booth.assign`, `market.booth.copyAssignments` (R3, `domains/manager-booths.ts:69,235`) | a DRAFT unit invoice (agent, `src/plugins/market-operations/service.ts:3895-3926`) | **Yes**, same conditions. |
+| `market.boothRule.save` (R3, `:114`) | a rule that assigns CONFIRMED vendors to future dates when a date is created or rescheduled, or on a date plan or review (agent, `src/plugins/market-operations/service.ts:286-288,2475-2480,2736-2755`) | **Yes, later**, when those dates are created. |
 | `market.occurrencePlan.set` (R3) | applies booth rules (agent, `service.ts:2475-2480`) | **Yes**, through the assignments it makes. |
 | `market.invoice.adjust` (R3) | a positive adjustment blocks automatic collection; a negative one lowers the amount charged (agent, `invoice.service.ts:444-446`) | Only the lower amount. |
 | `market.rental.save` (R3) | a price rise becomes a terms proposal the vendor must accept (agent, Inferred) | No. |
@@ -369,7 +369,9 @@ Per Assistant tool (agent, spot-checked where a line is cited above):
 
 **A documentation conflict, for the orchestrator, not resolved here.** `docs/platform/decisions.md` (2026-12-08) says invoices are issued "for Manual invoicing (vendor pays in the invoice) or for out-of-terms expenses under Automatic payments (approval request)". The per-unit code collects an issued, within-terms invoice on an Automatic-payments market (agent). This is recorded as **Conflict** and needs the owner, separately from this plan.
 
-**The safeguard the owner must choose: decision 15** (section 9.2). Until the owner answers, the plan treats `market.invoice.issue`, `market.booth.assign`, `market.booth.copyAssignments`, `market.boothRule.save` and `market.occurrencePlan.set` as cards on any market where automatic collection could reach them (option A). That is the recommendation.
+**The safeguard: decision 15, option A (owner, 2026-12-14: "Go with A").** At execution, under the prepared row's lock, the server reads the market's live payment arrangement and automation. If the market is on Automatic payments and automation is on for the market or for the date in question, `market.invoice.issue`, `market.booth.assign`, `market.booth.copyAssignments`, `market.boothRule.save` and `market.occurrencePlan.set` show a card at every position. On Manual-invoicing markets, or wherever automation is off, they run on their own at position 3. No native payment code changes.
+- **Residual risk:** a booth rule saved on its own while automation is off still applies to dates created after the manager turns automation on. Turning automation on is a confirmed human action that covers every collectable unit, as it does for manual assignments today.
+- **The `decisions.md` conflict above stays unresolved.** The orchestrator takes it up with the owner separately.
 
 ### 4.3 Interaction with the existing per-turn limits
 - The automatic path runs **after** the per-turn checks (`runtime.ts:614-636`), and the record is still prepared first. So `TOOL_TURN_LIMIT`, `WRITE_LIMIT` and the hourly rates (`tool-executor.ts:157-165`) still count every automatic action (Inferred from the design).
@@ -510,10 +512,10 @@ Accounts: the Boerne Market Manager (market) and the Manna Roots Vendor (vendor)
 10. Team changes (invite, revoke) show a card with typed confirmation at the top level (floor).
 
 ## 7. Phasing
-0. **Before S1:** enumerate outside-authored fields per R0 tool (section 4.1) and release tools per adapter (section 2.2). These lists decide the real size of each position. The obligation tools that feed scheduled collection are traced (section 4.2) and wait on decision 15.
+0. **Before S1:** enumerate outside-authored fields per R0 tool (section 4.1) and release tools per adapter (section 2.2). These lists decide the real size of each position. The obligation tools that feed scheduled collection are traced (section 4.2) and follow decision 15, option A.
 1. **S0 (no behaviour change):** show the risk level on every card; add `approvedBy` (always `person`) to receipts; the history page. This is useful alone and makes the later phases auditable.
 2. **S1:** settings, levels R1 and R2-except-floor, the tainted-turn rule, audit and the new prompt sentence. No money.
-3. **S2:** R3 and R4 (never money), with the typed confirmation to raise the level, the expiry and the daily caps. Invoice issue and the obligation tools follow decision 15.
+3. **S2:** R3 and R4 (never money), with the typed confirmation to raise the level, the expiry and the daily caps. Invoice issue and the booth-unit tools follow decision 15, option A: the live Automatic-payments check.
 
 There is no money phase: owner decision 4. Each phase has its own owner QA.
 
@@ -551,7 +553,7 @@ The owner's words: "Ok i take it back, even the highest security level cannot au
 4. **Money at any position.** **Decided: no** (changed from the recommendation). "Even the highest security level cannot automatically touch money. Charging someones card or refunding should not be allowed."
    - Charging saved cards, booth invoice refunds, order refunds, `vendor.order.refundRetry` and any future money-moving tool are F5 and always a card with typed confirmation (section 2.2).
    - Removed from the plan: phase S3, the money opt-ins, the money caps and the stop-after-a-failed-charge rule.
-   - **Sending invoices may run on its own** at position 3, "because that takes a manual acceptance to pay". Whether that premise holds everywhere is decision 15.
+   - **Sending invoices may run on its own** at position 3, "because that takes a manual acceptance to pay". Decision 15 limits this to markets where automatic collection cannot reach the invoice.
 5. **Caps.** **Decided as recommended, without money:** at most 5 automatic writes per message, 100 automatic writes per business per day and 10 automatic R4 per business per day. Above any cap, a card is prepared instead.
 6. **The tainted-turn rule** (no automatic write after a read of outside-authored text, in that turn or later in the same conversation). **Decided: yes, as recommended.**
 7. **Who controls it.** **Decided as recommended:** per business, set by the owner only; each member may set a lower level for themselves, and so may the owner for a member; effective level = the lower of the two; never changeable through the Assistant; default "Ask every time" for all businesses, existing and new.
@@ -563,14 +565,16 @@ The owner's words: "Ok i take it back, even the highest security level cannot au
 13. **Employees.** **Decided as recommended:** members may use positions above 0, up to the business level. The Team page shows each member's level.
 14. **Release gates.** **Decided as recommended:** automatic execution (any position above 0) is available only in development and test configurations until the P12 release gates close ("P12 release gates remain open. No production AI billing, live provider deployment or external pilot.", `web:docs/AI_ASSISTANT_ROADMAP.html:13152`). The owner re-decides at release.
 
-### 9.2 Open: one new owner question
-15. **Invoices and booth units created on their own, on Automatic-payments markets.** On Manual-invoicing markets, an invoice sent on its own still needs the vendor to accept and pay, as the owner said. On Automatic-payments markets with payment automation on, the scheduled run charges a vendor's saved card for invoices and booth units the Assistant created on its own, with no new human action (section 4.2). How should the slider handle these tools: `market.invoice.issue`, `market.booth.assign`, `market.booth.copyAssignments`, `market.boothRule.save` and `market.occurrencePlan.set`?
-    - **A. Card when automatic collection could reach it** (recommended). At execution, under the lock, the server checks the market: if its arrangement is Automatic payments and automation is on for the market or for the date in question, the tool shows a card at every position. On Manual-invoicing markets, or with automation off, it runs on its own at position 3.
-      - No change to native payment code. It uses the market's live settings at the moment of the action.
-      - Residual: a booth rule saved on its own while automation is off still applies to dates created after the manager turns automation on. Turning automation on is itself a confirmed human action that covers every collectable unit, so this matches how manual assignments behave today.
-    - **B. Run on their own everywhere, but hold back from automatic collection** anything created on its own until a person confirms it. This needs a "needs confirmation" mark on the invoice or unit and a new block in the native scheduled run (`invoice.service.ts:712-721`). It changes payment code that has its own phase history and QA, and the person still has to confirm each one somewhere.
-    - **C. Card at every position, on every market.** Simplest and safest. It removes the owner's "sending invoices should be allowed" for Manual-invoicing markets too.
-    - **Recommendation: A.** It keeps the owner's rule exactly where its premise holds, and keeps a card exactly where a saved card could be charged.
+### 9.2 Decided after the collection trace (2026-12-14)
+15. **Invoices and booth units created on their own, on Automatic-payments markets.** **Decided: option A** (owner: "Go with A").
+    - The trace found that the owner's premise ("that takes a manual acceptance to pay") holds on Manual-invoicing markets. It does not hold on Automatic-payments markets with payment automation on: there, the scheduled run charges a vendor's saved card for invoices and booth units the Assistant created, with no new human action (section 4.2).
+    - **Under A:** `market.invoice.issue`, `market.booth.assign`, `market.booth.copyAssignments`, `market.boothRule.save` and `market.occurrencePlan.set` show a card at every position whenever the market is on Automatic payments with automation on for the market or the date. The server checks this live at execution, under the lock.
+    - On Manual-invoicing markets, or wherever automation is off, these tools run on their own at position 3.
+    - No change to native payment code.
+    - Options not chosen:
+      - B: hold things created on their own back from automatic collection, which would change the native scheduled run;
+      - C: always a card on every market.
+    - The `decisions.md` conflict about which invoices are collected is still unresolved. The orchestrator takes it up separately (section 4.2).
 
 ## 10. Interaction with the parallel "standing business context" plan
 - **Keep the slider level out of the standing context.** It is an authorisation setting, and the server must read it at execution under lock (section 2.5). If it also appeared in model-visible context, the model would reason about it, and an injection could argue with it. The model learns the outcome per action from the tool result only (section 4.6).
