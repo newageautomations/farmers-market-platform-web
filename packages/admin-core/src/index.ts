@@ -503,7 +503,8 @@ export type SettingsView =
   | 'taxes'
   | 'payments'
   | 'pos'
-  | 'integrations';
+  | 'integrations'
+  | 'assistant';
 export const settingsViews: Record<AdminScope, readonly SettingsView[]> = {
   VENDOR: [
     'preferences',
@@ -512,8 +513,16 @@ export const settingsViews: Record<AdminScope, readonly SettingsView[]> = {
     'taxes',
     'payments',
     'pos',
+    'assistant',
   ],
-  MARKET: ['market', 'profile', 'preferences', 'notifications', 'payments'],
+  MARKET: [
+    'market',
+    'profile',
+    'preferences',
+    'notifications',
+    'payments',
+    'assistant',
+  ],
   PLATFORM: ['preferences', 'integrations'],
 };
 /** Former Integrations routes now open their Settings tab. */
@@ -568,6 +577,11 @@ export function settingsViewAllowed(context: AdminContext, view: SettingsView) {
       return hasPermission(context.permissions, 'ReadOwnPosIntegrations');
     case 'integrations':
       return context.permissions.includes('SuperAdmin');
+    // Assistant (standing business context): vendor and market only, via `settingsViews`. The tab
+    // also needs the backend assistantAvailability answer, which Settings checks itself so a
+    // reload of this route does not show Access restricted while that answer is still loading.
+    case 'assistant':
+      return context.scope === 'VENDOR' || context.scope === 'MARKET';
     default:
       return true;
   }

@@ -399,6 +399,41 @@ export interface AssistantCreditBalance {
     status: 'SETTLED' | 'RESERVED' | 'RELEASED' | 'PENDING';
   }>;
 }
+/** Standing business context: one fact the assistant reads from the business's records. */
+export interface AssistantBusinessFact {
+  label: string;
+  value: string;
+}
+/**
+ * Standing business context (Settings, Assistant): the facts the assistant reads with every
+ * message, limited to the member's own permissions, and the owner's note. `note` is "" and
+ * `version` 0 when it was never saved. Only the business owner may edit (`canEdit`). `limit` is
+ * in wire bytes (see `assistantNoteWireBytes`).
+ */
+export interface AssistantBusinessContext {
+  kind: string;
+  facts: AssistantBusinessFact[];
+  note: string;
+  version: number;
+  updatedAt: string | null;
+  canEdit: boolean;
+  limit: number;
+}
+/** The note as the server stores it: line breaks normalized to `\n`, outer whitespace trimmed. */
+export function normalizeAssistantNote(text: string) {
+  return text.replace(/\r\n?/g, '\n').trim();
+}
+/**
+ * The note's size as the server counts it: the bytes of the note rendered as a JSON string
+ * inside the JSON request body, without its quotes. Same formula as the server's validation.
+ */
+export function assistantNoteWireBytes(text: string) {
+  return (
+    new TextEncoder().encode(
+      JSON.stringify(JSON.stringify(normalizeAssistantNote(text))),
+    ).length - 2
+  );
+}
 export interface AssistantUsageRecord {
   runId: string;
   conversationId: string;
@@ -431,6 +466,8 @@ const document = <R, V>(s: string) => parse(s) as TypedDocumentNode<R, V>;
 const action =
   'id tool status previewHash expiresAt outcomeCode result preview { title effect risk notes confirmText layoutPlan fields { label value } email { templateKey draftRevision contentHash } teamChange { employee roleBefore roleAfter added removed unchanged ceilingEffect ceilingAdded ceilingRemoved ceilingAfter assistantAccess } dashboardLayout { columns before { id label column row width height hidden } after { id label column row width height hidden } changes } rentalImage { rentalId rentalName currentImageUrl imageId remove awaiting imageUrl } websiteChange { websiteId version draftFingerprint summary lines { group label before after note } pictures { field label page assetId url alt chosen } } }';
 const message = `id seq role text createdAt toolName toolOutcome data action { ${action} }`;
+const businessContext =
+  'kind facts { label value } note version updatedAt canEdit limit';
 /** A turn may wait for the model provider; the backend bounds it well below this. */
 const turnTimeoutMs = 150_000;
 
@@ -706,6 +743,32 @@ export function createAssistantApi(options: TransportOptions) {
           { conversationId: conversationId ?? null },
         )
       ).assistantUsage,
+    /** Standing business context for Settings, Assistant. FORBIDDEN without Assistant access. */
+    businessContext: async () =>
+      (
+        await run<
+          { assistantBusinessContext: AssistantBusinessContext },
+          Record<string, never>
+        >(
+          `query AssistantBusinessContext { assistantBusinessContext { ${businessContext} } }`,
+          {},
+        )
+      ).assistantBusinessContext,
+    /**
+     * Saves the owner's note (business owner only; FORBIDDEN otherwise). `expectedVersion` is the
+     * loaded `version`; a newer saved version is refused with ASSISTANT_NOTE_STALE. Returns the
+     * whole context after the save.
+     */
+    saveBusinessNote: async (text: string, expectedVersion: number) =>
+      (
+        await run<
+          { saveAssistantBusinessNote: AssistantBusinessContext },
+          { input: { text: string; expectedVersion: number } }
+        >(
+          `mutation SaveAssistantBusinessNote($input: AssistantBusinessNoteInput!) { saveAssistantBusinessNote(input: $input) { ${businessContext} } }`,
+          { input: { text, expectedVersion } },
+        )
+      ).saveAssistantBusinessNote,
   };
 }
 export type AssistantApi = ReturnType<typeof createAssistantApi>;

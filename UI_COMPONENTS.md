@@ -14,6 +14,17 @@ Market public shells opt into the existing Farmstand left-to-right text-link und
 
 Market Harvest hero controls now reuse `WebsiteSectionDestination` with an optional destinations/label contract and `CategoryImageField` for library selection/upload. The hero renders exactly two actions: its existing primary label and default Market Dates target, and its secondary Meet the vendors label/default Vendors target using the outlined button variant. The former application action is removed from the hero; Applications remains available in navigation. Optional market settings persist the two internal destinations, selected image asset id and independent `standard`/`inverse`/`soft` color themes for dates and vendors. Existing records retain their defaults. `MarketDateList` and `MarketVendorCards` share the same variants across homepage/list pages, on existing palette tokens. Vendor name links stretch across the card to the public storefront; detailed cards retain separate offering actions, and vendors without a storefront remain informational. The local backend validates the new optional settings. No new component primitive, UI library, database migration or domain authority is introduced.
 
+## Settings › Assistant (standing business context), December 14, 2026
+
+A new Settings tab, **Assistant**, for vendor and market workspaces (`apps/admin/src/settings/AssistantBusinessSettings.tsx`; plan: [docs/AI_ASSISTANT_STANDING_CONTEXT_PLAN.md](docs/AI_ASSISTANT_STANDING_CONTEXT_PLAN.md), section 5). It shows only when the shell's `assistantAvailability` answer for the workspace is true, the same gate as the Assistant link. This entry records the implementation; it approves no new component or pattern.
+
+- **Composition.** Two `SettingsPanel` sections in the Settings two-column layout (`markets-columns settings-columns`, as Preferences), so their bodies get `farmstand-controls`.
+  - "About your business": the shared `Field` and `Textarea` (TXT-01, still pending developer selection, reused as is), muted `settings-note` help lines (the byte-based "About N characters left" counter and the privacy notice), the `Field` error for an over-limit note, `FarmstandButton` Save, and `Alert` for the success, stale-version (with a Reload button) and refusal messages. Other failures use `ErrorState`. Members who are not the owner see a read-only `Textarea`.
+  - "What the assistant knows": a read-only `dl` on the existing Settings `.provider-facts` rows (`settings/providers.css`), which already follow the label/value alignment rule (`dd` margin 0, `align-self: center`, rows `align-items: center`).
+  - Loading and read errors use `ReadState` (LOD-01 detail skeleton). A FORBIDDEN read shows a quiet `EmptyState`.
+- **Icons.** The tab uses the existing Farmstand `book-open` glyph and the panels `file-text` and `clipboard-list`. The Farmstand set has no sparkle, bot or message glyph, and none was added.
+- **Why no new component:** a settings section with a labelled textarea, help lines, a save button and a label/value list is fully covered by the existing Settings compositions. No new primitive, CSS file, UI library or styling system is introduced.
+
 ## Direct email and Website messages in Email, December 13, 2026
 
 P13-13 adds two tabs to the Email area of both workspaces: "Direct" (one plain-text message to one recipient) and "Website messages" (the former contact submissions page, now only here). This entry records the implementation; it approves no new component or pattern.
