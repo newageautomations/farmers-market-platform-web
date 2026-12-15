@@ -413,13 +413,24 @@ Accounts: the Boerne Market Manager (market 2) and the Manna Roots Vendor (vendo
 10. **Guard rails in the editor:** the privacy notice; refuse card-like numbers and control characters; allow phones and emails. **Recommendation: yes.**
 11. **Vendor location:** from the note only, with no new profile fields now. The vendor time zone stays the account zone already used for `now`. **Recommendation: yes.** A profile location field is a separate native feature.
 12. **Prompt caching of the entry:** not now; it saves a little money and no bytes against the cap. **Recommendation: defer.**
+13. **Other businesses' market names in a vendor's facts** (section 10, tainted turns):
+    - (a) keep them, if the slider treats another business's names as not outside-authored, or if the slider is not built;
+    - (b) drop them and keep counts and the vendor's own private markets.
+
+    **Recommendation: follow the slider plan's S1 classification.** Until it exists, (a).
 
 ## 10. Interactions with the permission slider plan (planned in parallel)
-- **Shared website-turn bytes.** Anything the slider adds to every request (a system rule line, or a level in the reference block) comes out of the same 1,523 B. With lever (b) or (e) alone only about 2 KB would remain after this plan, so the two plans should agree on one ledger and one lever. Lever (a), at a full-size outline, leaves about 14 KB.
-- **Whether the level appears in the context.** If the slider puts the approval level in the reference block, keep it a separate server-set field, not inside `business`. The owner note must never be able to state or change a level. The rule line already says the note grants no approval.
-- **Injection grows with auto-approval.** If the slider lets some actions run without a person's approval, a note-borne instruction could reach an action without a human check. Recommendation for the slider plan:
-  - prompt-injected requests should not be auto-approvable for consequential effects;
-  - note edits, if ever built (decision 8b), are always "ask".
-- **Settings home.** Both features want an Assistant settings area: one Settings tab, "Assistant".
-- **Migration number.** This plan proposes `1803800000000`; the slider takes the next one, or the two coordinate.
-- A hand-over note with these points is in the shared notes folder (`standing-context-plan.md`).
+Its plan is web `docs/AI_ASSISTANT_PERMISSION_SLIDER_PLAN.md` on branch `claude/assistant-permission-slider-plan`. Both sessions left notes in the shared notes folder (`permission-slider-plan.md`, `standing-context-plan.md`). What the slider plan's note says, and what follows here:
+- **Bytes.** The slider adds no prompt bytes: it replaces one sentence at `runtime.ts:76` with one of similar length. So this plan is the only new consumer of the website-turn ledger (section 3.4). Both share the 328,000 B cap and `maxContextChars` 24,000. This plan adds nothing to history, because the reference is not stored.
+- **The level stays out of the model's context.** The slider plan keeps the approval level server-side, read at execution. That matches this plan: the `business` entry never carries a level, and the note can neither state nor change one.
+- **Tainted turns.** The slider plan (its section 4.1, decision 6) makes a turn "tainted" once it reads outside-authored text, and no write after that runs automatically. It asks that standing context drawn from outside-authored text count as tainted. Applied here:
+  - **The owner note** is the business's own text, editable by the owner only (decision 7). Recommendation: **not tainted**. If team members could edit it (decision 7b), the slider plan should decide whether member-written text counts.
+  - **Facts from the business's own records** (its name, dates, catalog): not tainted.
+  - **Market names in a vendor's facts** are written by other businesses. If the slider's enumeration (its S1) counts another business's names as outside-authored, then a vendor's `business` entry would taint every vendor turn. In that case this plan drops those names and keeps only counts and the vendor's own private markets. Owner decision 13.
+- **Note edits.** If ever built (decision 8b), they are always "ask", whatever the slider level.
+- **Settings home.** If the slider needs a settings area, it shares the Settings tab "Assistant" (section 5).
+- **Migration number.** Neither plan reserves the next number after `1803700000000`; whichever builds first takes it. This plan's file name uses `1803800000000` only as a placeholder.
+- **A factual conflict for the orchestrator.**
+  - The slider plan says earlier turns' tool results are replayed in history (its section 4.1, citing `runtime.ts:457-484`).
+  - My reading: history replays only user text and assistant replies (`runtime.ts:460`, `role = 'user' OR role = 'assistant'`). From earlier turns only tool group names come back, through `recentToolGroups` (`runtime.ts:477-484`), and those only preload definitions.
+  - Taint can still carry over when an assistant reply quoted outside text. So the slider plan's conclusion that taint should follow the conversation may still hold, for a different reason. Status: Conflict, for the two sessions to settle.
