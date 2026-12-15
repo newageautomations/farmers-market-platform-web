@@ -5096,8 +5096,8 @@ Owner request (2026-12-14): a slider for how much permission the Assistant has, 
 - **No behaviour change.** Every R1+ action still needs a person. There is no setting, no automatic execution and no tainted-turn logic yet.
 - **Risk on every card:** a plain badge before the status ("R1 · Private change", "R2 · Messages people", "R3 · Public or money", "R4 · Hard to undo"), from the stored `preview.risk`.
 - **Receipts:** `approvedBy` on the prepared action (`person`; `automatic` is reserved for S1) and in the `AssistantToolExecuted` audit metadata. Migration `1803900000000-AssistantApprovedBy` (one nullable column, no backfill; not applied to `vendure_demo_market_ops`). Actions decided before S0 read `person`.
-- **History:** Settings, Assistant, Activity lists decided actions with risk, status, member and who approved. The owner sees every member's; anyone else only their own (`assistantActivity`).
-- **Checks:** API `build:local`; `npm run test:assistant-slider-s0`, run alone, passes. Web typecheck of `apps/admin` and `packages` against this branch's packages: no errors in touched files (4 in untouched files). `test:assistant-security` and `test:assistant-runtime` had their audit-metadata assertions updated and were not rerun. No browser check. No model-request bytes added.
+- **History:** Settings, Assistant, Activity lists decided actions; each row shows the action with its risk and status, and opening it shows the time, member and who approved. The owner sees every member's; anyone else only their own (`assistantActivity`).
+- **Checks:** API `build:local`; `npm run test:assistant-slider-s0`, run alone, passes. Web typecheck of `apps/admin`, `packages`, `tests` and `scripts` against this branch's packages: no errors in touched files (66 in untouched files); two typed test fixtures gained `approvedBy: null`, not run. `test:assistant-security` and `test:assistant-runtime` had their audit-metadata assertions updated and were not rerun. No browser check. No model-request bytes added.
 
 ## Next batch
 

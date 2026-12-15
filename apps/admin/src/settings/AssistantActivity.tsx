@@ -85,8 +85,30 @@ export function AssistantActivity({
       ) : (
         <FarmstandTable
           label="Assistant activity"
-          recordDetails={{ identifier: 1, status: 4 }}
-          headings={['When', 'Action', 'Member', 'Risk', 'Status', 'Approved by']}
+          // TBL-02 record rows show the action and, in the status cell, its risk and status
+          // together (S0's point); opening a row lists every column.
+          recordDetails={{
+            identifier: 1,
+            status: 4,
+            statuses: rows.map((row) => {
+              const state = actionState(row.status, row.outcomeCode);
+              const risk = riskLabel(row.risk);
+              return (
+                <>
+                  {risk && <Badge>{risk}</Badge>}{' '}
+                  <Badge tone={state.tone}>{state.label}</Badge>
+                </>
+              );
+            }),
+          }}
+          headings={[
+            'When',
+            'Action',
+            'Member',
+            'Risk',
+            'Status',
+            'Approved by',
+          ]}
         >
           <>
             {rows.map((row) => {

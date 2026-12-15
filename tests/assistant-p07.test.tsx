@@ -16,6 +16,7 @@ const cancel: AssistantAction = {
   expiresAt: null,
   outcomeCode: null,
   result: null,
+  approvedBy: null,
   preview: {
     title: 'Cancel a market date',
     effect: 'Cancels this market date.',

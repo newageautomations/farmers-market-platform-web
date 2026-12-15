@@ -2,7 +2,7 @@
 
 Status: **Plan written 2026-12-14. Phase S0 is built (section 11), owner QA pending; S1 and S2 are not built and each needs its own go-ahead.** While planning, the demo database was only read: two SELECTs in one read-only transaction (`BEGIN READ ONLY`, rolled back) on `vendure_demo_market_ops`. **Owner decisions recorded 2026-12-14 (section 9):** decisions 1 to 15 are decided. Decision 4 is **no**: no position ever moves money. Decision 10 is a slider that mirrors the effort slider. The rest were approved as recommended. Decision 15 (invoices and booth units on Automatic-payments markets) is decided as option A. Several decisions reverse rules recorded today (section 0.2).
 
-Read at API `91ed8c7` and web `e0d9a8f` (both `main`, 2026-12-14). **Citations re-checked 2026-12-14** against API `58f8691` and web `f981a10` (both `main`, with standing business context merged) plus the S0 changes: every file:line now points at that code (section 11.4). Labels:
+Read at API `91ed8c7` and web `e0d9a8f` (both `main`, 2026-12-14). **Citations re-checked 2026-12-14** against API `58f8691` and web `f981a10` (both `main`, with standing business context merged) plus the S0 changes, mapped mechanically by a line diff (section 11.4). Labels:
 - **Verified**: I read it in code or measured it myself.
 - **(agent)**: a read-only research agent reported it with file:line, and I did not re-read it.
 - **Inferred**: reasoned from code but not run.
@@ -601,7 +601,7 @@ Every R1+ action still needs a person: there is no setting, no automatic path an
   - **Scope (a choice made in the build, from sections 3.4 and 5.3):** the business owner sees every member's actions; anyone else sees only their own; another business sees nothing.
   - The title is null when the caller can no longer use the tool, as the chat already does. Risk comes from the stored preview, or from the tool's contract for cards stored before P07 (`riskOf`, `runtime.ts:1087-1091`). The limit is 1 to 100 (default 50); `before` pages by `createdAt`.
 - **Web, risk on every card.** `ActionPreview` shows a plain `Badge` naming the class before the status badge in both card heads (`ActionPreview.tsx:288-297`; labels in `apps/admin/src/assistant/risk.ts`: "R1 · Private change", "R2 · Messages people", "R3 · Public or money", "R4 · Hard to undo"; wrapper `.assistant-action-badges`, `assistant.css:436-441`). Cards without a stored risk class (some from before P07) show only the status. The card's status logic moved into the exported `actionState` (`ActionPreview.tsx:64-84`) with the same results.
-- **Web, history page.** Settings > Assistant gains a third panel, "Activity" (`apps/admin/src/settings/AssistantActivity.tsx`, mounted at `SettingsWorkspace.tsx:322-331`). It is a `FarmstandTable` with `recordDetails`: When, Action, Member, Risk, Status, Approved by ("You" or the member's name; "—" for a decline), plus "Show older". There is no Amount column (section 5.3 listed one): the receipt has no structured amount, only preview fields, which the query does not return.
+- **Web, history page.** Settings > Assistant gains a third panel, "Activity" (`apps/admin/src/settings/AssistantActivity.tsx`, mounted at `SettingsWorkspace.tsx:322-331`). It is a `FarmstandTable` with `recordDetails`, so each row shows the action and one cell with its risk and status badges; opening a row lists When, Action, Member, Risk, Status and Approved by ("You" or the member's name; "—" for a decline) in the standard record dialog. "Show older" loads the next 50. There is no Amount column (section 5.3 listed one): the receipt has no structured amount, only preview fields, which the query does not return.
 - **Client.** `packages/api/src/assistant.ts`: `approvedBy` on `AssistantAction` (`:294-298`) and in the action fragment (`:493`), `AssistantActivityRecord` (`:300-320`), `activity()` (`:772-786`).
 - **Registry.** `UI_COMPONENTS.md` entry "Assistant risk on approval cards and Settings › Assistant › Activity": nothing new approved.
 
@@ -620,8 +620,8 @@ S0 adds no bytes to model requests. The system prompt, reference block, tool con
   - the activity list: decided cards only, newest first, paging, no fields or results, legacy rows read `person`;
   - scope: owner, member, another business, the other workspace;
   - no S0 field in any model request; the migration's down then up keeps every row, restores NULLs and refuses other values.
-- Web typecheck of `apps/admin` and `packages` against this branch's own packages (a scratch tsconfig with `paths`, since the `node_modules` junction resolves `@market/*` to the main checkout): no errors in touched files. Four errors remain in files this change does not touch (`management/payments.tsx`, `vendor/LoyaltyDashboard.tsx` twice, `packages/ui/src/table-navigation.ts`).
-- The citation re-check: every file:line in this plan was mapped from the plan's base to the current code with a line diff, and each moved or edited citation was fixed. The receipt block (`tool-executor.ts:344-350`) and the request cap (`credit-rate.ts:54`, now 332,000) were fixed by hand.
+- Web typecheck of `apps/admin`, `packages`, `tests` and `scripts` against this branch's own packages (a scratch tsconfig with `paths`, since the `node_modules` junction resolves `@market/*` to the main checkout): no errors in touched files. Two typed test fixtures (`tests/assistant-p07.test.tsx`, `tests/assistant-layout-designer.test.tsx`) gained `approvedBy: null` for the new required field; those tests were not run. 66 errors remain, all in files this change does not touch (4 in `apps/admin` and `packages`, the rest in older tests and scripts).
+- The citation re-check: every file:line in this plan was mapped from the plan's base to the current code with a line diff. Shorthand citations (`:N`) were attributed to the last named file; each one that moved or whose line was edited was reviewed, and five misattributed ones (roadmap and `EffortSlider.tsx`, both unchanged) were restored. The receipt block (`tool-executor.ts:344-350`) and the request cap (`credit-rate.ts:54`, now 332,000) were fixed by hand. Unmoved shorthand citations were not reviewed one by one.
 
 **Assumed** (not checked):
 - `test:assistant-security` (`test/assistant/run.ts:93`) and `test:assistant-runtime` (`test/assistant/runtime.ts:288`) assert the exact audit metadata. Both assertions were updated for `approvedBy` but those suites were not run.
@@ -629,23 +629,25 @@ S0 adds no bytes to model requests. The system prompt, reference block, tool con
 - No browser check: the badge layout in the floating dock and on phones, and the Activity panel, are unchecked.
 
 ### 11.5 Owner QA checklist (S0, on `vendure_demo_market_ops`)
-**Before QA:**
+**Before QA, in this order:**
 - The owner approves applying migration `1803900000000` to `vendure_demo_market_ops`. It is not applied.
-- Both branches are merged into, or checked out in, the main checkouts, and all four demo processes are restarted.
+- Both branches are merged into, or checked out in, the main checkouts.
+- Stop the demo, then run `npm run demo:market-operations:migrate` from the web main checkout. `serve` never upgrades the demo schema (API `scripts/market-operations-demo/run.ts:168`: "Serving a persistent developer dataset must never upgrade its schema"), so the migration only runs through `migrate`.
+- Restart all four demo processes.
 
 As the **Manna Roots Vendor (vendor 7)**:
 1. Ask the Assistant for a product draft. The card shows "R1 · Private change" next to "Waiting for approval". Approve it.
 2. Ask for something that emails people (a campaign or a direct email). The card shows "R2 · Messages people". Decline it.
 3. Ask for a price change (`vendor.variants.save`, R3). The card shows "R3 · Public or money".
-4. Open Settings > Assistant. Under the two existing panels, "Activity" lists the draft (Approved, approved by You) and the email (Declined, approved by —), newest first, each with its risk. Earlier approvals from before S0 also read "You".
+4. Open Settings > Assistant. Under the two existing panels, "Activity" lists the draft ("R1 · Private change", Approved) and the email ("R2 · Messages people", Declined), newest first. Open the draft's row: Approved by reads "You"; for the email it reads "—". Earlier approvals from before S0 also read "You".
 
 As the **Boerne Market Manager (market 2)**:
 
 5. Ask to cancel a vendor's booth for one date (`market.boothParticipation.cancel`, R4). It shows "R4 · Hard to undo" and still asks for the typed confirmation.
 6. Ask for an invoice reminder (R2) or a booth assignment (R3). The card shows that risk. Approve it.
-7. Open Settings > Assistant > Activity. It lists every team member's decided actions with their names; your own read "You".
+7. Open Settings > Assistant > Activity. It lists every team member's decided actions; opening a row shows the member's name, or "You" for your own.
 8. If a team member with Assistant access signs in, their Activity lists only their own actions.
-9. On a phone width, Activity rows open the record details sheet.
+9. Open any Activity row: the record dialog lists When, Action, Member, Risk, Status and Approved by.
 10. Nothing else changed: every R1+ action still waits for approval, and no action runs on its own.
 
 ### 11.6 Not done in S0
