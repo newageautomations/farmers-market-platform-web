@@ -804,7 +804,7 @@ Section 4.1 decides the rule but not its presentation. As designed (Inferred unt
 - **The model sees no difference.** The card's tool result is the same `approval_required` as today, and server notices are never replayed to the model (history replays only user and assistant rows, `runtime.ts:558`). So the model cannot argue about the rule, and an injection cannot learn to avoid it.
 
 ### 13.3 Read scoping
-(Section 13.5, from the read-scoping check.)
+See section 13.5.
 
 ### 13.4 Three modes instead of five positions (decided 2026-12-15, decision 20)
 The owner: "I want the permissions of the slider to resemble somewhat what claude code and codex have. You can allow it to auto approve, make everything manual approve, or give it full access (which we still would require approval for things that move money)." The mapping below was approved as decision 20, and the open questions at the end of this section are answered there: Full access keeps all six. S1 shows two stops.
@@ -832,3 +832,26 @@ The owner: "I want the permissions of the slider to resemble somewhat what claud
 4. **The dev/test-only gate** (decision 14): does it cover Full access as it covers Auto-approve, until the P12 release gates close?
 5. **Members.** May a member choose Full access for themselves when the business allows it (decision 13), or is Full access owner-only?
 6. **The per-message cap.** Does the cap of 5 apply to Full access too, alongside the daily caps?
+
+### 13.5 Read scoping: does the Assistant read only what the member could see? (2026-12-15)
+The owner: "Our assistant should not be able to read information that the vendor/manager wouldn't be able to." Checked by a read-only agent at API `996989e`; I re-read the exception (paths under `src/plugins/`).
+
+**The chain (agent, Verified code path):**
+- The gate rebuilds the member's own grants for every stage: `businessAuthority` returns the member role's permissions, limited to the delegable set (the owner's set for the owner) (`assistant/access-gate.ts:69`, `platform-identity/business-authority.ts:24-35`).
+- The native permission checks read the same grants (`platform-identity/tenant-access-policy.ts:22-61`). Assistant execution changes no read check; it only gates human-only provisioning.
+- `allowed()` (`assistant/tool-executor.ts:140-155`) checks availability, owner-only, business type, the tool's `required` permission, `anyOf` and feature boundaries. It runs when tools are offered and again at preparation, execution, receipts and reads (`runRead` goes through `prepareIn` in the gate transaction, `:685-703`).
+- The reads checked use the same native service as the manual page, or a narrower one: customers, vendor and market finance reports, email contacts and audience, team, invoices, contact messages, applications, documents, subscription, payment account and booth invoices.
+- Owner-only permissions: `ManageOwnPaymentAccount` (plus POS integrations for vendors). No owner-only data was found reachable by a member.
+
+**The exception (Verified):** `market.collection.read` with no `invoiceId` (the list of collectable invoices).
+- It checks only Manage billing (`assistant/domains/manager-collections.ts:302`, `:329`; `market-operations/service.ts:362-364`). The market's payment arrangement is read without a permission check.
+- It then lists up to 25 open or draft invoices with raw SQL (`manager-collections.ts:204-219`): vendor name, status, total and paid amounts, market date.
+- Each row asks the native preview, which needs Read billing; when that preview is denied, the row is still built from the SQL values: vendor name, market date, status and outstanding amount (`:230`, `:240-243`).
+- The app shows billing reads only with Read billing. Team validation does not require Read billing alongside Manage billing (`platform-identity/business-team.service.ts:41-48`), so a member can hold Manage billing alone. Whether the Team page offers that combination was not checked.
+- **Fix (proposed):** require Read billing too before the list runs (as the native BILLING section does), or leave out every row whose native preview is denied.
+
+**Lower, Inferred:**
+- **Write previews.** Some approval previews add data the write tool's permission does not cover: email automation names and counts of customers with orders or subscribed vendors (`assistant/domains/notice-preview.ts:49-51`, `:89-97`, `:149`), gated by the schedule or applications write permission; and any active vendor's name by id in a link-request preview (`assistant/domains/manager-vendors.ts:100`). The model sees preview fields.
+- **History after a narrower grant.** Earlier results stay visible (and replayed assistant text keeps them) unless the member loses the whole tool (`assistant/runtime.ts:545-551`). A few reads check an extra permission per view (`assistant/domains/settings.ts:108`, `:121`), so a member who loses only that extra grant keeps earlier results.
+- **Standing context: clean.** Each fact needs its tool to be allowed (`assistant/business-context.ts:85-94`), and each fact's query matches or narrows that tool's data. Name, kind and time zone are ungated by design, as is the owner's note.
+- **Page context: clean.** It reads no database; it only parses what the page sends.
