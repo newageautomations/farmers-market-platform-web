@@ -1,6 +1,6 @@
 # AI Assistant: standing business context (plan)
 
-Status: **Plan only, written 2026-12-14. Nothing is built.** No code, no migration, no test suite run. The database was only read. Decisions in section 9 wait for the owner.
+Status: **Plan only, written 2026-12-14. Nothing is built.** No code, no migration, no test suite run. The database was only read. **All thirteen decisions in section 9 were decided by the owner on 2026-12-14** (relayed by the orchestrating session): decision 4 is "Just raise the cap", and every other decision is approved as recommended. The build has not been approved.
 
 The owner's request (2026-12-14, web `docs/AI_ASSISTANT_P09_STOREFRONT_EDITING_PLAN.md`, section 11): "Even on sonnet high, it doesn't really pick up on any personalization of the market. It should have like info about the market in its claude md or equivalent or something to where it always knows context and can have more personalization."
 
@@ -169,18 +169,17 @@ Read once per turn at turn start, in the existing Phase A transaction, and fixed
 | JSON key and framing | about 20 |
 | **Total at the caps** | **about 3,500** |
 
-- That does not fit in 1,523 B. Room must be found first.
+- That does not fit in 1,523 B. By owner decision 4 the request cap is raised to make room (section 3.4).
 
-### 3.3 Options
+### 3.3 Options considered (decided 2026-12-14: raise the cap)
 
-| Option | Saves or adds | Status | Cost or risk |
-| --- | --- | --- | --- |
-| **a. One outline read per turn** (`domains/website.ts:292`, `perTurn: 2` → 1) | One whole outline result, whatever its size is in the worst-case request: up to 16,000 characters (about 16 to 20 KB on the wire with escaping and multibyte excerpts) if it is at `full` detail near the cap, much less if it has already fallen to `lengths` or `none` | Inferred; build step 1 prints the real figure | A second read in the same turn returns the same outline: proposals write nothing, and the editor saves only before each message. Risks: <br>• It changes P09-A behaviour that passed owner QA. <br>• The per-turn count is taken before the read runs (`runtime.ts:619`), so if the one read fails (for example `RESULT_TOO_LARGE`), no retry is left in that message. <br>• It needs a friendly answer for a repeat read ("you already have the outline for this message") instead of the generic `TOOL_TURN_LIMIT` text, so the model does not report a limit to the person. <br>• It changes the P09-A limits row in `contracts.md`. |
-| **b. Outline limit 16,000 → 14,000 characters** (`website-change.ts:51`), as discussed with the owner | At most about 2 × 2,000 characters, so about 4 KB or a little more (2 reads per turn) | Inferred | **A step function.** The outline falls from `full` to `lengths` to `none` detail (`website-change.ts:1275`). If the worst-case outline is already under 14,000 characters it saves nothing. If it sits between 14,000 and 16,000, large websites lose the field labels and excerpts from the outline (the page reads still have them). P09-C notes the fixture outline sits near the cap (P09-C plan, section 10.4), which suggests about 4 KB. Two tests assert `16_000` (`test/assistant/p09a-website.ts:201`, `p09c-theme-content.ts:203`). |
-| c. Prompt caching of the business entry | 0 B against the cap; lowers the real charge | Verified (section 3.1) | It needs a cache breakpoint before the history, which the sliding 20-message window moves. Real saving per call is small (next row). Defer. |
-| d. Business context only on some turns | Website turns cannot be left out: the complaint is about writing, and website copy is writing | — | The usable form: website turns carry minimal facts plus the note; ordinary turns, which have room, carry everything (decision 5). |
-| e. Cap 328,000 → 332,000 B (`credit-rate.ts:47`) | +4,000 B | Verified arithmetic | Opus reservation $11.90 at 16,000 output tokens (under $12), $10.95 at 4,096. About 3,000 B of room is left below the hard ceiling of about 335,000 B. |
-| f. Hard note cap in wire bytes | Bounds the note | — | Needed with any of a, b or e. |
+The owner chose the cap raise (decision 4, "Just raise the cap"). The other options are dropped:
+- **One outline read per turn:** dropped. P09-A's two outline reads per turn (`domains/website.ts:292`) stay.
+- **Outline limit 16,000 → 14,000 characters:** dropped. The 16,000-character outline limit (`website-change.ts:51`) stays.
+
+Why the remaining options don't help:
+- **Prompt caching of the business entry:** 0 B against the cap (section 3.1). It lowers only the real charge. Deferred (decision 12).
+- **Business context only on some turns:** website turns cannot be left out, because the complaint is about writing. What remains is the minimal facts in website turns (decision 5).
 
 **Ordinary turns are not tight.** Their documented worst case is 285,618 B (full market registry on the layout editor, `test:assistant-tool-loading`; Documented in web `docs/AI_ASSISTANT_IMPLEMENTATION.md:5062`, not measured by me). That leaves about 42 KB, so full facts (bounded at 2,000 B) plus the note fit.
 
@@ -189,19 +188,35 @@ Read once per turn at turn start, in the existing Phase A transaction, and fixed
 - At the customer charge (the provider rates in migration `1800600000000` × 4), that is about 1.0¢ per call on Opus 5.5, 0.5¢ on Sonnet 5.5 and 0.03¢ on Haiku 5.5. A turn makes several calls.
 - Each 1,000 B also raises the Opus reservation by $0.032 (section 3.1).
 
-### 3.4 Recommendation
-1. **Measure, then choose the lever.** The build's first step adds a maximum note and maximum facts to the `test:assistant-p09c` worst case. It prints that request's outline size (characters, wire bytes and detail level) before anything else is built.
-2. **Free room with (a)** (one outline read per turn, with the friendly repeat answer) if the outline in that request is large. It frees the most and costs the model no information.
-   - If it is small, or the owner prefers not to change P09-A, use (b), which the owner already discussed, plus (e) if (b) frees too little.
-3. **Cap the note at 2,000 wire bytes.** That is about 2,000 characters, or about 300 words, of plain English.
-   - The server validates the exact rendered size: `Buffer.byteLength(JSON.stringify(JSON.stringify(text))) - 2`.
-   - The editor shows the same count with the same formula, as "about N characters left". Text with many curly quotes or accents fills up sooner, and the counter says so.
-4. **Bound the facts in wire bytes too:** at most 1,000 B in website turns (minimal facts) and 2,000 B in ordinary turns (all facts). The server drops list entries, then shortens strings, until the facts fit. The whole `business` entry is therefore at most about 3,000 B in website turns and 4,000 B in ordinary ones.
-5. **Resulting website-turn ledger (Inferred):**
-   - With (a) at a full-size outline: 326,477 − ~16,000 + ~3,500 ≈ 314 KB, which leaves about 14 KB.
-   - With (b) alone: 326,477 − ~4,000 + ~3,500 ≈ 326.0 KB, which leaves about 2 KB. That is too little for the slider to also add bytes (section 10).
-   - With (e) alone: 326,477 + ~3,500 ≈ 330.0 KB of 332,000, which leaves about 2 KB.
-   - With (b) and (e): about 6 KB left.
+### 3.4 The plan: raise `maxProviderInput` (decided)
+1. **Bound what this feature adds**, so the worst case is fixed:
+   - **The note: at most 2,000 wire bytes.** That is about 2,000 characters, or about 300 words, of plain English.
+     - The server validates the exact rendered size: `Buffer.byteLength(JSON.stringify(JSON.stringify(text))) - 2`.
+     - The editor shows the same count with the same formula, as "about N characters left". Text with many curly quotes or accents fills up sooner, and the counter says so.
+   - **The facts:** at most 1,000 wire bytes in website turns (minimal facts) and 2,000 in ordinary turns (all facts). The server drops list entries, then shortens strings, until the facts fit.
+   - So the whole `business` entry is at most about 3,000 B in website turns and 4,000 B in ordinary ones. Together with the rule line, a website turn adds about 3,520 B: 470 for the rule, 1,000 for the facts, 2,000 for the note and about 50 for keys and framing.
+2. **Estimated new worst case (Inferred):** 326,477 + about 3,520 ≈ **329,997 B**.
+3. **Planned cap: `maxProviderInput` = 332,000 B** (`credit-rate.ts:47`), up from 328,000. That leaves about 2,000 B of margin over the estimate.
+4. **Measured at build time with the same worst-case measurement used for 328,000**, in `test:assistant-p09c` (`test/assistant/p09c-theme-content.ts:770-855`). That measurement covers the three Farmhouse website-turn shapes, each with a full history and a maximum-length message:
+   - the theme rewrite;
+   - the P09-A FAQ shape;
+   - the FAQ shape with a pending 30-step proposal in the reference block.
+
+   The build adds two things to each request: a note filled to exactly 2,000 wire bytes, and minimal facts filled to exactly 1,000 wire bytes. It prints the worst case W.
+   - The final value is `ceil((W + 2,000) / 1,000) × 1,000`. The estimate gives 332,000.
+   - **If that value would exceed about 335,000 B, stop and bring it back to the orchestrator as a question.** Don't pick another option. That is where the $12 per-call credit cap (`credit-rate.ts:38`) takes over: Opus 5.5 at 16,000 output tokens reserves $12.00 at 335,000 B.
+   - The same suite run also checks the ordinary-turn worst case (`test:assistant-tool-loading`, documented 285,618 B) with full facts and a maximum note. It stays far below the cap.
+5. **Held amounts at 332,000 B** (provider rates from migration `1800600000000` × 4; input reserved at the highest input or cache rate, `credit-rate.ts:84-93`). These are for the new comment in `credit-rate.ts`; all are under the $12 per-call cap.
+
+   | Model | Held at 4,096 output tokens | Held at 16,000 output tokens |
+   | --- | --- | --- |
+   | Opus 5.5 | $10.95 | $11.90 |
+   | Sonnet 5.5 | $5.48 | $5.95 |
+   | Haiku 5.5 (long-context rates, above 100,000) | $1.37 | $1.49 |
+
+   - The per-1,000 B cost of the raise: Opus $0.032, Sonnet $0.016, Haiku $0.004 more held per call.
+   - The arithmetic is Verified against the current comment's figures at 328,000 B (Opus $10.82 and $11.78, Sonnet $5.41 and $5.89, Haiku $1.35 and $1.47).
+6. **Resulting website-turn ledger (Inferred):** about 329,997 of 332,000 B, so about 2,000 B left. The slider plan adds no prompt bytes (section 10), so nothing else is queued against it.
 
 ## 4. Safety
 
@@ -247,7 +262,7 @@ Read once per turn at turn start, in the existing Phase A transaction, and fixed
 
 ### 4.6 May the Assistant propose edits to the note?
 - **Risk.** A note edit drafted from tool data would carry untrusted text (vendor notes, contact messages, website text) into every later turn for every member. That is a persistent injection path.
-- **Recommendation: defer.** For now the Assistant says where to edit the note: Settings, Assistant.
+- **Decided 2026-12-14 (decision 8): defer.** For now the Assistant says where to edit the note: Settings, Assistant.
 - **If the owner wants it now, all of these apply:**
   - only on the person's explicit request;
   - one tool `*.businessNote.propose`, R2, owner only;
@@ -285,14 +300,11 @@ Read once per turn at turn start, in the existing Phase A transaction, and fixed
 - `src/plugins/assistant/runtime.ts`:
   - build the entry in Phase A, after `allowed` (`:265`), minimal in website turns;
   - the rule line in `systemPrompt`, all variants.
-- Budget change per decision 4:
-  - (a) `domains/website.ts:292` plus the repeat-read answer;
-  - or (b) `website-change.ts:51` and the comment at `:1223`;
-  - or (e) `credit-rate.ts:47` and its comment.
+- `src/plugins/assistant/credit-rate.ts:47`: `maxProviderInput` 328,000 → 332,000, or the measured value of section 3.4. The comment at `:40-46` gains the 2026-12-14 owner decision, the measured worst case and the held amounts of section 3.4. No outline or per-turn limit changes.
 - `src/migrations/1803800000000-AssistantBusinessNote.ts`: one table, unique on (`businessType`, `businessId`), with `text`, `version`, `updatedBy` and timestamps. The newest on main is `1803700000000`; coordinate the number with the slider plan.
 - `static/assistant/platform-knowledge.md`: a new section `assistant.business-note` (what the note is, where to edit it). Its bytes count only when retrieved (at most 1,200 characters).
 - Generated `src/gql/graphql.ts`.
-- Docs: a `docs/platform/contracts.md` row, `docs/platform/decisions.md` entries (Proposed until approved), and the P09-A limits row if (a) or (b).
+- Docs: a `docs/platform/contracts.md` row, `docs/platform/decisions.md` entries (Approved by the owner 2026-12-14), and the request-cap figure in the P09-C row (the new cap and the measured worst case).
 
 ### 6.2 Web (`farmers-market-platform-web`)
 - `packages/api/src/assistant.ts` (query and mutation), generated operations.
@@ -328,7 +340,7 @@ Database-backed. Run it alone, never in parallel with another suite.
   - `test/assistant/p09a-website.ts`, `p09c-theme-content.ts` and `tool-loading.ts` (size measurements);
   - `runtime.ts`, `knowledge.ts`, `p10.ts`, `p13-11a.ts`, `p13-layout.ts`, `p13-team.ts` and `p13-integrations.ts`.
 - Whether each assertion really moves is Inferred. At build, the orchestrator picks which to re-run. Each runs alone, one at a time, never in parallel.
-- If decision 4 is (b), the `16_000` assertions at `p09a-website.ts:201` and `p09c-theme-content.ts:203` change.
+- The `16_000` outline assertions at `p09a-website.ts:201` and `p09c-theme-content.ts:203` stay, because the outline limit is unchanged. Those suites' cap assertions read `maxProviderInput`, so they follow the new value.
 
 ### 6.5 Owner QA checklist (draft, on `vendure_demo_market_ops`)
 Accounts: the Boerne Market Manager (market 2) and the Manna Roots Vendor (vendor 7). The migration is applied first, only on the owner's request.
@@ -350,7 +362,7 @@ Accounts: the Boerne Market Manager (market 2) and the Manna Roots Vendor (vendo
 10. **Clear the note.** Answers fall back to the facts alone.
 
 ## 7. Phasing and build order
-1. **Measure first:** add a maximum note and facts to the `test:assistant-p09c` worst case, and print that request's outline size and detail level. Apply the budget lever of decision 4 and re-measure. Stop and report if it does not fit.
+1. **Measure first:** add a maximum note and maximum facts to the `test:assistant-p09c` worst-case measurement. Set `maxProviderInput` by the rule in section 3.4. If the needed value would exceed about 335,000 B, stop and ask the orchestrator.
 2. **API:** the entity and migration, context building, rule line, GraphQL and validation; then the suite (section 6.4), run alone.
 3. **Web:** the Settings tab and panel; typecheck the touched files.
 4. **Owner QA** (section 6.5). The migration on the demo database only when the owner asks.
@@ -365,63 +377,77 @@ Accounts: the Boerne Market Manager (market 2) and the Manna Roots Vendor (vendo
   - the measured byte costs of sample entries, worst-case fact strings, the rule line and note shapes (scratch script, not the suite);
   - the demo dates and times in sections 1.6 and 6.5 (as of 2026-12-14);
   - that every settings-store precedent is user-scoped;
-  - the cap arithmetic (section 3.3e);
-  - `outline` `perTurn: 2` (`domains/website.ts:292`);
+  - the cap and held-amount arithmetic (section 3.4);
   - a vendor has no location or time zone column.
 - **Documented, not checked by me:** the 326,477 B and 285,618 B worst cases (contracts.md and the implementation record).
 - **Inferred:**
-  - the savings of options (a) and (b), which depend on the worst-case outline's real size and detail level;
+  - the estimated new worst case (about 329,997 B) before the build measures it;
   - which existing suites' assertions move;
   - the resulting ledger;
   - the maximum vendor-fact size;
   - the per-call cost;
-  - that a second outline read in one turn is redundant (true unless the person saves by hand during the turn);
   - that the model handles the note well as data.
 - **Assumed:** the exact name of the market vendor-list read tool used as a gate. The build confirms it.
 - **Not run:** any suite, build or live model turn.
 
-## 9. Owner decisions (each with a recommendation)
-1. **Placement:** a `business` entry in the reference block plus one fixed system rule line. Nothing tenant-specific in the system prompt. **Recommendation: yes.**
+## 9. Owner decisions (decided 2026-12-14)
+
+The owner decided all thirteen on 2026-12-14, relayed by the orchestrating session:
+- **Decision 4:** "4. Just raise the cap".
+- **All others:** "Every other permission should proceed as recommended".
+
+Decisions 1 to 3 and 5 to 13 are therefore decided as recommended.
+
+1. **Placement:** a `business` entry in the reference block plus one fixed system rule line. Nothing tenant-specific in the system prompt.
+   - **Decided 2026-12-14: yes**, as recommended.
 2. **Note form:**
    - (a) one free-text note with a starter outline (voice, story, specialties, always, never);
    - (b) five separate fields.
 
-   **Recommendation: (a).** Fewer bytes and simpler to edit; the outline guides without forcing.
-3. **Note size:** 1,000, **2,000** or 4,000 wire bytes. **Recommendation: 2,000** (about 300 words), counted on the wire (section 3.4).
+   **Decided 2026-12-14: (a)**, as recommended. It uses fewer bytes and is simpler to edit; the outline guides without forcing.
+3. **Note size:** 1,000, 2,000 or 4,000 wire bytes.
+   - **Decided 2026-12-14: 2,000** (about 300 words), counted on the wire, as recommended.
 4. **How to make room in website editor turns:**
-   - (a) one outline read per turn, with a friendly repeat answer;
+   - (a) one outline read per turn;
    - (b) outline limit 16,000 → 14,000 characters;
-   - (e) cap 328,000 → 332,000 B.
+   - (e) raise the request cap.
 
-   **Recommendation: measure first, then (a)** if the worst-case outline is large; otherwise (b), plus (e) if needed (section 3.4).
-   - (a) frees the most, but it changes P09-A behaviour that passed owner QA, and a failed outline read leaves no retry in that message.
-   - (b) is what the owner already discussed. It frees at most about 4 KB, can free nothing, and can drop outline detail on large websites.
-   - (e) costs reservation headroom: $11.90 of the $12 limit at 16,000 output tokens.
-5. **Facts in website turns:** minimal (name, kind, location, time zone) plus the note; all facts in ordinary turns. **Recommendation: yes.**
-6. **Storage:** a dedicated table and migration `1803800000000`, or the core settings store. **Recommendation: the table.**
+   **Decided 2026-12-14: (e)**, owner's words "Just raise the cap". It overrides the recommendation.
+   - (a) and (b) are dropped. P09-A's two outline reads per turn and the 16,000-character outline limit stay.
+   - The cap goes to 332,000 B, or to the measured need plus a 2,000 B margin.
+   - Past about 335,000 B the build stops and asks (section 3.4).
+5. **Facts in website turns:** minimal (name, kind, location, time zone) plus the note; all facts in ordinary turns.
+   - **Decided 2026-12-14: yes**, as recommended.
+6. **Storage:** a dedicated table and migration, or the core settings store.
+   - **Decided 2026-12-14: the table**, as recommended.
+   - The migration takes the next free number after `1803700000000`. `1803800000000` is a placeholder (section 10).
 7. **Who edits the note:**
    - (a) the business owner only;
    - (b) also team members with a new delegable permission.
 
-   **Recommendation: (a).** Every member with Assistant access reads it.
+   **Decided 2026-12-14: (a)**, as recommended. Every member with Assistant access reads it.
 8. **Assistant-proposed note edits:**
    - (a) defer: the Assistant points to Settings, Assistant;
-   - (b) an owner-only R2 card, on explicit request only, never in website or layout turns, always approved by a person.
+   - (b) an owner-only R2 card.
 
-   **Recommendation: (a).**
-9. **History:** keep only the current note, its version, editor and time; no revision history. **Recommendation: yes.** It is simplest and keeps less text.
-10. **Guard rails in the editor:** the privacy notice; refuse card-like numbers and control characters; allow phones and emails. **Recommendation: yes.**
-11. **Vendor location:** from the note only, with no new profile fields now. The vendor time zone stays the account zone already used for `now`. **Recommendation: yes.** A profile location field is a separate native feature.
-12. **Prompt caching of the entry:** not now; it saves a little money and no bytes against the cap. **Recommendation: defer.**
+   **Decided 2026-12-14: (a), deferred**, as recommended.
+9. **History:** keep only the current note, its version, editor and time; no revision history.
+   - **Decided 2026-12-14: yes**, as recommended.
+10. **Guard rails in the editor:** the privacy notice; refuse card-like numbers and control characters; allow phones and emails.
+    - **Decided 2026-12-14: yes**, as recommended.
+11. **Vendor location:** from the note only, with no new profile fields now. The vendor time zone stays the account zone.
+    - **Decided 2026-12-14: yes**, as recommended.
+12. **Prompt caching of the entry.**
+    - **Decided 2026-12-14: deferred**, as recommended.
 13. **Other businesses' market names in a vendor's facts** (section 10, tainted turns):
-    - (a) keep them, if the slider treats another business's names as not outside-authored, or if the slider is not built;
+    - (a) keep them;
     - (b) drop them and keep counts and the vendor's own private markets.
 
-    **Recommendation: follow the slider plan's S1 classification.** Until it exists, (a).
+    **Decided 2026-12-14: follow the slider plan's S1 classification; until then (a)**, as recommended.
 
 ## 10. Interactions with the permission slider plan (planned in parallel)
 Its plan is web `docs/AI_ASSISTANT_PERMISSION_SLIDER_PLAN.md` on branch `claude/assistant-permission-slider-plan`. Both sessions left notes in the shared notes folder (`permission-slider-plan.md`, `standing-context-plan.md`). What the slider plan's note says, and what follows here:
-- **Bytes.** The slider adds no prompt bytes: it replaces one sentence at `runtime.ts:76` with one of similar length. So this plan is the only new consumer of the website-turn ledger (section 3.4). Both share the 328,000 B cap and `maxContextChars` 24,000. This plan adds nothing to history, because the reference is not stored.
+- **Bytes.** The slider adds no prompt bytes: it replaces one sentence at `runtime.ts:76` with one of similar length. So this plan is the only new consumer of the website-turn ledger (section 3.4). Both share the request cap (328,000 B today, 332,000 B planned by owner decision 4) and `maxContextChars` 24,000. This plan adds nothing to history, because the reference is not stored.
 - **The level stays out of the model's context.** The slider plan keeps the approval level server-side, read at execution. That matches this plan: the `business` entry never carries a level, and the note can neither state nor change one.
 - **Tainted turns.** The slider plan (its section 4.1, decision 6) makes a turn "tainted" once it reads outside-authored text, and no write after that runs automatically. It asks that standing context drawn from outside-authored text count as tainted. Applied here:
   - **The owner note** is the business's own text, editable by the owner only (decision 7). Recommendation: **not tainted**. If team members could edit it (decision 7b), the slider plan should decide whether member-written text counts.
@@ -434,3 +460,8 @@ Its plan is web `docs/AI_ASSISTANT_PERMISSION_SLIDER_PLAN.md` on branch `claude/
   - The slider plan says earlier turns' tool results are replayed in history (its section 4.1, citing `runtime.ts:457-484`).
   - My reading: history replays only user text and assistant replies (`runtime.ts:460`, `role = 'user' OR role = 'assistant'`). From earlier turns only tool group names come back, through `recentToolGroups` (`runtime.ts:477-484`), and those only preload definitions.
   - Taint can still carry over when an assistant reply quoted outside text. So the slider plan's conclusion that taint should follow the conversation may still hold, for a different reason. Status: Conflict, for the two sessions to settle.
+- **Slider decisions relayed 2026-12-14** (noted only; they change nothing here):
+  - no slider position may ever move money;
+  - the slider becomes a real slider control that mirrors the existing effort slider.
+
+  Neither change affects this plan's bytes or its Settings "Assistant" tab. If the slider plan puts its control there too, both share the tab.
