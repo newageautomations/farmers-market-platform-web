@@ -11,7 +11,7 @@
   "dependencies": {
     "react": "19.3.0",
     "react-dom": "19.3.0",
-    "vite": "8.3.2",
+    "vite": "8.3.7",
     "tailwindcss": "4.3.3",
     "@tailwindcss/vite": "4.3.3",
     "@market/api": "0.1.0",
