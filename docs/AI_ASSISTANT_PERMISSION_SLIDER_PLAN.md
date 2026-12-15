@@ -510,9 +510,9 @@ Each has my recommendation. **Decisions 1 to 4 decide whether the feature is saf
    **Recommendation: yes**, but only together with decisions 2, 3, 6 and 8, and built in phases (section 7).
 2. **The floor: F1 team and authority, F2 free-text or bulk messages to outside people, F3 consent, F4 cards a person must complete, F6 the setting itself (section 2.2). Always a card at every position?**
    **Recommendation: yes to all five.** F4 and F6 are structural anyway.
-3. **Widen the floor to every `sendsNotification` tool and every `destructive` tool?**
+3. **How wide is the floor?** Keep it narrow and define F2 by what leaves the business: Assistant-written text that is sent, published or shared, including through an earlier draft (section 2.2, "A gap in F2"). Or widen it to every `sendsNotification`, `changesPublicVisibility` and `destructive` tool?
    - Widening would make positions 2 and 4 much smaller: position 2 would add almost nothing.
-   - **Recommendation: no.** Keep the narrow F2, and rely on the daily R4 cap (decision 5) and the history for the destructive own-business R4 tools. Revisit after S2 use.
+   - **Recommendation: narrow, defined by what leaves the business.** Until the per-adapter "releases text" check exists, floor every release tool listed in section 2.2. Rely on the daily R4 cap (decision 5) and the history for the destructive own-business R4 tools. Revisit after S2 use.
 4. **Money (F5) at position 4: allowed?** The owner's words say yes.
    **Recommendation: yes, only as phase S3, and only with:**
    - both caps set by the owner first;
