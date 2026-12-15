@@ -5,6 +5,7 @@ import { FarmstandButton } from '@market/ui/farmstand';
 import { SandboxedEmailFrame } from '../email/SandboxedEmailFrame';
 import { RouteLink } from '../vendor/common';
 import { routeId } from './links';
+import { riskLabel } from './risk';
 import { when } from './when';
 import {
   LayoutProposalControls,
@@ -59,6 +60,28 @@ const states: Record<
   failed: { label: 'Failed', tone: 'danger' },
   rejected: { label: 'Declined', tone: 'neutral' },
 };
+
+/**
+ * The card's status label and tone. Shared with Settings, Assistant, Activity (permission slider
+ * S0), which has no result and so passes no headline.
+ */
+export function actionState(
+  status: string,
+  outcomeCode: string | null,
+  headline?: unknown,
+) {
+  if (status === 'failed' && outcomeCode === 'REFUND_FAILED')
+    return { label: 'Refund failed', tone: 'danger' as const };
+  if (status === 'failed' && outcomeCode === 'COLLECTION_FAILED')
+    return {
+      label:
+        typeof headline === 'string' && !headline.startsWith('Payment failed')
+          ? 'Not collected'
+          : 'Payment failed',
+      tone: 'danger' as const,
+    };
+  return states[status] ?? { label: status, tone: 'neutral' as const };
+}
 
 /** `unchecked`: an approval was sent and no result is known yet. */
 export type Confirmation = 'unchecked' | 'checked';
@@ -204,22 +227,11 @@ export function ActionPreview({
   pictures?: CardPictures;
 }) {
   const preview = action.preview!;
-  const state =
-    action.status === 'failed' && action.outcomeCode === 'REFUND_FAILED'
-      ? { label: 'Refund failed', tone: 'danger' as const }
-      : action.status === 'failed' && action.outcomeCode === 'COLLECTION_FAILED'
-        ? {
-            label:
-              typeof action.result?.headline === 'string' &&
-              !action.result.headline.startsWith('Payment failed')
-                ? 'Not collected'
-                : 'Payment failed',
-            tone: 'danger' as const,
-          }
-        : (states[action.status] ?? {
-            label: action.status,
-            tone: 'neutral' as const,
-          });
+  const state = actionState(
+    action.status,
+    action.outcomeCode,
+    action.result?.headline,
+  );
   const open = action.status === 'pending';
   const collection = action.tool === 'market.collection.collect';
   const invoice = action.tool.startsWith('market.invoice.') || collection;
@@ -273,10 +285,15 @@ export function ActionPreview({
     !confirmText ||
     typed.normalize('NFKC').trim().toLowerCase() ===
       confirmText.normalize('NFKC').trim().toLowerCase();
+  // Permission slider S0: every card names its risk class next to its status.
+  const risk = riskLabel(preview.risk);
   const badge = (
-    <Badge tone={unchecked ? 'warning' : state.tone}>
-      {unchecked ? 'Result not confirmed' : state.label}
-    </Badge>
+    <span className="assistant-action-badges">
+      {risk && <Badge>{risk}</Badge>}
+      <Badge tone={unchecked ? 'warning' : state.tone}>
+        {unchecked ? 'Result not confirmed' : state.label}
+      </Badge>
+    </span>
   );
   if (collapsed)
     return (

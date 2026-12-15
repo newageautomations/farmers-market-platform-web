@@ -432,6 +432,13 @@
   margin: 0;
   font-size: 15px;
 }
+/* Permission slider S0: the risk and status badges stay together at the head's end. */
+.assistant-action-badges {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
 .assistant-action-buttons {
   display: flex;
   flex-wrap: wrap;
