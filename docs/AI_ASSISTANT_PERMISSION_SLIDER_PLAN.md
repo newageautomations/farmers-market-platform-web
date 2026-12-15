@@ -172,6 +172,8 @@ What this shows: **11 of 102 decided R1-R4 cards (84 succeeded, 11 declined, 7 f
 ## 2. What the slider changes, level by level
 
 ### 2.1 Shape: five positions, one per risk level, plus a fixed floor
+> **Superseded 2026-12-15 by decision 20:** three modes (Manual approval, Auto-approve, Full access) replace the five positions; see section 13.4. The text below is kept for the record. The floor (section 2.2) still applies to every mode.
+
 The owner asked that the slider "reflect our risk levels". So each position means "tools up to this risk level run without a card". The positions:
 
 | Position | Name in the UI (draft) | Runs without a card |
@@ -222,6 +224,8 @@ So **F2 must be defined by what leaves the business, not by the tool's input**: 
 Decision 3 asks whether to widen the floor to all `sendsNotification`, `changesPublicVisibility` and `destructive` tools instead.
 
 ### 2.3 What each position adds (tool counts are approximate)
+> **Superseded 2026-12-15:** by section 12.3 (the measured lists) and decision 20 (modes). Kept for the record.
+
 The agent counted about 272 registered tools: R0 92, R1 32, R2 23, R3 81, R4 44 (agent tally, Inferred). `tool-groups.ts` lists 273 quoted names, and the server refuses to start unless every tool is in exactly one group (`tool-groups.ts:16-17`). The build must produce the exact per-position list from the registry and check it in the suite (section 6.4, item 2). The counts below remove POS tools (never offered, D33) and the floor as recommended.
 
 | Position | Newly automatic (approx.) | Examples (agent unless a line is cited) | Still a card |
@@ -581,6 +585,17 @@ Questions 2 to 4 of the pre-S1 finding (section 12). Question 1 (whether names t
 17. **Text released later without being shown (12.5).** Owner: "Recommended, but make sure to give this to me as manual QA." `vendor.application.saveDraft` and `market.vendorDirectory.save` stay cards in S1. The S1 QA checklist must show, with automatic actions on, that saving an application draft and saving a vendor directory description still show a card.
 18. **The per-message cap (decision 5).** Owner: "Recommended, but give me manual QA for this." At most 5 automatic writes per message apply in S1; any further write in that message is prepared as a card. The S1 QA checklist needs a step where a sixth automatic write in one message becomes a card (section 13.1 says how). The daily caps stay in S2.
 
+### 9.4 Decided on taint and the control (2026-12-15, relayed by the orchestrating session)
+Owner: "Approve both recommendations."
+19. **What taints a conversation (12.4, 13.2).** Only free text written by someone outside the business (class A, 12.1), plus attached pictures. Names chosen by other businesses or customers (class B) do not taint.
+    - `market.day.read` taints only when a help request in the result has text; `market.applications.read` only when it returns answers.
+    - Names are revisited before S2.
+    - For the person: reads and answers continue normally; every action that would have run on its own becomes a card for the rest of that conversation; a new conversation starts clean.
+20. **Three modes replace the five positions (13.4).** Manual approval (the default; nothing runs on its own), Auto-approve (R1 and R2 except the floor and decisions 16 to 18) and Full access (adds R3 and R4, in S2).
+    - Full access keeps: money always asking (decision 4); the whole floor (F1 team and authority, F2 Assistant-written text to outsiders, F3 others' email consent, F4 cards a person must complete, F6 the setting itself); decision 15 option A; the tainted-conversation rule; typed confirmation of the business name and the 30-day expiry (decision 8); and the dev/test-only gate (decision 14).
+    - **Supersedes** the five positions of sections 2.1 and 2.3 and the position numbers in decisions 4, 8, 10, 13 and 15. Read "position 0" as Manual approval, "positions 1 and 2" as Auto-approve and "positions 3 and 4" as Full access. The old text is kept for the record.
+    - The S1 slider has two stops (Manual approval, Auto-approve); S2 adds Full access. Each mode shows its consequence text.
+
 ## 10. Interaction with the parallel "standing business context" plan
 - **Keep the slider level out of the standing context.** It is an authorisation setting, and the server must read it at execution under lock (section 2.5). If it also appeared in model-visible context, the model would reason about it, and an injection could argue with it. The model learns the outcome per action from the tool result only (section 4.6).
 - **Prompt budget.** This plan adds no bytes to the system prompt or the reference block, apart from replacing one sentence at `runtime.ts:83` with one of similar length (section 4.6). Both features share:
@@ -791,8 +806,8 @@ Section 4.1 decides the rule but not its presentation. As designed (Inferred unt
 ### 13.3 Read scoping
 (Section 13.5, from the read-scoping check.)
 
-### 13.4 Three modes instead of five positions (sketch, owner request 2026-12-15)
-The owner: "I want the permissions of the slider to resemble somewhat what claude code and codex have. You can allow it to auto approve, make everything manual approve, or give it full access (which we still would require approval for things that move money)." How the modes map to risk classes is not yet confirmed by the owner; this sketch assumes the orchestrator's reading.
+### 13.4 Three modes instead of five positions (decided 2026-12-15, decision 20)
+The owner: "I want the permissions of the slider to resemble somewhat what claude code and codex have. You can allow it to auto approve, make everything manual approve, or give it full access (which we still would require approval for things that move money)." The mapping below was approved as decision 20, and the open questions at the end of this section are answered there: Full access keeps all six. S1 shows two stops.
 
 | Mode | Runs on its own | Always asks |
 | --- | --- | --- |
