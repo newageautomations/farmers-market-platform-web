@@ -291,6 +291,32 @@ export interface AssistantAction {
   expiresAt: string | null;
   outcomeCode: string | null;
   result: Record<string, unknown> | null;
+  /**
+   * Permission slider S0: who approved it, `person` (S0 writes nothing else; `automatic` is
+   * reserved for S1). null while pending, and for declined and expired actions.
+   */
+  approvedBy: string | null;
+}
+/**
+ * Permission slider S0: one decided Assistant action for Settings, Assistant, Activity
+ * (`assistantActivity`). Metadata only. The business owner gets every member's actions; anyone
+ * else only their own. `title` is null when the caller can no longer use the tool.
+ */
+export interface AssistantActivityRecord {
+  id: string;
+  tool: string;
+  title: string | null;
+  /** R1 to R4. */
+  risk: string | null;
+  /** As `AssistantAction.status`. */
+  status: string;
+  outcomeCode: string | null;
+  approvedBy: string | null;
+  member: string;
+  mine: boolean;
+  conversationId: string | null;
+  createdAt: string;
+  decidedAt: string | null;
 }
 export interface AssistantChatMessage {
   id: string;
@@ -464,7 +490,7 @@ export interface AssistantUsageRecord {
 
 const document = <R, V>(s: string) => parse(s) as TypedDocumentNode<R, V>;
 const action =
-  'id tool status previewHash expiresAt outcomeCode result preview { title effect risk notes confirmText layoutPlan fields { label value } email { templateKey draftRevision contentHash } teamChange { employee roleBefore roleAfter added removed unchanged ceilingEffect ceilingAdded ceilingRemoved ceilingAfter assistantAccess } dashboardLayout { columns before { id label column row width height hidden } after { id label column row width height hidden } changes } rentalImage { rentalId rentalName currentImageUrl imageId remove awaiting imageUrl } websiteChange { websiteId version draftFingerprint summary lines { group label before after note } pictures { field label page assetId url alt chosen } } }';
+  'id tool status previewHash expiresAt outcomeCode result approvedBy preview { title effect risk notes confirmText layoutPlan fields { label value } email { templateKey draftRevision contentHash } teamChange { employee roleBefore roleAfter added removed unchanged ceilingEffect ceilingAdded ceilingRemoved ceilingAfter assistantAccess } dashboardLayout { columns before { id label column row width height hidden } after { id label column row width height hidden } changes } rentalImage { rentalId rentalName currentImageUrl imageId remove awaiting imageUrl } websiteChange { websiteId version draftFingerprint summary lines { group label before after note } pictures { field label page assetId url alt chosen } } }';
 const message = `id seq role text createdAt toolName toolOutcome data action { ${action} }`;
 const businessContext =
   'kind facts { label value } note version updatedAt canEdit limit';
@@ -743,6 +769,21 @@ export function createAssistantApi(options: TransportOptions) {
           { conversationId: conversationId ?? null },
         )
       ).assistantUsage,
+    /**
+     * Permission slider S0: decided Assistant actions of this workspace, newest first (limit 1 to
+     * 100). `before` is the last row's `createdAt` for the next page. FORBIDDEN without Assistant
+     * access.
+     */
+    activity: async (options: { limit?: number; before?: string | null } = {}) =>
+      (
+        await run<
+          { assistantActivity: AssistantActivityRecord[] },
+          { limit: number; before: string | null }
+        >(
+          'query AssistantActivity($limit: Int, $before: DateTime) { assistantActivity(limit: $limit, before: $before) { id tool title risk status outcomeCode approvedBy member mine conversationId createdAt decidedAt } }',
+          { limit: options.limit ?? 50, before: options.before ?? null },
+        )
+      ).assistantActivity,
     /** Standing business context for Settings, Assistant. FORBIDDEN without Assistant access. */
     businessContext: async () =>
       (

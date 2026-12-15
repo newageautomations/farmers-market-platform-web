@@ -35,6 +35,7 @@ import type { MarketService } from '../market/service';
 import type { ManagementService } from '../management/service';
 import { SettingsLink, SettingsPanel } from './SettingsPanel';
 import { ProfileImageSettings } from './ProfileImageSettings';
+import { AssistantActivity } from './AssistantActivity';
 import { AssistantBusinessSettings } from './AssistantBusinessSettings';
 import { ProviderLogo } from './providers';
 import './settings-workspace.css';
@@ -318,10 +319,16 @@ export function SettingsWorkspace({
         {view === 'assistant' &&
           connection &&
           (scope === 'VENDOR' || scope === 'MARKET') && (
-            <AssistantBusinessSettings
-              key={`${scope}:${connection.channelToken}`}
-              connection={connection}
-            />
+            <>
+              <AssistantBusinessSettings
+                key={`${scope}:${connection.channelToken}`}
+                connection={connection}
+              />
+              <AssistantActivity
+                key={`activity:${scope}:${connection.channelToken}`}
+                connection={connection}
+              />
+            </>
           )}
         {!views.length && (
           <EmptyState title="Settings unavailable">

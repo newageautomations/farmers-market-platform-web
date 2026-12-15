@@ -337,6 +337,7 @@ const proposalAction = (
     expiresAt: null,
     outcomeCode: null,
     result: null,
+    approvedBy: null,
     preview: {
       title: 'Layout design proposal',
       effect: 'Previews this proposal in the layout editor.',
