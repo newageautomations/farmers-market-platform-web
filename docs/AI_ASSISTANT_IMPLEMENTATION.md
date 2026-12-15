@@ -19,7 +19,7 @@ This is the single cumulative technical handoff for the AI assistant project. Th
 | P06 Implement usage metering, allowances and top-ups | TEST metering and purchased-credit infrastructure implemented. D06 commercial activation and owner manual QA remain open. See [P06](#p06-assistant-usage-metering-allowances-and-top-ups) and [TEST purchases](#p06-continuation-test-ai-credit-purchases). |
 | P07 Vendor workflows | Owner testing passed. Implementation remains in progress for the partial capabilities in P07.15. |
 | P08 Market-manager workflows | Owner testing passed. Implementation remains in progress for the recorded partial capabilities. |
-| P09 Storefront editing | In progress, no longer deferred (D40). P09-0 and P09-A implemented 2026-12-13 and passed owner QA. P09-C (theme-specific content) implemented 2026-12-14 and committed locally. Owner QA passed steps 1 to 3, 7, 8 and 10 to 12, and the retest passed 5, 6 and 9. Step 4 (featured products and categories) and retest items A to C (sections added with their whole content, feature icons, the editor sliding up with Write with AI open) were built the same day and await a retest; the request cap is now 328,000 B. P09-B (images) is not built. See [P09-0 and P09-A](#eighteenth-batch-p09-0-and-p09-a-storefront-website-editing) and [P09-C](#nineteenth-batch-p09-c-theme-specific-website-content). |
+| P09 Storefront editing | No longer deferred (D40). P09-0 and P09-A implemented 2026-12-13, passed owner QA and are merged (API PR 19, web PR 20). P09-C (theme-specific content, with pictures) implemented 2026-12-14; owner QA passed on 2026-12-14, including every retest. P09-B (images) was folded into P09-C by owner decision. The request cap is 328,000 B. See [P09-0 and P09-A](#eighteenth-batch-p09-0-and-p09-a-storefront-website-editing) and [P09-C](#nineteenth-batch-p09-c-theme-specific-website-content). |
 | P10 and P11 Layout design and reference images | The owner passed the live output-limit retest. The booth typography follow-up has local verification and shares the P12 owner handoff. |
 | P12 Operational hardening and integrated pilot | Local development under the owner's exception. On 2026-12-04 the owner reported that P12 testing passed. Release qualification and the release gates remain open. |
 | P13 Coverage parity | In progress. All 172 action rows reconciled. P13-1 (vendor email), P13-2 (market workspace email), P13-3 (market layout management) and P13-4 (vendor QuickBooks read and payment-account readiness) reported passed by the owner. P13-5 (market team parity and invitation resend/cancel) implemented, awaiting owner QA. POS AI capabilities deferred by owner decision D33 (2026-12-05). Full parity is not claimed. See [P13](#p13-capability-parity-reconciliation-and-first-gap-closing-batch), [P13-3](#third-batch-p13-3-market-layout-management-parity) and [P13-4](#fourth-batch-p13-4-vendor-financial-integration-reads-pos-deferred) and [P13-5](#fifth-batch-p13-5-market-team-parity-and-invitation-resendcancel). |
@@ -4868,9 +4868,9 @@ Records read on 2026-12-13 (read-only queries and the native eligibility code, n
 
 ## Eighteenth batch (P09-0 and P09-A): storefront website editing
 
-Implemented 2026-12-13 under decision D40. Plan, owner answers and build record: [AI_ASSISTANT_P09_STOREFRONT_EDITING_PLAN.md](AI_ASSISTANT_P09_STOREFRONT_EDITING_PLAN.md) (sections 2, 3, 5, 6.4, 9 and 11). The owner answered decisions 1 to 15 and approved building P09-0 and P09-A on 2026-12-13. API branch `claude/focused-moser-11b046`, web branch `claude/p09-storefront-editing-plan`. Nothing is committed. No migration. Nothing touched `vendure_demo_market_ops` (plan section 11). Paths without a prefix are in the API repository.
+Implemented 2026-12-13 under decision D40. Plan, owner answers and build record: [AI_ASSISTANT_P09_STOREFRONT_EDITING_PLAN.md](AI_ASSISTANT_P09_STOREFRONT_EDITING_PLAN.md) (sections 2, 3, 5, 6.4, 9 and 11). The owner answered decisions 1 to 15 and approved building P09-0 and P09-A on 2026-12-13. API branch `claude/focused-moser-11b046`, web branch `claude/p09-storefront-editing-plan`. Merged as API PR 19 and web PR 20. No migration. Nothing touched `vendure_demo_market_ops` (plan section 11). Paths without a prefix are in the API repository.
 
-P09 is no longer deferred. P09-C (theme-specific content) is next, then P09-B (images); neither is built.
+P09 is no longer deferred. P09-C (theme-specific content) followed on 2026-12-14, with P09-B (images) folded into it by owner decision; see the nineteenth batch.
 
 ### What changed
 
@@ -4976,7 +4976,7 @@ Record decisions (orchestrating session, 2026-12-14): `manager-stores.website-cr
 
 ## Nineteenth batch (P09-C): theme-specific website content
 
-Implemented 2026-12-14 under decision D40, as approved in [AI_ASSISTANT_P09C_THEME_CONTENT_PLAN.md](AI_ASSISTANT_P09C_THEME_CONTENT_PLAN.md) (owner answers in section 9.1, build record in section 10). API branch `claude/p09c-theme-content` (from API `main` at `01a777b`), web branch `claude/p09c-theme-content-plan`. Committed locally on both branches; not pushed, no PR. No migration. `vendure_demo_market_ops` was only read. Paths without a prefix are in the API repository.
+Implemented 2026-12-14 under decision D40, as approved in [AI_ASSISTANT_P09C_THEME_CONTENT_PLAN.md](AI_ASSISTANT_P09C_THEME_CONTENT_PLAN.md) (owner answers in section 9.1, build record in section 10). API branch `claude/p09c-theme-content` (from API `main` at `01a777b`), web branch `claude/p09c-theme-content-plan`. Committed on both branches and opened as paired PRs to `main`. No migration. `vendure_demo_market_ops` was only read. Paths without a prefix are in the API repository.
 
 ### What changed
 
@@ -5079,7 +5079,7 @@ Owner decision "Add pictures to P09-C"; the ten choices in the plan's section 10
 
 ### Owner QA
 
-The plan's section 6.5, steps 1 to 12, on `vendure_demo_market_ops`, as the Manna Roots Vendor and the Boerne Market Manager. The setup is done by hand first: a Farmhouse Premium and an Editorial website for Manna Roots and an Editorial website for Boerne, none live, plus Boerne website 35 (Hearth). The branches must first be merged into, or checked out in, the main checkouts (the demo runs from there), and all four demo processes restarted.
+**Passed on 2026-12-14, including every retest** (steps 1 to 12, retest items A to C, the editor layout, the per-message limit wording, the Start-menu focus fix, the preview scaling and the pictures). The plan's section 6.5, steps 1 to 12, on `vendure_demo_market_ops`, as the Manna Roots Vendor and the Boerne Market Manager. The setup is done by hand first: a Farmhouse Premium and an Editorial website for Manna Roots and an Editorial website for Boerne, none live, plus Boerne website 35 (Hearth). The branches must first be merged into, or checked out in, the main checkouts (the demo runs from there), and all four demo processes restarted.
 
 ## Next batch
 

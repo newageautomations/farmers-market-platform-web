@@ -1,6 +1,6 @@
 # AI Assistant P09: storefront website editing (plan)
 
-Status: **All owner decisions (1-15) answered on 2026-12-13 (section 9). The owner approved building P09-0 and P09-A on 2026-12-13; both are built and uncommitted. Owner QA on 2026-12-14 passed all steps except 3 and 5; both were fixed and passed the owner's retest the same day (section 11, "Owner QA fixes"). Not committed. P09-C and P09-B are not built.** The plan sections below are unchanged by the build except where section 11 lists a difference. Decision D40 authorizes P09 as its own phase. Section 10 lists the sections the answers changed.
+Status: **All owner decisions (1-15) answered on 2026-12-13 (section 9). The owner approved building P09-0 and P09-A on 2026-12-13; both are built. Owner QA on 2026-12-14 passed all steps except 3 and 5; both were fixed and passed the owner's retest the same day (section 11, "Owner QA fixes"). P09-0 and P09-A are merged (API PR 19, web PR 20). P09-C was built on 2026-12-14 and passed owner QA the same day, including every retest (`AI_ASSISTANT_P09C_THEME_CONTENT_PLAN.md`). P09-B (images) was folded into P09-C by owner decision (that plan's section 10.10).** The plan sections below are unchanged by the build except where section 11 lists a difference. Decision D40 authorizes P09 as its own phase. Section 10 lists the sections the answers changed.
 
 Read at API `d216df0` and web `9e33481` (both `origin/main` on 2026-12-13). Labels:
 - **Verified**: I read it in code or measured it myself.
@@ -595,9 +595,9 @@ Nothing remains open in section 9.
 - **Decisions 11 to 15 answered (third update):** sections 3.4 (tap-to-call phone design), 6 (files and QA step 14), 8 (build order and first step) and 9.2 (answers; nothing left open).
 - **Decision 8 answered (second update):** P09-C theme-specific content is added as the next batch after P09-A is verified (section 7, section 7.1); decision 15 on the order of P09-B and P09-C is added.
 
-## 11. What was built (P09-0 and P09-A, 2026-12-13, uncommitted)
+## 11. What was built (P09-0 and P09-A, 2026-12-13; merged as API PR 19 and web PR 20)
 
-Both worktrees, uncommitted. No migration. Nothing touched `vendure_demo_market_ops`.
+Built in both worktrees and later merged (API PR 19, web PR 20). No migration. Nothing touched `vendure_demo_market_ops`.
 
 **API** (`farmers-market-platform`):
 - `contact-validation.ts`: format rules for new or changed entries only; phones parsed with a US default and stored as E.164, so every accepted number is tap-to-call.
