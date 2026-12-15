@@ -1,6 +1,6 @@
 # AI Assistant permission slider (plan)
 
-Status: **Plan written 2026-12-14. Phase S0 is built (section 11), owner QA pending; S1 and S2 are not built and each needs its own go-ahead.** While planning, the demo database was only read: two SELECTs in one read-only transaction (`BEGIN READ ONLY`, rolled back) on `vendure_demo_market_ops`. **Owner decisions recorded 2026-12-14 (section 9):** decisions 1 to 15 are decided. Decision 4 is **no**: no position ever moves money. Decision 10 is a slider that mirrors the effort slider. The rest were approved as recommended. Decision 15 (invoices and booth units on Automatic-payments markets) is decided as option A. Several decisions reverse rules recorded today (section 0.2).
+Status: **Plan written 2026-12-14. Phase S0 is built and merged (section 11) and passed owner QA. The owner approved S1 on 2026-12-15; its pre-S1 lists are in section 12. S2 is not built and needs its own go-ahead.** While planning, the demo database was only read: two SELECTs in one read-only transaction (`BEGIN READ ONLY`, rolled back) on `vendure_demo_market_ops`. **Owner decisions recorded 2026-12-14 (section 9):** decisions 1 to 15 are decided. Decision 4 is **no**: no position ever moves money. Decision 10 is a slider that mirrors the effort slider. The rest were approved as recommended. Decision 15 (invoices and booth units on Automatic-payments markets) is decided as option A. Several decisions reverse rules recorded today (section 0.2).
 
 Read at API `91ed8c7` and web `e0d9a8f` (both `main`, 2026-12-14). **Citations re-checked 2026-12-14** against API `58f8691` and web `f981a10` (both `main`, with standing business context merged) plus the S0 changes, mapped mechanically by a line diff (section 11.4). Labels:
 - **Verified**: I read it in code or measured it myself.
@@ -654,3 +654,86 @@ As the **Boerne Market Manager (market 2)**:
 - No setting, slider, automatic path, tainted-turn rule, caps, prompt sentence or knowledge section: those are S1 and S2.
 - "Ran automatically", "Change it back", "Stop automatic actions" and "Report a problem": S1 and S2.
 - Leftover disposable databases from three failed suite runs during the build, kept and not dropped: `vendure_test_assistant_1797306250191_9c9026`, `vendure_test_assistant_1797306416821_11d0a3` and `vendure_test_assistant_1797306578773_0b9c40`.
+
+## 12. Pre-S1 lists (2026-12-15)
+
+The two lists section 7 item 0 requires before S1. Read at API `996989e` (main, S0 merged) by three read-only research agents; marked (agent) unless I re-read the line. I re-read: `market.contactMessages.read` and `market.day.read` (`domains/manager-day.ts:191-196`, `:94-97`), `vendor.application.submit` (`domains/participation.ts:47-50`), `account.email.campaignSend` (`domains/email.ts:569-571`) and `vendor.marketListing.request` (`domains/market-catalog.ts:83-86`). Counts include each `kind` instance of a shared adapter.
+
+### 12.1 Outside-authored text per R0 tool (section 4.1)
+Classes:
+- **A**: free text written by someone outside the business (the public, a customer, another business).
+- **B**: only short names or labels another business or a customer chose (business, market, product, customer names), each clipped to at most 200 characters (`contract.ts:131-134`).
+- **C**: the business's own data. Ten vendor and nine market C tools return free text the business's own team wrote.
+
+| Business | A | B | C |
+| --- | --- | --- | --- |
+| Market (35 tools) | 3 | 11 | 21 |
+| Vendor and shared (53) | 5 | 17 | 31 |
+
+**A, market:**
+- `market.contactMessages.read` (`domains/manager-day.ts:191`): the public sender's name, email, subject, message text and form answers.
+- `market.day.read` (`:86`): `assistance[].description`, up to 300 characters, written by a vendor asking for help (`:97`).
+- `market.applications.read` (`domains/manager-applications.ts:45`), only with `includeAnswers`: the applicant's answers, up to 400 characters each (`:57`, `:71-75`).
+
+**A, vendor and shared:**
+- `vendor.contactMessages.read` (`domains/order-operations.ts:136`): public name, email, subject, order number; one message adds the phone number and the text (up to 5,000 characters, `:111`, `:116`).
+- `account.directEmail.recipients` (`domains/direct-email.ts:61`): `detail` is a website message's subject (`:70`).
+- `vendor.application.formRead` (`domains/applications.ts:69`): the market's question labels and choices, also in `informationRequests` (`:46`, `:82`).
+- `vendor.documents.read` (`domains/documents.ts:19`), requests view: the market's `instructions` (up to 500 characters) and request title (`:28-30`).
+- `vendor.booths.read` (`domains/market-day.ts:24`): the market's `publicInstructions` (up to 700 characters, `:18-20`).
+
+**B, market** (vendor business names, product names, customer names): booths, collection, attendance, documents, compliance report, agreements, invoice, orders, vendor directory, vendor memberships and listings reads.
+
+**B, vendor and shared** (market names and labels, customer or contact names): `account.directEmail.sent` (recipient names; the body is the business's own text), agreements, segment criteria, contacts, market day, preparation, market links, packing, orders, customers, applications, memberships, finance options, POS, sales, settings (tax view) and booth invoices reads.
+
+**C (no outside text):**
+- Market: application forms, payment automation, day storefront, day checklist, preparation, occurrence plans, layout catalog, layouts, layout brief save, loyalty, overview, analytics, finance, payment account, QuickBooks, settings, occurrences, occurrence generation, rentals and vendor participation reads.
+- Vendor and shared: team, catalog, inventory, dashboard, email automations and their options, email templates, email activity, audience, campaigns, sender and segment preview, pickup options, market listing, attendance, market participation, private markets, refunds, analytics, production cost, QuickBooks, finance report, expenses, loyalty, workspaces, inbox (projects only the type name, never the public detail), email credits, website reads, subscription and billing configuration.
+- Not classified by name above: the market variants of `kind.dashboard.read` and the website reads are C (own data).
+
+**Model-visible text that is not a tool result:**
+- **Standing business context, every turn** (`business-context.ts:240-246`, `runtime.ts:348`): a vendor's facts include market names and its next market days with market names (B); a market's include its own name and dates (C). The owner's note is C. **So if B taints, every vendor conversation is tainted from its first turn.**
+- Replayed history (`runtime.ts:555-569`): user and assistant text only, never tool results. An assistant reply that quoted A text carries it forward, so taint must last the whole conversation (decision 6).
+- Page context (`page-context.ts:116-149`): fixed route labels and pattern-checked ids (C). Knowledge (`knowledge.ts`): curated platform guidance (C). Website reference block: the pending proposal summary is model-written (C).
+- Images the person attaches (layout reference photos, `runtime.ts:124`; rental and website pictures): the prompt already calls text inside an image untrusted. Treated as A.
+
+### 12.2 Release tools per adapter (section 2.2)
+55 R1 and R2 tools (32 R1, 23 R2). None sets a `transaction`, so all use `membership-locked` (`domains/define.ts:18`): no refund, collection, queued-job, snapshot or team mode. No R1 or R2 tool is F1 (team) or F3 (consent).
+
+**R2 tools that release free text** (floored by decision 3 until a per-adapter "releases text" check exists):
+- From their own input: `account.directEmail.send` (`domains/direct-email.ts:80`, subject and text), `market.application.requestInfo` (`domains/manager-applications.ts:231`, question text), `market.documentRequirement.create` when market-wide (`domains/manager-documents.ts:94`, title and instructions to vendors), `vendor.application.respond` (`domains/applications.ts:147`, answers, including ones saved earlier), and `vendor.application.submit` (`domains/participation.ts:47`, a free-text `acknowledgement` of up to 500 characters, `:49`).
+- From an earlier draft: `vendor.application.submit` (answers saved by `vendor.application.saveDraft`, "exactly as saved", `:50`), `account.email.campaignSend` (`domains/email.ts:569`, the `campaignDraft` subject and message), `market.documentRequirement.assign` and `.sync` (the requirement's title and instructions), and `market.agreement.assign` (the published agreement text; it was shown in full on the R3 publish card).
+- **Correction to section 2.2**: `vendor.application.submit` also sends input text (the acknowledgement), and its card shows the acknowledgement but not the answers.
+
+**R2 tools that share Assistant-editable text indirectly** (agent, Inferred for what the other side sees):
+- `vendor.document.share` (`domains/documents.ts:87`): input is ids only; the market sees the document's title, which `vendor.document.edit` (R2) can write.
+- `vendor.marketListing.request` (`domains/market-catalog.ts:83`): input is ids only (Verified); the market reviews the product, whose name and description `vendor.product.createDraft` may have written.
+Under decision 3 ("text written or changed by the Assistant that is sent, published or shared, including through an earlier draft"), both are release tools, so S1 floors them.
+
+**R2 notices with fixed text** (no model-written words): `market.application.resolveInfo` and `.cancelInfo`, `market.document.sendExpirationNotice`, `vendor.membership.request`, and `market.invoiceReminders.queue`. Section 2.2 floors `sendExpirationNotice` and `invoiceReminders.queue` under F2 (agent); S1 keeps both floored as that section says. `invoiceReminders.queue` is also near money (it asks for payment) and would stay floored either way.
+
+**R1 tools that write releasable text but release nothing** (stay automatic; every release of their text is R2 or above and floored, or is R3/R4 and not automatic in S1): `vendor.application.saveDraft`, `vendor.product.createDraft` (created off), `account.email.templateDraft`, `.templateHtmlDraft`, `.designDraft`, `.campaignDraft`, `market.applicationForm.create` and `.edit`, `market.agreement.saveDraft`.
+
+**F4, cards a person must complete:** `vendor.website.propose`, `market.website.propose`, `market.layoutDesign.propose` and `market.rental.image` (waits for a picture).
+
+**Public but not text:** `vendor.profileImage.set` (R1, `changesPublicVisibility`, shown on market and storefront pages, `domains/settings.ts:237-249`). Not a text release, so it stays automatic at position 1 under decision 3.
+
+**Open check (agent):** `market.day.saveNote` is internal because the vendor's attendance view leaves the note out (`market-operations/attendance.service.ts:520-527`). Other vendor-facing reads of it were not checked.
+
+**R3 and R4 release tools** (not automatic in S1; for S2): the application form publishes (private and public), agreement publish and re-acknowledgment publish, email template publish, automation enable and edit-enabled; and input text in `market.vendorLink.request`, `market.expenseApproval.request`, application and document review reasons, rental save, loyalty challenge and reward saves, `vendor.product.update` with visible text, occurrence review and booth participation cancel reasons (agent; several Inferred).
+
+### 12.3 What positions 1 and 2 do with these lists
+- **Position 1:** 28 of 32 R1 tools run on their own (all but the four F4 tools). Examples: product, campaign, template, application and agreement drafts, application form edits, dashboard layouts, layout create, copy and archive, vendor notes, inbox and read state, profile picture.
+- **Position 2 adds 11 of 23 R2 tools:** `account.email.automationSave` and `.automationDuplicate` (saved disabled; nothing is sent), `vendor.document.edit`, `market.application.resolveInfo` and `.cancelInfo`, `vendor.membership.request`, `market.preparation.update`, `vendor.preparation.update`, `vendor.packing.update` and `market.vendorDirectory.save` (the private directory). Floored: the 9 text releases, `vendor.document.share`, `vendor.marketListing.request`, `market.document.sendExpirationNotice` and `market.invoiceReminders.queue`.
+- **Section 2.3 differs.** Its position 2 examples (application submit, listing request, document share, requirement create and assign, agreement assign) are all floored under decision 3's fallback. Position 2 is therefore small: internal updates plus two fixed-text notices.
+- **The tainted-turn rule decides most of the rest.** See 12.4.
+
+### 12.4 Open: does a name chosen by another business taint the conversation?
+Section 4.1 left this open, and the owner has not decided it.
+- **If B taints:** every vendor conversation is tainted from its first turn, because the standing business context carries market names. Vendors then get no automatic actions at any position. For markets, almost every vendor-facing read (attendance, booths, vendor directory, invoices, collections, listings) taints, leaving only own-setup work (checklists, layouts, settings, rentals, loyalty, finance). Positions 1 and 2 would do almost nothing.
+- **If only A taints:** a conversation is tainted after the website inbox, application answers, a vendor's help request on the day page, a market's instructions or form questions (vendor side), or an attached image. Ordinary drafting and record-keeping stay automatic.
+- **Residual risk with A only:** a name of up to 200 characters could carry a short instruction. In S1 the reachable automatic tools are drafts and internal updates: nothing is sent or published to anyone outside, no money moves, and two fixed-text notices (membership request, information request resolved or cancelled) are the only outward effects.
+- **Recommendation:** A only for S1. Narrow two A tools by their data:
+  - `market.day.read` taints only when a help request has a description;
+  - `market.applications.read` only when answers are returned.
+  Revisit B before S2, when R3 public changes could run on their own.
