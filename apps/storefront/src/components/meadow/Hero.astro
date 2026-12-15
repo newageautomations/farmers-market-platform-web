@@ -4,6 +4,7 @@ import { safeAsset } from '@market/storefront-core';
 import {
   defaultStorefrontAppearance,
   marketText,
+  marketHeroIntroductions,
 } from '@market/theme/storefront';
 import Button from '../ui/Button.astro';
 import FarmstandIcon from '../ui/FarmstandIcon.astro';
@@ -30,8 +31,7 @@ const { context, href, secondaryHref, override } = Astro.props;
 const appearance = context.appearance ?? defaultStorefrontAppearance;
 const home = appearance.homepage;
 const media = safeAsset(home.image);
-const introduction =
-  'Fresh from the field, the hive and the oven. Meet the people who grow and make your food.';
+const introduction = marketHeroIntroductions.meadow;
 ---
 
 <section

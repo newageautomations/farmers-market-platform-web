@@ -4,6 +4,7 @@ import { safeAsset } from '@market/storefront-core';
 import {
   defaultStorefrontAppearance,
   marketText,
+  marketHeroIntroductions,
 } from '@market/theme/storefront';
 import Button from '../ui/Button.astro';
 import FarmstandIcon from '../ui/FarmstandIcon.astro';
@@ -32,8 +33,7 @@ const appearance = context.appearance ?? defaultStorefrontAppearance;
 const home = appearance.homepage;
 const media = safeAsset(home.image);
 const preview = !!Astro.locals.editorPreview;
-const introduction =
-  'Fresh vegetables, fruit and farm goods, grown close to home and sold by the people who raise them.';
+const introduction = marketHeroIntroductions.pasture;
 /* The photo's wavy edge, in the photo box's own 0-1 units. The same curve
    clips the photo and draws the green band along its edge, so they always
    meet. `photoClip` closes it along the box's right and bottom sides. */

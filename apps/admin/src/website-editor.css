@@ -46,7 +46,10 @@
   .visual-editor-body:has(> .visual-editor-sidebar details[open]) {
   flex: 1;
   display: grid;
-  grid-template-columns: 280px minmax(0, 1fr) 310px;
+  /* The website editor sets these for its collapsed left rail and its Write with AI width. */
+  grid-template-columns:
+    var(--website-editor-left, 280px) minmax(0, 1fr)
+    var(--website-editor-right, 310px);
   min-height: 0;
   margin: 0;
   border: 0;
@@ -68,6 +71,77 @@
 }
 .website-editor-workspace .visual-editor-sidebar nav {
   margin-top: 1rem;
+}
+/* Left panel toggle (owner 2026-12-14): the layout editor's panel IconButton, always shown.
+   Collapsed, the panel is a slim rail holding only the toggle; the rest stays mounted. */
+.website-editor-workspace .website-editor-panel-rail {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  justify-content: flex-end;
+  margin: -0.5rem -0.5rem 0.25rem 0;
+  background: var(--designer-panel);
+}
+.website-editor-workspace .visual-editor-body.is-sidebar-collapsed {
+  --website-editor-left: 3rem;
+}
+.website-editor-workspace .is-sidebar-collapsed > .visual-editor-sidebar {
+  overflow: hidden;
+  padding: 0.5rem 0;
+}
+.website-editor-workspace
+  .is-sidebar-collapsed
+  > .visual-editor-sidebar
+  > :not(.website-editor-panel-rail) {
+  display: none;
+}
+.website-editor-workspace
+  .is-sidebar-collapsed
+  > .visual-editor-sidebar
+  > .website-editor-panel-rail {
+  justify-content: center;
+  margin: 0;
+}
+/* Write with AI's resizable left edge: the separator shares the column's grid cell so the
+   column keeps its own scrolling. During a drag the preview iframe ignores the pointer and
+   the column transition from storefront-appearance.css is off. */
+.website-editor-workspace
+  .visual-editor-body
+  > :is(.website-ai-resizer, .website-ai-column) {
+  grid-column: 3;
+  grid-row: 1;
+}
+.website-editor-workspace .website-ai-resizer {
+  z-index: 1;
+  justify-self: start;
+  width: 10px;
+  margin-left: -5px;
+  cursor: col-resize;
+  touch-action: none;
+}
+.website-editor-workspace .website-ai-resizer::after {
+  content: '';
+  display: block;
+  width: 2px;
+  height: 100%;
+  margin-inline: auto;
+}
+.website-editor-workspace .website-ai-resizer:is(:hover, :focus-visible)::after,
+.website-editor-workspace .is-resizing > .website-ai-resizer::after {
+  background: var(--designer-accent);
+}
+.website-editor-workspace .website-ai-resizer:focus-visible {
+  outline: 2px solid var(--designer-accent);
+  outline-offset: 0;
+}
+.website-editor-workspace .visual-editor-body.is-resizing {
+  transition: none;
+  cursor: col-resize;
+  user-select: none;
+}
+.website-editor-workspace .is-resizing iframe {
+  pointer-events: none;
 }
 .website-editor-workspace .visual-editor-page-selector .field {
   width: 100%;
@@ -91,6 +165,20 @@
   height: auto;
   background: transparent;
   border: 0;
+}
+/* Owner 2026-12-14: the stage keeps the preview's default box and scales it down to fit,
+   centred (VisualStorefrontEditor PreviewFrame sets the box inline). Until it is measured the
+   box fills the stage, as before. */
+.website-editor-workspace .visual-editor-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+.website-editor-workspace .visual-editor-stage > .visual-editor-viewport {
+  position: absolute;
+  inset: 0;
+  transform-origin: 0 0;
 }
 .website-editor-workspace .visual-editor-viewport iframe {
   box-shadow: 0 6px 24px rgb(0 0 0 / 0.2);
@@ -173,7 +261,9 @@
   .website-editor-workspace .visual-editor-body,
   .website-editor-workspace
     .visual-editor-body:has(> .visual-editor-sidebar details[open]) {
-    grid-template-columns: 240px minmax(0, 1fr) 280px;
+    grid-template-columns:
+      var(--website-editor-left, 240px) minmax(0, 1fr)
+      var(--website-editor-right, 280px);
   }
   .website-editor-workspace .visual-editor-toolbar {
     gap: 0.35rem;
@@ -202,6 +292,14 @@ body:has(.website-editor-workspace):not(
     :has([hidden] .website-editor-workspace)
   ) {
   overflow: hidden;
+}
+/* Owner 2026-12-14: no floating Assistant bubble, or its open panel, over the website editor
+   (Write with AI is its assistant). The email template editor keeps it. */
+body:has(.storefront-website-editor):not(
+    :has([hidden] .storefront-website-editor)
+  )
+  .assistant-dock {
+  display: none;
 }
 
 /* Native textarea adapter consumes the same designer field tokens as inputs. */

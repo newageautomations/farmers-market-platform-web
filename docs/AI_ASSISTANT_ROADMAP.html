@@ -273,8 +273,8 @@
       "status": "in-progress",
       "checkedExit": [],
       "checkedManual": [],
-      "notes": "No longer deferred. The owner deferred P09 on 2026-12-04 when P10 and P11 were combined; decision D40 (2026-12-11) made it its own phase, and on 2026-12-13 the owner answered decisions 1 to 15 of web docs/AI_ASSISTANT_P09_STOREFRONT_EDITING_PLAN.md and approved building P09-0 and P09-A. Both are built locally and uncommitted, awaiting owner QA (plan section 6.4, steps 1 to 16). P09-0: outside the website editor a website change request is refused with a Websites link. P09-A: a Write with AI drawer in the website editor, vendor and market together; six tools (vendor.website.read, readPage, propose and the market equivalents), offered only in a turn whose websiteId the server verifies; text, settings, structure, FAQ, policies (with a legal-text note), contact details and market form fields, page switches the editor allows and button destinations. Approving writes nothing: the person accepts the change in the editor and presses Save draft and Publish. New native contact format rules apply to manual edits too (new or changed entries only; phones stored as E.164 so they are tap-to-call). Not built: P09-C theme-specific content for Modern Farmhouse Premium and Editorial Market (next, owner decision 8 and 15) and P09-B images (after P09-C). Publish, website create, duplicate, rename and delete, product content, Terms and Conditions and the theme itself stay native. Owner order: P09-0, P09-A, owner QA of P09-A, P09-C, P09-B.",
-      "evidence": "2026-12-13. API branch claude/focused-moser-11b046, web branch claude/p09-storefront-editing-plan, both uncommitted, no migration. Suite test:assistant-p09a (disposable database, scripted provider); its outcome is not recorded here. See the eighteenth batch (P09-0 and P09-A) in the cumulative record. The four register rows vendor-stores.website-read, vendor-stores.website-save, manager-stores.website-read and manager-stores.website-create-save list the six tools; the other eight P09 rows keep their deferred outcome."
+      "notes": "No longer deferred. The owner deferred P09 on 2026-12-04 when P10 and P11 were combined; decision D40 (2026-12-11) made it its own phase, and on 2026-12-13 the owner answered decisions 1 to 15 of web docs/AI_ASSISTANT_P09_STOREFRONT_EDITING_PLAN.md and approved building P09-0 and P09-A. Both are built and merged (API PR 19, web PR 20). P09-0: outside the website editor a website change request is refused with a Websites link. P09-A: a Write with AI drawer in the website editor, vendor and market together; six tools (vendor.website.read, readPage, propose and the market equivalents), offered only in a turn whose websiteId the server verifies; text, settings, structure, FAQ, policies (with a legal-text note), contact details and market form fields, page switches the editor allows and button destinations. Approving writes nothing: the person accepts the change in the editor and presses Save draft and Publish. New native contact format rules apply to manual edits too (new or changed entries only; phones stored as E.164 so they are tap-to-call). P09-0 and P09-A passed owner QA on 2026-12-14. P09-C (theme-specific content, web docs/AI_ASSISTANT_P09C_THEME_CONTENT_PLAN.md, owner decisions 1 to 8 approved 2026-12-14) was built on 2026-12-14 and passed owner QA the same day, including every retest: the website tools edit the Modern Farmhouse Premium and Editorial Market theme settings the editor offers and the site renders through theme.* field ids with the same step kinds (text, options, links and the theme homepage order), refuse shared fields a theme never displays, and report the theme default text of an empty field (one defaults table, byte-identical in both repositories). P09-B images were folded into P09-C by owner decision (2026-12-14, plan section 10.10): the website tools ask for a picture at a position and the person chooses it on the card; uploads are scanned and re-encoded; vendor hero and About pictures are asset-checked. Publish, website create, duplicate, rename and delete, product content, Terms and Conditions and the theme itself stay native. Owner order: P09-0, P09-A, owner QA of P09-A, P09-C (with P09-B images folded in).",
+      "evidence": "P09-C 2026-12-14: API branch claude/p09c-theme-content, web branch claude/p09c-theme-content-plan, opened as paired PRs to main, no migration, owner QA passed 2026-12-14 including every retest; suite test:assistant-p09c (worst request 326,477 B of 328,000 B); see the nineteenth batch (P09-C) in the cumulative record. 2026-12-13. API branch claude/focused-moser-11b046, web branch claude/p09-storefront-editing-plan, merged (API PR 19, web PR 20), no migration, owner QA passed 2026-12-14. Suite test:assistant-p09a (disposable database, scripted provider). See the eighteenth batch (P09-0 and P09-A) in the cumulative record. The four register rows vendor-stores.website-read, vendor-stores.website-save, manager-stores.website-read and manager-stores.website-create-save list the six tools; the other eight P09 rows keep their deferred outcome."
     },
     "P10": {
       "status": "awaiting-manual-qa",
@@ -416,7 +416,7 @@
       "actor": "Vendor",
       "targetPhase": "P09",
       "status": "mapped",
-      "notes": "Category parent. 8 action rows prefixed \"vendor-stores.\" (read 2, draft 3, consequential 3); 0 unresolved. All rows traced to route, operation and gate (static; no runtime verification). P09-A (2026-12-13): website-read and website-save have tools (vendor.website.read, readPage, propose) inside the website editor and await specific owner QA; the other 6 rows stay deferred.",
+      "notes": "Category parent. 8 action rows prefixed \"vendor-stores.\" (read 2, draft 3, consequential 3); 0 unresolved. All rows traced to route, operation and gate (static; no runtime verification). P09-A (2026-12-13): website-read and website-save have tools (vendor.website.read, readPage, propose) inside the website editor and passed owner QA on 2026-12-14; the other 6 rows stay deferred.",
       "entry": "category"
     },
     {
@@ -506,7 +506,7 @@
       "actor": "Manager",
       "targetPhase": "P09",
       "status": "mapped",
-      "notes": "Category parent. 4 action rows prefixed \"manager-stores.\" (read 1, draft 2, consequential 1); 0 unresolved. All rows traced to route, operation and gate (static; no runtime verification). P09-A (2026-12-13): website-read and website-create-save have tools (market.website.read, readPage, propose) inside the website editor and await specific owner QA; the other 2 rows stay deferred.",
+      "notes": "Category parent. 4 action rows prefixed \"manager-stores.\" (read 1, draft 2, consequential 1); 0 unresolved. All rows traced to route, operation and gate (static; no runtime verification). P09-A (2026-12-13): website-read and website-create-save have tools (market.website.read, readPage, propose) inside the website editor and passed owner QA on 2026-12-14; the other 2 rows stay deferred.",
       "entry": "category"
     },
     {
@@ -4980,7 +4980,7 @@
       "actor": "Vendor",
       "targetPhase": "P09",
       "status": "implemented",
-      "notes": "P09-A (2026-12-13): Implemented, awaiting specific owner QA (was deferred by owner decision on 2026-12-04). Read-only · confirm: none · Reusable backend op · complexity Low · confidence High. Route: /vendor/storefront. Gate: Authenticated. Authenticated-only resolvers; StorefrontAppearanceService.scope() resolves the channel vendor or market and calls requireVendor/requireMarket with capability read or storefront (storefront-appearance.service.ts:316-324). Which capability each individual read uses was not traced.",
+      "notes": "P09-A (2026-12-13): Implemented, owner QA passed 2026-12-14 (was deferred by owner decision on 2026-12-04). Read-only · confirm: none · Reusable backend op · complexity Low · confidence High. Route: /vendor/storefront. Gate: Authenticated. Authenticated-only resolvers; StorefrontAppearanceService.scope() resolves the channel vendor or market and calls requireVendor/requireMarket with capability read or storefront (storefront-appearance.service.ts:316-324). Which capability each individual read uses was not traced.",
       "areaId": "vendor-stores",
       "entry": "action",
       "route": "/vendor/storefront",
@@ -5070,9 +5070,9 @@
       ],
       "riskClass": "R1",
       "toolStatus": "adapter-implemented",
-      "p13Outcome": "Implemented, awaiting specific owner QA",
+      "p13Outcome": "Implemented and verified",
       "p13Engineering": "Disposable-database suite test:assistant-p09a covers vendor discovery and scope (own business kind and storefront; a member without the grant is refused), outline and page reads with stable ids, every step kind, refusals, STALE between prepare and approve, the candidate query and website tools only in a verified website editor turn. Its outcome is not recorded in this register. Register parity: test:assistant-register.",
-      "p13OwnerQA": "None recorded. P09-A owner QA (web docs/AI_ASSISTANT_P09_STOREFRONT_EDITING_PLAN.md section 6.4, steps 1 to 16) is pending.",
+      "p13OwnerQA": "P09-A owner QA (web docs/AI_ASSISTANT_P09_STOREFRONT_EDITING_PLAN.md section 6.4) passed 2026-12-14 (steps 3 and 5 after fixes; optional step 16 not run). P09-C owner QA passed 2026-12-14, including every retest.",
       "p13Note": "P09-A (2026-12-13): Inside the website editor only (Write with AI, D40). The message carries websiteId, verified every turn (own vendor website, ManageOwnStorefront); only then the turn offers exactly vendor.website.read (R0 outline, 2 per turn), vendor.website.readPage (R0 one page, 3 per turn) and vendor.website.propose (R1, 3 per turn). No other turn offers them; outside the editor (P09-0) a website change request is refused with a Websites link. The reads cover the website open in the editor; the library list and the product, image and theme-asset helper reads stay native. Row risk is R1 because vendor.website.propose also names this row."
     },
     {
@@ -5115,7 +5115,7 @@
       "actor": "Vendor",
       "targetPhase": "P09",
       "status": "implemented",
-      "notes": "P09-A (2026-12-13): Implemented, awaiting specific owner QA (was deferred by owner decision on 2026-12-04). Draft/edit · confirm: preview then confirm · Reusable backend op · complexity High · confidence High. Route: /vendor/storefront (editor). Gate: Authenticated. action=save; version optimistic lock (STALE_DOMAIN_VERSION); validated by validateWebsiteDraft/validateWebsiteSettings; whole draft is replaced.",
+      "notes": "P09-A (2026-12-13): Implemented, owner QA passed 2026-12-14 (was deferred by owner decision on 2026-12-04). Draft/edit · confirm: preview then confirm · Reusable backend op · complexity High · confidence High. Route: /vendor/storefront (editor). Gate: Authenticated. action=save; version optimistic lock (STALE_DOMAIN_VERSION); validated by validateWebsiteDraft/validateWebsiteSettings; whole draft is replaced.",
       "areaId": "vendor-stores",
       "entry": "action",
       "route": "/vendor/storefront (editor)",
@@ -5151,9 +5151,9 @@
       ],
       "riskClass": "R1",
       "toolStatus": "adapter-implemented",
-      "p13Outcome": "Implemented, awaiting specific owner QA",
+      "p13Outcome": "Implemented and verified",
       "p13Engineering": "Disposable-database suite test:assistant-p09a covers vendor discovery and scope (own business kind and storefront; a member without the grant is refused), outline and page reads with stable ids, every step kind, refusals, STALE between prepare and approve, the candidate query and website tools only in a verified website editor turn. Its outcome is not recorded in this register. Register parity: test:assistant-register.",
-      "p13OwnerQA": "None recorded. P09-A owner QA (web docs/AI_ASSISTANT_P09_STOREFRONT_EDITING_PLAN.md section 6.4, steps 1 to 16) is pending.",
+      "p13OwnerQA": "P09-A owner QA (web docs/AI_ASSISTANT_P09_STOREFRONT_EDITING_PLAN.md section 6.4) passed 2026-12-14 (steps 3 and 5 after fixes; optional step 16 not run). P09-C owner QA passed 2026-12-14, including every retest.",
       "p13Note": "P09-A (2026-12-13): vendor.website.propose prepares up to 30 editor steps (text, find-and-replace, settings, sections, FAQ questions, policies, contact details, page switches the editor allows, button destinations; at most 8,000 characters of new text) against the saved draft and checks them with the native validator chain. Approving writes nothing: the editor rebuilds the candidate (assistantActionWebsiteCandidate), the person accepts it as one undoable change, then presses Save draft and Publish, which stay native. Not in P09-A: images (P09-B), theme-specific content of Modern Farmhouse Premium and Editorial Market (P09-C, next), product content, Terms and Conditions and the theme itself. Contact entries that are new or changed must pass the native format rules, for manual saves too."
     },
     {
@@ -8310,7 +8310,7 @@
       "actor": "Manager",
       "targetPhase": "P09",
       "status": "implemented",
-      "notes": "P09-A (2026-12-13): Implemented, awaiting specific owner QA (was deferred by owner decision on 2026-12-04). Read-only · confirm: none · Reusable backend op · complexity Low · confidence High. Route: /market/storefront. Gate: Authenticated. Same service as vendor stores; scope() resolves the market from the channel.",
+      "notes": "P09-A (2026-12-13): Implemented, owner QA passed 2026-12-14 (was deferred by owner decision on 2026-12-04). Read-only · confirm: none · Reusable backend op · complexity Low · confidence High. Route: /market/storefront. Gate: Authenticated. Same service as vendor stores; scope() resolves the market from the channel.",
       "areaId": "manager-stores",
       "entry": "action",
       "route": "/market/storefront",
@@ -8400,9 +8400,9 @@
       ],
       "riskClass": "R1",
       "toolStatus": "adapter-implemented",
-      "p13Outcome": "Implemented, awaiting specific owner QA",
+      "p13Outcome": "Implemented and verified",
       "p13Engineering": "Disposable-database suite test:assistant-p09a covers market discovery and scope (own business kind and storefront; a member without the grant is refused), outline and page reads with stable ids, every step kind, refusals, STALE between prepare and approve, the candidate query and website tools only in a verified website editor turn. Its outcome is not recorded in this register. Register parity: test:assistant-register.",
-      "p13OwnerQA": "None recorded. P09-A owner QA (web docs/AI_ASSISTANT_P09_STOREFRONT_EDITING_PLAN.md section 6.4, steps 1 to 16) is pending.",
+      "p13OwnerQA": "P09-A owner QA (web docs/AI_ASSISTANT_P09_STOREFRONT_EDITING_PLAN.md section 6.4) passed 2026-12-14 (steps 3 and 5 after fixes; optional step 16 not run). P09-C owner QA passed 2026-12-14, including every retest.",
       "p13Note": "P09-A (2026-12-13): Inside the website editor only (Write with AI, D40). The message carries websiteId, verified every turn (own market website, ManageMarketStorefront); only then the turn offers exactly market.website.read (R0 outline, 2 per turn), market.website.readPage (R0 one page, 3 per turn) and market.website.propose (R1, 3 per turn). No other turn offers them; outside the editor (P09-0) a website change request is refused with a Websites link. The reads cover the website open in the editor; the library list and the product, image and theme-asset helper reads stay native. Row risk is R1 because market.website.propose also names this row."
     },
     {
@@ -8411,7 +8411,7 @@
       "actor": "Manager",
       "targetPhase": "P09",
       "status": "mapped",
-      "notes": "P09-A (2026-12-13): Partially implemented: draft saves through the Assistant, awaiting specific owner QA; website creation native by decision (D40) (was deferred by owner decision on 2026-12-04). Draft/edit · confirm: preview then confirm · Reusable backend op · complexity High · confidence High. Route: /market/storefront (editor). Gate: Authenticated. Market themes: harvest, editorial-market, meadow, hearth, pasture. See docs/market-storefronts (read-only).",
+      "notes": "P09-A (2026-12-13): Partially implemented: draft saves through the Assistant, owner QA passed 2026-12-14; website creation native by decision (D40) (was deferred by owner decision on 2026-12-04). Draft/edit · confirm: preview then confirm · Reusable backend op · complexity High · confidence High. Route: /market/storefront (editor). Gate: Authenticated. Market themes: harvest, editorial-market, meadow, hearth, pasture. See docs/market-storefronts (read-only).",
       "areaId": "manager-stores",
       "entry": "action",
       "route": "/market/storefront (editor)",
@@ -8459,8 +8459,8 @@
       "toolStatus": "adapter-implemented",
       "p13Outcome": "Partially implemented",
       "p13Engineering": "Disposable-database suite test:assistant-p09a covers market discovery and scope (own business kind and storefront; a member without the grant is refused), outline and page reads with stable ids, every step kind, refusals, STALE between prepare and approve, the candidate query and website tools only in a verified website editor turn. Its outcome is not recorded in this register. Register parity: test:assistant-register.",
-      "p13OwnerQA": "None recorded. P09-A owner QA (web docs/AI_ASSISTANT_P09_STOREFRONT_EDITING_PLAN.md section 6.4, steps 1 to 16) is pending.",
-      "p13Note": "Split (2026-12-13): saving draft changes is through the Assistant (P09-A, implemented, awaiting specific owner QA); creating a website stays native by decision (D40). P09-A (2026-12-13): market.website.propose prepares up to 30 editor steps (text, find-and-replace, settings, sections, FAQ questions, policies, contact details, contact form fields, page switches the editor allows, button destinations; at most 8,000 characters of new text) against the saved draft and checks them with the native validator chain. Approving writes nothing: the editor rebuilds the candidate (assistantActionWebsiteCandidate), the person accepts it as one undoable change, then presses Save draft and Publish, which stay native. Not in P09-A: images (P09-B), theme-specific content of Modern Farmhouse Premium and Editorial Market (P09-C, next), product content, Terms and Conditions and the theme itself. Contact entries that are new or changed must pass the native format rules, for manual saves too. Creating a website stays native (D40: creating one chooses its theme)."
+      "p13OwnerQA": "P09-A owner QA (web docs/AI_ASSISTANT_P09_STOREFRONT_EDITING_PLAN.md section 6.4) passed 2026-12-14 (steps 3 and 5 after fixes; optional step 16 not run). P09-C owner QA passed 2026-12-14, including every retest.",
+      "p13Note": "Split (2026-12-13): saving draft changes is through the Assistant (P09-A, implemented, owner QA passed 2026-12-14); creating a website stays native by decision (D40). P09-A (2026-12-13): market.website.propose prepares up to 30 editor steps (text, find-and-replace, settings, sections, FAQ questions, policies, contact details, contact form fields, page switches the editor allows, button destinations; at most 8,000 characters of new text) against the saved draft and checks them with the native validator chain. Approving writes nothing: the editor rebuilds the candidate (assistantActionWebsiteCandidate), the person accepts it as one undoable change, then presses Save draft and Publish, which stay native. Not in P09-A: images (P09-B), theme-specific content of Modern Farmhouse Premium and Editorial Market (P09-C, next), product content, Terms and Conditions and the theme itself. Contact entries that are new or changed must pass the native format rules, for manual saves too. Creating a website stays native (D40: creating one chooses its theme)."
     },
     {
       "id": "manager-stores.website-publish",
@@ -12445,6 +12445,10 @@
     {
       "date": "2026-12-13",
       "change": "P09-0 and P09-A implemented (owner answered decisions 1 to 15 and approved the build 2026-12-13; docs/AI_ASSISTANT_P09_STOREFRONT_EDITING_PLAN.md, section 11). P09 is no longer deferred. New tools vendor.website.read, vendor.website.readPage, market.website.read, market.website.readPage (R0) and vendor.website.propose, market.website.propose (R1, write nothing), group website, offered only in a website editor turn whose websiteId the server verifies; rows vendor-stores.website-read, vendor-stores.website-save, manager-stores.website-read and manager-stores.website-create-save now list them (R1, awaiting specific owner QA). Outside the editor a website change request is refused with a Websites link (P09-0). Native change: contact entries that are new or changed in a save must pass format rules (email, phone parsed with a US default and stored as E.164, address, https Instagram and Facebook links), for manual edits too. No migration. Suite test:assistant-p09a. Owner QA pending. Next: P09-C theme-specific content, then P09-B images. The six tools declare the native operations ownStorefrontWebsite (reads) and changeStorefrontWebsite.SAVE (propose); test:assistant-register shows only the 7 standing mismatches."
+    },
+    {
+      "date": "2026-12-14",
+      "change": "P09-0 and P09-A passed owner QA and were merged (API PR 19, web PR 20); vendor-stores.website-read, vendor-stores.website-save and manager-stores.website-read are now implemented and verified. P09-C (theme-specific content for Modern Farmhouse Premium and Editorial Market) was built with pictures folded in from P09-B by owner decision (web docs/AI_ASSISTANT_P09C_THEME_CONTENT_PLAN.md, section 10.10) and passed owner QA on 2026-12-14, including every retest. New mutations attachAssistantWebsiteImage and uploadAssistantImage; uploadAssistantRentalImage and assistantRentalImage removed. Request cap 328,000 B. No migration."
     }
   ],
   "implementationLogPath": "farmers-market-platform-web/docs/AI_ASSISTANT_IMPLEMENTATION.md",
@@ -13140,12 +13144,12 @@
       "P13-9 refunds against Stripe test mode: implemented and merged 2026-12-12, owner sandbox QA passed (web docs/AI_ASSISTANT_P13_9_PLAN.md). Marked for later by the owner 2026-12-12: Assistant collection from saved vendor cards (individual, bulk, scheduled, expense approvals), its own batch with an approval-charge design; and booth invoice refunds stuck in REVIEW, a native payments issue logged in the shared backlog.",
       "P13-12 contact data: implemented 2026-12-12, owner QA A-L pending (web docs/AI_ASSISTANT_P13_12_PLAN.md). Follow-up: a retention or purge rule for contact details held in saved Assistant conversations (shared backlog).",
       "Saved-card collection (the batch the owner marked for later on 2026-12-12): implemented 2026-12-13 for the approved scope (status read, collect one invoice, outcome follow-up, expense approval request and withdraw, schedule read); owner sandbox QA passed 2026-12-13 (web docs/AI_ASSISTANT_SAVED_CARD_COLLECTION_PLAN.md). Not built by owner decision: bulk collection, schedule changes, card details for managers, any vendor tool.",
-      "P09 storefront editing (D40, its own phase): P09-0 (refusal with a Websites link outside the editor) and P09-A (website editor drawer; read, readPage and propose for vendor and market) implemented 2026-12-13, uncommitted, owner QA pending (web docs/AI_ASSISTANT_P09_STOREFRONT_EDITING_PLAN.md, section 6.4). Next by owner decision: P09-C theme-specific content, then P09-B images.",
-      "P09-C theme-specific content (Modern Farmhouse Premium and Editorial Market settings): the next batch by owner decision, after P09-A owner QA passes. Then P09-B images.",
+      "P09 storefront editing (D40, its own phase): P09-0 (refusal with a Websites link outside the editor) and P09-A (website editor drawer; read, readPage and propose for vendor and market) implemented 2026-12-13, owner QA passed 2026-12-14, merged (API PR 19, web PR 20).",
+      "P09-C theme-specific content (Modern Farmhouse Premium and Editorial Market settings) with pictures: built 2026-12-14, owner QA passed 2026-12-14 including every retest, opened as paired PRs to main. P09-B images were folded into P09-C by owner decision.",
       "Owner acceptance (D): explicit exclusions, borderline handoffs, vendor-authority limits, the P09-B image rows (vendor image upload, market media) and the legacy appearance row, which awaits an owner decision. Website create, rename, delete, publish and the editor preview are native by decision (D40).",
       "Assistant permission slider (owner request 2026-12-14, not planned in detail; needs its own plan and owner decisions): a per-account setting for how much permission the Assistant has, mapped to the existing risk levels (R0 to R4). The lowest setting is today's behaviour with every approval gate; the highest lets the Assistant act, payments included, without asking for confirmation. Owner's words: \"I'd like to implement a slider for how much permission the assistant has. It should reflect our risk levels. You can give the assistant full permissions and it can implement payments without asking you for confirmation. Lower the risk to the lowest level, and everything is how it is right now with all the approval gates.\" Open decisions: who may change the setting, per person or per business, limits on amounts, audit, and what stays gated at every level. Not designed or built."
     ],
-    "releaseRestrictions": "P09 storefront editing is no longer deferred: P09-0 and P09-A are built and await owner QA; publishing stays a native human step. P12 release gates remain open. No production AI billing, live provider deployment or external pilot. POS AI capabilities are deferred by owner decision D33. Full parity is not claimed.",
+    "releaseRestrictions": "P09 storefront editing is no longer deferred: P09-0 and P09-A are merged and P09-C (with P09-B images folded in) passed owner QA on 2026-12-14; publishing stays a native human step. P12 release gates remain open. No production AI billing, live provider deployment or external pilot. POS AI capabilities are deferred by owner decision D33. Full parity is not claimed.",
     "batch2": {
       "name": "P13-2 Market workspace email parity",
       "date": "2026-12-05",

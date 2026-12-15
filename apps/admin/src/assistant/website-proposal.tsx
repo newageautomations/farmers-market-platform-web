@@ -3,10 +3,17 @@ import type {
   AssistantAction,
   AssistantPreviewWebsiteChange,
   AssistantWebsiteChangeLine,
+  AssistantWebsitePicture,
 } from '@market/api';
 import { Alert, Badge, formatPublicPhone } from '@market/ui';
 import { FarmstandButton } from '@market/ui/farmstand';
 import { RouteLink } from '../vendor/common';
+import {
+  CardPictureChooser,
+  pictureRights,
+  safePictureUrl,
+  type CardPictures,
+} from './card-picture';
 import './website-ai.css';
 
 /**
@@ -18,6 +25,11 @@ import './website-ai.css';
  *
  * Like layout-proposal.tsx and dashboard-change.tsx it extends ActionPreview for these tools and
  * reuses its card, the `.assistant-facts` rows, Badge, Alert and FarmstandButton. No new primitive.
+ *
+ * P09-C pictures (owner decision 2026-12-14, plan 10.10): a proposal may ask for pictures
+ * (`websiteChange.pictures`). In the editor the card lists each one with Choose picture, which opens
+ * the editor's own picture dialog (card-picture.tsx); Accept waits until every one is chosen. The
+ * model never sees or picks a picture.
  */
 export const websiteProposalTools: readonly string[] = [
   'vendor.website.propose',
@@ -53,6 +65,10 @@ export interface WebsiteProposalHost {
   accept(action: AssistantAction): void;
   /** A preview or accept is in progress. */
   busy: boolean;
+  /** P09-C: the theme whose Theme Images the picture dialog offers. */
+  themeId?: string;
+  /** P09-C: the card's action changed (a picture was chosen): refresh its preview if shown. */
+  refresh(action: AssistantAction): void;
 }
 export const WebsiteProposalContext = createContext<WebsiteProposalHost | null>(
   null,
@@ -61,10 +77,11 @@ export const WebsiteProposalContext = createContext<WebsiteProposalHost | null>(
 const groupTitles: Record<string, string> = {
   pages: 'Pages',
   structure: 'Sections',
+  pictures: 'Pictures',
   text: 'Text',
   settings: 'Settings',
 };
-const groupOrder = ['pages', 'structure', 'text', 'settings'];
+const groupOrder = ['pages', 'structure', 'pictures', 'text', 'settings'];
 const planNotes = [
   'Nothing changes on your website when you approve. Accept to apply this in the editor as one undoable change. It is saved as a draft when you press Save draft or send your next message, and your public website changes only when you Publish.',
   'Check every fact. The Assistant may word things you have not told it.',
@@ -235,26 +252,110 @@ export function WebsiteChangeFacts({
   );
 }
 
+/** P09-C: the pictures a proposal asks for still waiting for the person's choice. */
+export const waitingPictures = (change: AssistantPreviewWebsiteChange) =>
+  (change.pictures ?? []).filter((picture) => !picture.chosen);
+
+/**
+ * P09-C: each requested picture with its chosen thumbnail and Choose picture (the editor's own
+ * picture dialog). Choosing attaches it to this proposal; the server checks it and re-plans.
+ */
+function WebsitePictures({
+  action,
+  pictures,
+  requested,
+  themeId,
+  disabled,
+  onChosen,
+  onBusyChange,
+}: {
+  action: AssistantAction;
+  pictures: CardPictures;
+  requested: readonly AssistantWebsitePicture[];
+  themeId?: string;
+  disabled: boolean;
+  onChosen: (action: AssistantAction) => void;
+  onBusyChange: (busy: boolean) => void;
+}) {
+  return (
+    <section aria-label="Pictures to choose" className="website-change">
+      <h4>Pictures to choose</h4>
+      <ul className="website-change-lines">
+        {requested.map((picture) => {
+          const url = safePictureUrl(picture.url);
+          return (
+            <li key={picture.field} className="website-change-line">
+              <div className="website-change-label">
+                <strong>{picture.label}</strong>
+                <Badge tone={picture.chosen ? 'success' : 'warning'}>
+                  {picture.chosen ? 'Chosen' : 'To choose'}
+                </Badge>
+              </div>
+              {url && (
+                <img
+                  className="assistant-rental-picture"
+                  src={url}
+                  alt={picture.alt || `Chosen picture for ${picture.label}`}
+                  loading="lazy"
+                />
+              )}
+              {picture.alt && (
+                <p className="website-change-note">Alt text: {picture.alt}</p>
+              )}
+              <div className="assistant-action-buttons">
+                <CardPictureChooser
+                  action={action}
+                  pictures={pictures}
+                  label={picture.chosen ? 'Change picture' : 'Choose picture'}
+                  chosen={{ id: picture.assetId, preview: picture.url }}
+                  themeId={themeId}
+                  disabled={disabled}
+                  onBusyChange={onBusyChange}
+                  onChoose={async (image) => {
+                    const updated = await pictures.attachWebsite(
+                      action,
+                      picture.field,
+                      image.id,
+                    );
+                    if (updated) onChosen(updated);
+                  }}
+                />
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+      <p className="assistant-muted">{pictureRights}</p>
+    </section>
+  );
+}
+
 export function WebsiteProposalControls({
   action,
   change,
   deciding,
+  pictures,
   onDecline,
 }: {
   action: AssistantAction;
   change: AssistantPreviewWebsiteChange;
   deciding: string | null;
+  pictures?: CardPictures;
   onDecline: () => void;
 }) {
   const host = useContext(WebsiteProposalContext);
+  const [choosing, setChoosing] = useState(false);
   const pending = action.status === 'pending' && !!action.previewHash;
   const succeeded = action.status === 'succeeded';
+  const waiting = waitingPictures(change);
   if (!host || String(host.websiteId) !== String(change.websiteId))
     return pending ? (
       <>
         <p className="assistant-muted">
           Website proposals are previewed and accepted in the website editor’s
           Write with AI panel.
+          {waiting.length > 0 &&
+            ' Choose the pictures this proposal asks for there.'}
         </p>
         <div className="assistant-action-buttons">
           <RouteLink to={websitesPage(action)}>Open Websites</RouteLink>
@@ -271,10 +372,29 @@ export function WebsiteProposalControls({
   const reason = host.blocked(action);
   const applied = host.applied(action.id);
   const previewing = host.previewing === action.id;
+  const requested = change.pictures ?? [];
   if (pending)
     return (
       <>
         {reason && <Alert severity="warning">{reason}</Alert>}
+        {requested.length > 0 && pictures && (
+          <WebsitePictures
+            action={action}
+            pictures={pictures}
+            requested={requested}
+            themeId={host.themeId}
+            disabled={!!reason || !!deciding || host.busy}
+            onChosen={host.refresh}
+            onBusyChange={setChoosing}
+          />
+        )}
+        {waiting.length > 0 && (
+          <p className="assistant-muted">
+            {pictures
+              ? 'Choose every picture this proposal asks for to accept it.'
+              : 'This proposal asks for pictures that cannot be chosen here.'}
+          </p>
+        )}
         <div className="assistant-action-buttons">
           <FarmstandButton
             variant="tertiary"
@@ -294,7 +414,13 @@ export function WebsiteProposalControls({
           <FarmstandButton
             variant="primary"
             loading={host.busy && deciding === action.id}
-            disabled={!!reason || !!deciding || host.busy}
+            disabled={
+              !!reason ||
+              !!deciding ||
+              host.busy ||
+              choosing ||
+              waiting.length > 0
+            }
             onClick={() => host.accept(action)}
           >
             Accept

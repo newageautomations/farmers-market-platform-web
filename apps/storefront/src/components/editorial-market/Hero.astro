@@ -14,6 +14,8 @@ interface Props {
   introduction?: string;
   action: { href: string; label: string; arrow?: string };
   marketDay?: boolean;
+  /** The business name, shown when the saved heading is empty (as the other themes' heroes do). */
+  name?: string;
 }
 const {
   settings,
@@ -21,6 +23,7 @@ const {
   introduction = settings.hero.introduction,
   action,
   marketDay = false,
+  name = '',
 } = Astro.props;
 const desktopHero = safeAsset(settings.assets.desktopHero.url);
 const mobileHero = safeAsset(settings.assets.mobileHero.url);
@@ -45,7 +48,7 @@ const mobileHero = safeAsset(settings.assets.mobileHero.url);
     </picture>
   )}
   <div class="em-hero-copy">
-    <h1>{heading}</h1>
+    <h1>{heading || name}</h1>
     <p>{introduction}</p>
     <Button href={action.href}>
       {action.label} <span aria-hidden="true">{action.arrow ?? '→'}</span>

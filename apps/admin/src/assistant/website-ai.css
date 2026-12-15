@@ -96,7 +96,12 @@
 /* Write with AI takes the website editor's right column while open (the inspector is hidden,
    not unmounted). Same column surface as the inspector, without the inspector's field and
    textarea rules, so the shared chat keeps its own look. */
+/* position: relative makes the column the containing block of the chat's absolutely positioned
+   parts (the visually hidden composer label, sr-only text). Without it they extend the fixed,
+   overflow-hidden workspace below the screen, and the preview's scrollIntoView on a selected
+   section then scrolls the whole workspace up past its toolbar (owner retest, 2026-12-14). */
 .website-editor-workspace .website-ai-column {
+  position: relative;
   min-width: 0;
   overflow: auto;
   padding: 0 1rem 1rem;

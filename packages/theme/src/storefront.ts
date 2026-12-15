@@ -60,6 +60,12 @@ export {
   type ContactFormField,
 } from './contact';
 import { z } from 'zod';
+import {
+  editorialMarketHiddenTextKeys,
+  headingOnlyMarketTextKeys,
+  marketTextDefaults,
+  vendorTextDefaults,
+} from './website-display-defaults';
 import { platformTheme, themeVariables } from './index';
 
 /** Presentation identities only. Billing and tenant access remain backend owned. */
@@ -381,98 +387,100 @@ export const storefrontTextFields = {
   headerShopLabel: {
     section: 'header',
     label: 'Shop navigation label',
-    fallback: 'Shop the collection',
+    fallback: vendorTextDefaults.headerShopLabel,
     max: 80,
   },
   headerAboutLabel: {
     section: 'header',
     label: 'About navigation label',
-    fallback: 'About',
+    fallback: vendorTextDefaults.headerAboutLabel,
     max: 80,
   },
   heroPrimaryLabel: {
     section: 'hero',
     label: 'Primary button label',
-    fallback: 'Shop the collection',
+    fallback: vendorTextDefaults.heroPrimaryLabel,
     max: 80,
   },
   heroSecondaryLabel: {
     section: 'hero',
     label: 'Secondary button label',
-    fallback: 'Our story',
+    fallback: vendorTextDefaults.heroSecondaryLabel,
     max: 80,
   },
   relatedHeading: {
     section: 'related',
     label: 'Section heading',
-    fallback: 'You might also like',
+    fallback: vendorTextDefaults.relatedHeading,
     max: 160,
   },
   featuredHeading: {
     section: 'featured',
     label: 'Section heading',
-    fallback: 'Find your next favorite',
+    fallback: vendorTextDefaults.featuredHeading,
     max: 160,
   },
   featuredLinkLabel: {
     section: 'featured',
     label: 'Collection link label',
-    fallback: 'Explore all products',
+    fallback: vendorTextDefaults.featuredLinkLabel,
     max: 80,
   },
   aboutHeading: {
     section: 'about',
     label: 'About heading',
-    fallback: '',
+    fallback: vendorTextDefaults.aboutHeading,
     max: 160,
   },
   aboutLinkLabel: {
     section: 'about',
     label: 'Story button label',
-    fallback: 'Read our story',
+    fallback: vendorTextDefaults.aboutLinkLabel,
     max: 80,
   },
   closingHeading: {
     section: 'closing',
     label: 'Invitation heading',
-    fallback: 'Bring a little\ngoodness home.',
+    fallback: vendorTextDefaults.closingHeading,
     max: 160,
   },
   closingText: {
     section: 'closing',
     label: 'Invitation supporting text',
-    fallback:
-      'Take a closer look at our collection. Find the details, explore your options, and choose something for your table.',
+    fallback: vendorTextDefaults.closingText,
     max: 600,
   },
   closingLabel: {
     section: 'closing',
     label: 'Shopping button label',
-    fallback: 'Explore the collection',
+    fallback: vendorTextDefaults.closingLabel,
     max: 80,
   },
   footerTagline: {
     section: 'footer',
     label: 'Footer tagline',
-    fallback: 'Something good to bring home.',
+    fallback: vendorTextDefaults.footerTagline,
     max: 200,
   },
   footerShopLabel: {
     section: 'footer',
     label: 'Collection link label',
-    fallback: 'Explore the collection',
+    fallback: vendorTextDefaults.footerShopLabel,
     max: 80,
   },
   footerAboutLabel: {
     section: 'footer',
     label: 'Story link label',
-    fallback: 'Our story',
+    fallback: vendorTextDefaults.footerAboutLabel,
     max: 80,
   },
 } as const;
 export type StorefrontTextKey = keyof typeof storefrontTextFields;
-export const vendorHeroIntroduction =
-  'Good things, thoughtfully made. Explore our collection and find something to bring home.';
+export {
+  vendorHeroIntroduction,
+  marketHeroIntroductions,
+  farmhouseNavigationDefaults,
+} from './website-display-defaults';
 const storefrontTextSchema = z
   .object(
     Object.fromEntries(
@@ -505,85 +513,85 @@ export const marketTextFields = {
   heroPrimaryLabel: {
     section: 'hero',
     label: 'Primary button label',
-    fallback: 'Find your next market day',
+    fallback: marketTextDefaults.heroPrimaryLabel,
     max: 80,
   },
   heroSecondaryLabel: {
     section: 'hero',
     label: 'Secondary button label',
-    fallback: 'Meet the vendors',
+    fallback: marketTextDefaults.heroSecondaryLabel,
     max: 80,
   },
   marketsHeading: {
     section: 'markets',
     label: 'Section heading',
-    fallback: 'A good day starts at the market.',
+    fallback: marketTextDefaults.marketsHeading,
     max: 160,
   },
   marketsText: {
     section: 'markets',
     label: 'Supporting text',
-    fallback: 'Pick a date. Meet the makers. Find something wonderful.',
+    fallback: marketTextDefaults.marketsText,
     max: 600,
   },
   marketsLinkLabel: {
     section: 'markets',
     label: 'All dates link label',
-    fallback: 'See every market date',
+    fallback: marketTextDefaults.marketsLinkLabel,
     max: 80,
   },
   vendorsHeading: {
     section: 'vendors',
     label: 'Section heading',
-    fallback: 'Get to know your local favorites.',
+    fallback: marketTextDefaults.vendorsHeading,
     max: 160,
   },
   vendorsText: {
     section: 'vendors',
     label: 'Supporting text',
-    fallback: 'Meet the growers and makers coming to our next market day.',
+    fallback: marketTextDefaults.vendorsText,
     max: 600,
   },
   vendorsLinkLabel: {
     section: 'vendors',
     label: 'All vendors link label',
-    fallback: 'Meet every vendor',
+    fallback: marketTextDefaults.vendorsLinkLabel,
     max: 80,
   },
   categoriesHeading: {
     section: 'categories',
     label: 'Section heading',
-    fallback: 'Shop by category',
+    fallback: marketTextDefaults.categoriesHeading,
     max: 160,
   },
   categoriesText: {
     section: 'categories',
     label: 'Supporting text',
-    fallback: "Browse what's coming to the next market day.",
+    fallback: marketTextDefaults.categoriesText,
     max: 600,
   },
   closingHeading: {
     section: 'closing',
     label: 'Banner heading',
-    fallback: 'Come for the market.\nStay for the community.',
+    fallback: marketTextDefaults.closingHeading,
     max: 160,
   },
   closingText: {
     section: 'closing',
     label: 'Banner supporting text',
-    fallback: 'Fresh food, good neighbors and something new every week.',
+    fallback: marketTextDefaults.closingText,
     max: 600,
   },
   closingLabel: {
     section: 'closing',
     label: 'Banner button label',
-    fallback: 'Find your next market day',
+    fallback: marketTextDefaults.closingLabel,
     max: 80,
   },
   footerTagline: {
     section: 'footer',
     label: 'Footer tagline',
-    fallback: 'Make a little room for local.',
+    fallback: marketTextDefaults.footerTagline,
     max: 200,
   },
 } as const;
@@ -685,12 +693,8 @@ export function marketPage(
 }
 /** Market homepage text that Meadow does not show: its sections use their
  * headings alone. */
-export const meadowHiddenText: readonly MarketTextKey[] = [
-  'marketsText',
-  'vendorsText',
-  'categoriesText',
-  'closingText',
-];
+export const meadowHiddenText: readonly MarketTextKey[] =
+  headingOnlyMarketTextKeys;
 /** Market homepage text a theme does not show. Meadow, Hearth and Pasture sections use
  * their headings alone. */
 export function headingOnlyMarketText(
@@ -702,10 +706,8 @@ export function headingOnlyMarketText(
 }
 /** Market homepage text that Editorial Market does not show: its dates and
  * vendor sections use their headings alone. */
-export const editorialMarketHiddenText: readonly MarketTextKey[] = [
-  'marketsText',
-  'vendorsText',
-];
+export const editorialMarketHiddenText: readonly MarketTextKey[] =
+  editorialMarketHiddenTextKeys;
 /** An Editorial Market market homepage, with the original call-to-action
  * banner seeded from the market's banner copy as an editable CTA section. */
 export function editorialMarketHomepageComposition(config: {
@@ -755,6 +757,18 @@ export const storefrontAppearanceSchema = z
         aboutBlurb: text(600),
         aboutImage: image,
         aboutAlt: text(200),
+        /** The library asset behind the hero picture (`homepage.image`); the server checks it (decision 7). */
+        heroImageAssetId: z
+          .string()
+          .regex(/^[1-9][0-9]*$/)
+          .nullable()
+          .optional(),
+        /** The library asset behind `aboutImage`; the server checks it (decision 7). */
+        aboutImageAssetId: z
+          .string()
+          .regex(/^[1-9][0-9]*$/)
+          .nullable()
+          .optional(),
       })
       .strict()
       .refine(

@@ -1,113 +1,39 @@
+import type { AssistantAction, AssistantPreviewRentalImage } from '@market/api';
+import { Alert } from '@market/ui';
+import { rentalStockImages } from '../market/phase14/rental-stock';
 import {
-  assistantRentalImageMessages,
-  type AssistantAction,
-  type AssistantPreviewRentalImage,
-} from '@market/api';
-import { useEffect, useRef, useState } from 'react';
-import { Spinner } from '@market/ui';
-import { ImageAttach } from './image-attach';
+  CardPictureChooser,
+  pictureRights,
+  safePictureUrl,
+  type CardPictures,
+} from './card-picture';
 
 /**
  * P13-11b rental picture content. Extends ActionPreview like dashboard-change.tsx and
  * team-change.tsx: when a preview carries `rentalImage` (market.rental.image, or market.rental.save
  * when its picture changes) the card shows the rental and its current and new pictures below the
- * generic fields list, which stays (rental saves also list price changes). The new picture is the
- * server's private copy (`assistantRentalImage`); the model never sees it.
- * Owner change 2026-12-12: the picture is attached on the card, not in the chat composer. A pending
- * card that asks for a picture ends with Attach picture (then Swap picture) beside Approve and
- * Decline; like them it never goes to the model (`RentalPictureAttach`).
+ * generic fields list, which stays (rental saves also list price changes).
+ * Owner change 2026-12-12: the picture is chosen on the card, not in the chat composer. P09-C
+ * decision 13: the card's picture button opens the same picture dialog as the Rentals page (Stock
+ * Images, My Images, Upload); uploads are scanned, re-encoded and land in the market's media
+ * library. Like Approve and Decline it never goes to the model (`RentalPictureChoose`).
  *
  * Why new: no approved before/after image comparison exists; it composes the existing
- * `.assistant-facts` rows, `Spinner` and the shared `ImageAttach` control. No new primitive.
+ * `.assistant-facts` rows and the shared card picture chooser. No new primitive.
  */
-export type RentalImageLoader = (
-  id: string,
-) => Promise<{ dataUrl: string } | null>;
-/** Uploads a picture privately and binds it to the pending action (useAssistantChat). */
-export type RentalImageAttacher = (
-  action: AssistantAction,
-  file: File,
-) => Promise<{ id: string }>;
-
 export function rentalImageOf(
   action: AssistantAction,
 ): AssistantPreviewRentalImage | null {
   return action.preview?.rentalImage ?? null;
 }
 
-/** Stored pictures are server-built URLs; anything else is not rendered. */
-function safeImageUrl(url: string | null | undefined) {
-  if (!url) return null;
-  return /^(https?:\/\/|\/(?!\/))/i.test(url) ? url : null;
-}
-
-/** Loads one private picture once per id; `undefined` while loading, null when gone. */
-function usePrivateImage(
-  id: string | null,
-  load: RentalImageLoader | undefined,
-) {
-  const loadRef = useRef(load);
-  useEffect(() => {
-    loadRef.current = load;
-  });
-  const [loaded, setLoaded] = useState<{
-    id: string;
-    dataUrl: string | null;
-    failed: boolean;
-  } | null>(null);
-  const available = !!load;
-  useEffect(() => {
-    if (!id || !available) return;
-    let live = true;
-    loadRef.current!(id).then(
-      (image) =>
-        live &&
-        setLoaded({ id, dataUrl: image?.dataUrl ?? null, failed: false }),
-      () => live && setLoaded({ id, dataUrl: null, failed: true }),
-    );
-    return () => {
-      live = false;
-    };
-  }, [id, available]);
-  return loaded?.id === id ? loaded : undefined;
-}
-
-function NewPicture({
-  imageId,
-  load,
-}: {
-  imageId: string;
-  load: RentalImageLoader | undefined;
-}) {
-  const image = usePrivateImage(imageId, load);
-  if (!load)
-    return <span className="assistant-muted">Picture not shown here.</span>;
-  if (!image) return <Spinner label="Loading the new picture" />;
-  if (image.dataUrl)
-    return (
-      <img
-        className="assistant-rental-picture"
-        src={image.dataUrl}
-        alt="After the change"
-      />
-    );
-  return (
-    <span className="assistant-muted">
-      {image.failed
-        ? 'Picture could not be loaded.'
-        : 'Picture no longer available'}
-    </span>
-  );
-}
-
 export function RentalImageFacts({
   change,
-  load,
 }: {
   change: AssistantPreviewRentalImage;
-  load?: RentalImageLoader;
 }) {
-  const current = safeImageUrl(change.currentImageUrl);
+  const current = safePictureUrl(change.currentImageUrl);
+  const next = safePictureUrl(change.imageUrl);
   return (
     <dl className="assistant-facts assistant-rental-image">
       <div>
@@ -132,12 +58,19 @@ export function RentalImageFacts({
       <div>
         <dt>New picture</dt>
         <dd>
-          {change.imageId ? (
-            <NewPicture imageId={change.imageId} load={load} />
+          {next ? (
+            <img
+              className="assistant-rental-picture"
+              src={next}
+              alt="After the change"
+              loading="lazy"
+            />
+          ) : change.imageId ? (
+            <span className="assistant-muted">Picture chosen</span>
           ) : change.remove ? (
             <span>Removes the picture</span>
           ) : (
-            <span className="assistant-muted">No picture attached yet</span>
+            <span className="assistant-muted">No picture chosen yet</span>
           )}
         </dd>
       </div>
@@ -145,46 +78,55 @@ export function RentalImageFacts({
   );
 }
 
-/** The card offers Attach (or Swap) picture: a picture is requested, not removed. */
+/** The card offers Choose (or Change) picture: a picture is requested, not removed. */
 export function attachesPicture(change: AssistantPreviewRentalImage | null) {
   return !!change && !change.remove;
 }
 
 /**
- * The card's Attach picture / Swap picture button: the shared `ImageAttach` compact layout. Its
- * value stays empty, so the button (not a chip) remains; the attached picture is shown in the
- * card's New picture row from the updated action. The intake accepts JPG, PNG or WebP up to 10 MB.
+ * The card's Choose picture / Change picture button: the Rentals page's picture dialog with its
+ * stock pictures. The chosen id is attached to the action, which comes back re-planned.
  */
-export function RentalPictureAttach({
+export function RentalPictureChoose({
   action,
-  attach,
-  load,
+  pictures,
   disabled,
   onBusyChange,
+  onError,
 }: {
   action: AssistantAction;
-  attach: RentalImageAttacher;
-  load?: RentalImageLoader;
+  pictures: CardPictures;
   disabled?: boolean;
   onBusyChange: (busy: boolean) => void;
+  onError: (message: string | null) => void;
 }) {
-  const attached = !!action.preview?.rentalImage?.imageId;
+  const change = action.preview?.rentalImage;
   return (
-    <ImageAttach
-      layout="compact"
-      upload={(file) => attach(action, file)}
-      view={load ?? (async () => null)}
-      value={null}
-      onChange={() => undefined}
-      onUploadingChange={onBusyChange}
-      accept=".jpg,.jpeg,.png,.webp"
-      label={attached ? 'Swap picture' : 'Attach picture'}
-      disabled={disabled}
-      uploadingText="Uploading and scanning. The picture stays private until you approve."
-      messages={assistantRentalImageMessages}
-      forbiddenText="The picture could not be attached. This request may have expired or been decided, or you may no longer manage rentals and the market website."
-      failedText="The picture could not be attached. Try again."
-      imageAlt="New picture"
-    />
+    <>
+      <CardPictureChooser
+        action={action}
+        pictures={pictures}
+        label={change?.imageId ? 'Change picture' : 'Choose picture'}
+        chosen={{
+          id: change?.imageId ?? null,
+          preview: change?.imageUrl ?? null,
+        }}
+        stockImages={rentalStockImages}
+        disabled={disabled}
+        onBusyChange={onBusyChange}
+        onError={onError}
+        onChoose={(image) => pictures.attachRental(action, image.id)}
+      />
+    </>
+  );
+}
+
+/** Shown above the card's buttons while it offers Choose picture, with the last attach error. */
+export function RentalPictureRights({ error }: { error: string | null }) {
+  return (
+    <>
+      {error && <Alert severity="warning">{error}</Alert>}
+      <p className="assistant-muted">{pictureRights}</p>
+    </>
   );
 }

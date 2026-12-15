@@ -53,7 +53,7 @@ const productImage = (index: number) =>
         >
           <Photo photo={section.photo} fallback={productImage(0)} eager />
           <div class="farmhouse-hero-copy">
-            <h1>{section.heading}</h1>
+            <h1>{section.heading || context.name}</h1>
             <p>{section.body}</p>
             <a
               class="farmhouse-button farmhouse-button-light"

@@ -70,6 +70,95 @@ const same = (a: unknown, b: unknown) =>
   JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 
 /**
+ * P09-C: the theme settings (Modern Farmhouse Premium, Editorial Market) that stay hand edits:
+ * pictures, and settings the editor does not offer or the site does not render. The assistant
+ * may change the rest (text, options, homepage order) and, since owner QA on 2026-12-14, the
+ * Farmhouse featured and collection products and discovery tile links, chosen by name. Editorial
+ * keeps its legacy products and categories settings locked (no hand control; its showcase
+ * sections carry the choice). Pictures (P09-C, plan 10.10): the person chooses them on the card,
+ * so the Farmhouse hero, discovery, story and collection photos and discovery tile photos (picture
+ * and alt text) and the Editorial hero and footer pictures may change; their crops, the logo,
+ * the products and invitation photos, Editorial alt text and categories stay hand edits. The
+ * server refuses these too. Not an authority boundary.
+ */
+function handEditedThemeSettings(
+  template: StorefrontAppearance['template'],
+  market: boolean,
+): unknown {
+  if (!template) return null;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const s = template.settings as any;
+  // A picture the card chooses: only its crop (and, for Editorial, its alt text) stays a hand edit.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const crop = (photo: any, keepAlt = false) =>
+    photo && typeof photo === 'object'
+      ? {
+          ...photo,
+          assetId: undefined,
+          url: undefined,
+          alt: keepAlt ? photo.alt : undefined,
+        }
+      : photo;
+  if (template.id === 'modern-farmhouse')
+    return {
+      id: template.id,
+      version: template.version,
+      logo: s.header?.logo ?? null,
+      overlay: s.header?.overlay,
+      message: s.header?.message,
+      footer: s.footer,
+      gallery: s.pages?.gallery,
+      natives: (s.sections ?? [])
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        .filter((section: any) => !('type' in section))
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        .map((section: any) => ({
+          id: section.id,
+          visible: section.visible,
+          photo:
+            section.id === 'products' || section.id === 'invitation'
+              ? section.photo
+              : crop(section.photo),
+          ...(section.id === 'products' || section.id === 'collection'
+            ? {}
+            : { productIds: section.productIds }),
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          tiles: (section.tiles ?? []).map((tile: any) => ({
+            photo: crop(tile.photo),
+          })),
+          ...(section.id === 'discovery'
+            ? { label: section.label, destination: section.destination }
+            : section.id === 'collection'
+              ? { destination: section.destination }
+              : {}),
+        }))
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        .sort((a: any, b: any) => String(a.id).localeCompare(String(b.id))),
+    };
+  return {
+    id: template.id,
+    version: template.version,
+    assets: Object.fromEntries(
+      Object.entries(s.assets ?? {}).map(([key, photo]) => [
+        key,
+        crop(photo, true),
+      ]),
+    ),
+    categories: s.categories,
+    products: s.products,
+    impact: s.impact,
+    ...(market
+      ? {
+          findUsLabel: s.header?.findUsLabel,
+          footerShopLabel: s.footer?.shopLabel,
+          footerStoryLabel: s.footer?.storyLabel,
+          pages: s.pages,
+        }
+      : {}),
+  };
+}
+
+/**
  * Why a candidate changes a control the open theme does not show, or null. The editor's own hide
  * rules (`themePageStructure`, `headingOnlyMarketText`, the Pasture hero shape and the button
  * hover rule) decide, so the assistant never sets a value the person cannot see or edit here.
@@ -82,8 +171,13 @@ export function hiddenControlChange(
 ): string | null {
   const theme = candidate.theme;
   const structure = themePageStructure(theme, market ? 'MARKET' : 'VENDOR');
-  if (!same(saved.template, candidate.template))
-    return 'It changes this theme’s own homepage settings, which you edit by hand.';
+  if (
+    !same(
+      handEditedThemeSettings(saved.template, market),
+      handEditedThemeSettings(candidate.template, market),
+    )
+  )
+    return 'It changes pictures or a theme setting you edit by hand.';
   if (
     !themeOffersButtonHover(theme) &&
     !same(saved.buttonHover, candidate.buttonHover)
@@ -217,9 +311,8 @@ export function WebsiteAiDrawer(props: WebsiteAiDrawerProps) {
       value.version !== p.version
     )
       return stale;
-    // The server builds the candidate from the saved draft without the theme's own settings
-    // (`template`, Modern Farmhouse and Editorial Market), which proposals never change, so the
-    // editor keeps its saved ones.
+    // The server returns the theme's own settings (`template`, Modern Farmhouse and Editorial
+    // Market) with the candidate (P09-C). Without them, the editor keeps its saved ones.
     const raw = value.draft;
     const draft = (
       raw && typeof raw === 'object' && !('template' in raw) && p.saved.template
@@ -303,6 +396,17 @@ export function WebsiteAiDrawer(props: WebsiteAiDrawerProps) {
     busy,
     togglePreview: (action) => void togglePreview(action),
     accept: (action) => void accept(action),
+    themeId: props.saved.template?.id ?? props.saved.theme,
+    // A chosen picture re-plans the proposal: show the new candidate if this one is previewed.
+    refresh: (action) => {
+      if (latest.current.previewing !== action.id) return;
+      void (async () => {
+        const draft = await candidate(action, latest.current);
+        if (latest.current.previewing !== action.id) return;
+        if (typeof draft === 'string') return setApplyError(draft);
+        latest.current.onPreview({ actionId: action.id, draft });
+      })();
+    },
   };
 
   // A preview never outlives its drawer.
@@ -368,47 +472,72 @@ export function WebsiteAiDrawer(props: WebsiteAiDrawerProps) {
     sending: chat.sending || saving,
   };
 
-  const start = (kind: keyof typeof starters) =>
+  // A starter removes the Start menu with its focused button. Focus waits on the chat region
+  // (the composer is disabled while sending) and moves to the composer once it is enabled again.
+  const chatRegion = useRef<HTMLDivElement>(null);
+  const [focusComposer, setFocusComposer] = useState(false);
+  const start = (kind: keyof typeof starters) => {
+    chatRegion.current?.focus({ preventScroll: true });
+    setFocusComposer(true);
     void send({ text: starters[kind] });
+  };
   const locked = chat.sending || !!chat.deciding || busy || saving;
+  useEffect(() => {
+    if (!focusComposer || drawerChat.sending) return;
+    setFocusComposer(false);
+    const composer = chatRegion.current?.querySelector('textarea');
+    if (
+      composer &&
+      !composer.disabled &&
+      chatRegion.current?.contains(document.activeElement)
+    )
+      composer.focus({ preventScroll: true });
+  }, [focusComposer, drawerChat.sending]);
+  // Owner 2026-12-14: the intro and the Start menu only stand before a conversation. A sent
+  // message (shown at once as pending) or a remembered conversation still loading counts.
+  const started = !!chat.activeId || !!chat.conversation?.messages.length;
   return (
     <div className="designer-ai">
-      <p className="designer-ai-intro">
-        Proposals use this editor’s own pages, sections and settings. Before
-        each message, your unsaved edits are saved as a draft, so the assistant
-        reads what you see. Nothing changes until you accept a proposal, and
-        your public website changes only when you Publish.
-      </p>
-      <PanelSection title="Start" defaultOpen={!chat.conversation}>
-        <div className="designer-ai-starters">
-          <Button
-            variant="secondary"
-            size="compact"
-            disabled={locked}
-            onClick={() => start('copy')}
-          >
-            Improve the homepage copy
-          </Button>
-          <Button
-            variant="secondary"
-            size="compact"
-            disabled={locked}
-            onClick={() => start('faq')}
-          >
-            Tighten the FAQ
-          </Button>
-          <Button
-            variant="secondary"
-            size="compact"
-            disabled={locked}
-            onClick={() => start('order')}
-          >
-            Suggest a better section order
-          </Button>
-        </div>
-      </PanelSection>
+      {!started && (
+        <p className="designer-ai-intro">
+          Proposals use this editor’s own pages, sections and settings. Before
+          each message, your unsaved edits are saved as a draft, so the
+          assistant reads what you see. Nothing changes until you accept a
+          proposal, and your public website changes only when you Publish.
+        </p>
+      )}
+      {!started && (
+        <PanelSection title="Start" defaultOpen={!chat.conversation}>
+          <div className="designer-ai-starters">
+            <Button
+              variant="secondary"
+              size="compact"
+              disabled={locked}
+              onClick={() => start('copy')}
+            >
+              Improve the homepage copy
+            </Button>
+            <Button
+              variant="secondary"
+              size="compact"
+              disabled={locked}
+              onClick={() => start('faq')}
+            >
+              Tighten the FAQ
+            </Button>
+            <Button
+              variant="secondary"
+              size="compact"
+              disabled={locked}
+              onClick={() => start('order')}
+            >
+              Suggest a better section order
+            </Button>
+          </div>
+        </PanelSection>
+      )}
       {applyError && <Alert severity="warning">{applyError}</Alert>}
-      <div className="designer-ai-chat">
+      <div className="designer-ai-chat" ref={chatRegion} tabIndex={-1}>
         <WebsiteProposalContext.Provider value={proposals}>
           <ConversationView
             chat={drawerChat}

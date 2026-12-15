@@ -25,6 +25,7 @@ import {
   lazy,
   Suspense,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -194,6 +195,37 @@ export function VisualStorefrontEditor({
     !!websiteId &&
     assistantHost.allowed(market ? '/market/storefront' : '/vendor/storefront');
   const [aiOpen, setAiOpen] = useState(false);
+  const aiShown = aiOpen && aiAvailable;
+  // Owner 2026-12-14: the left panel collapses to a rail while Write with AI is open and returns
+  // to the person's own choice when it closes; its toggle works at any time. Opening Write with
+  // AI clears the while-open choice (null: collapsed). Nothing here is kept between visits.
+  const [sidebarChoice, setSidebarChoice] = useState(true);
+  const [sidebarWithAi, setSidebarWithAi] = useState<boolean | null>(null);
+  const sidebarOpen = aiShown ? (sidebarWithAi ?? false) : sidebarChoice;
+  // Write with AI is wider than the inspector and its left edge resizes it, up to half the
+  // window. The width is clamped to the current window on every render and not kept.
+  const [aiWidth, setAiWidth] = useState(440);
+  const [windowWidth, setWindowWidth] = useState(() => window.innerWidth);
+  const [resizingAi, setResizingAi] = useState(false);
+  const editorBody = useRef<HTMLDivElement>(null);
+  const aiMax = Math.max(0, Math.floor(windowWidth / 2));
+  const aiMin = Math.min(360, aiMax);
+  const clampAi = (width: number) =>
+    Math.min(Math.max(Math.round(width), aiMin), aiMax);
+  const aiColumnWidth = clampAi(aiWidth);
+  useEffect(() => {
+    const measure = () => setWindowWidth(window.innerWidth);
+    measure();
+    window.addEventListener('resize', measure);
+    return () => window.removeEventListener('resize', measure);
+  }, []);
+  // Owner 2026-12-14: the preview keeps the shape it has by default (left panel open, Write with
+  // AI closed) and scales down to the space left. This is that default box's width: the window
+  // less website-editor.css's default columns and the preview's 1rem side padding.
+  const previewDefaultWidth = Math.max(
+    0,
+    windowWidth - (windowWidth <= 1390 ? 240 + 280 : 280 + 310) - 32,
+  );
   /** A proposal shown in the preview. It adds no history and ends when the draft changes. */
   const [aiPreview, setAiPreview] = useState<{
     actionId: string;
@@ -481,7 +513,11 @@ export function VisualStorefrontEditor({
   function choose(value: StorefrontEditorSection, fromPreview = false) {
     // Choosing a section in the sidebar shows its settings in the right column, where Write with
     // AI sits. A click in the preview keeps Write with AI (and a proposal preview) open.
-    if (!fromPreview) setAiOpen(false);
+    if (!fromPreview) {
+      // A choice made in the left panel opened beside Write with AI keeps that panel open.
+      if (aiShown && sidebarOpen) setSidebarChoice(true);
+      setAiOpen(false);
+    }
     if (
       [
         'header',
@@ -753,7 +789,7 @@ export function VisualStorefrontEditor({
       {market && api.media ? (
         <CategoryImageField
           api={api.media}
-          themeId="harvest"
+          themeId={draft.theme}
           presentation="library"
           label="Hero image"
           value={marketConfig.heroImageAssetId}
@@ -762,6 +798,23 @@ export function VisualStorefrontEditor({
             update({
               homepage: { ...draft.homepage, image: asset?.preview ?? '' },
               market: { ...marketConfig, heroImageAssetId: asset?.id ?? null },
+            })
+          }
+        />
+      ) : !market && api.media ? (
+        // Decision 7: the vendor hero names a library or theme asset. A saved
+        // external URL stays until another picture is chosen.
+        <CategoryImageField
+          api={api.media}
+          themeId={draft.theme}
+          presentation="library"
+          label="Hero image"
+          value={vendor.heroImageAssetId}
+          preview={draft.homepage.image}
+          onImageChange={(asset) =>
+            update({
+              homepage: { ...draft.homepage, image: asset?.preview ?? '' },
+              vendor: { ...vendor, heroImageAssetId: asset?.id ?? null },
             })
           }
         />
@@ -1147,6 +1200,7 @@ export function VisualStorefrontEditor({
                 section={section}
                 value={vendor}
                 api={api}
+                themeId={draft.theme}
                 onChange={(value) =>
                   update({
                     vendor: {
@@ -1531,7 +1585,7 @@ export function VisualStorefrontEditor({
       }}
     >
       <section
-        className="visual-storefront-editor designer website-editor-workspace"
+        className="visual-storefront-editor designer website-editor-workspace storefront-website-editor"
         aria-label="Storefront editor"
       >
         <div className="visual-editor-toolbar designer-chrome">
@@ -1553,7 +1607,10 @@ export function VisualStorefrontEditor({
               className="button-selection-fill"
               aria-pressed={aiOpen}
               aria-controls={aiOpen ? 'website-ai-drawer' : undefined}
-              onClick={() => setAiOpen((open) => !open)}
+              onClick={() => {
+                setSidebarWithAi(null);
+                setAiOpen((open) => !open);
+              }}
             >
               <UtilityIcon name="assistant" /> Write with AI
             </Button>
@@ -1703,11 +1760,41 @@ export function VisualStorefrontEditor({
             </>
           )}
         </div>
-        <div className="visual-editor-body">
+        <div
+          ref={editorBody}
+          className={`visual-editor-body${sidebarOpen ? '' : ' is-sidebar-collapsed'}${resizingAi ? ' is-resizing' : ''}`}
+          style={
+            aiShown
+              ? ({
+                  '--website-editor-right': `${aiColumnWidth}px`,
+                } as React.CSSProperties)
+              : undefined
+          }
+        >
           <aside
+            id="website-editor-sidebar"
             className="visual-editor-sidebar designer-chrome"
             aria-label="Storefront settings"
           >
+            {/* Collapsing hides the rest of this panel with CSS; it stays mounted for its portals. */}
+            <div className="website-editor-panel-rail">
+              <IconButton
+                icon="panel"
+                label={
+                  sidebarOpen ? 'Hide settings panel' : 'Show settings panel'
+                }
+                variant="tertiary"
+                size="compact"
+                type="button"
+                aria-expanded={sidebarOpen}
+                aria-controls="website-editor-sidebar"
+                onClick={() =>
+                  aiShown
+                    ? setSidebarWithAi(!sidebarOpen)
+                    : setSidebarChoice(!sidebarOpen)
+                }
+              />
+            </div>
             <div className="visual-editor-page-selector">
               <SelectField
                 id="editor-page"
@@ -2153,6 +2240,7 @@ export function VisualStorefrontEditor({
               section={section}
               mode={mode}
               viewport={viewport}
+              defaultWidth={previewDefaultWidth}
               scrollRequest={scrollRequest}
               onSelect={(value) => choose(value, true)}
               onLiveUrl={setLiveUrl}
@@ -2164,6 +2252,50 @@ export function VisualStorefrontEditor({
               }}
             />
           </div>
+          {aiShown && (
+            <div
+              className="website-ai-resizer"
+              role="separator"
+              tabIndex={0}
+              aria-orientation="vertical"
+              aria-label="Resize Write with AI"
+              aria-controls="website-ai-drawer"
+              aria-valuenow={aiColumnWidth}
+              aria-valuemin={aiMin}
+              aria-valuemax={aiMax}
+              aria-valuetext={`${aiColumnWidth} pixels wide`}
+              onPointerDown={(event) => {
+                if (event.button !== 0) return;
+                event.currentTarget.setPointerCapture(event.pointerId);
+                setResizingAi(true);
+              }}
+              onPointerMove={(event) => {
+                if (!event.currentTarget.hasPointerCapture(event.pointerId))
+                  return;
+                const right =
+                  editorBody.current?.getBoundingClientRect().right ??
+                  window.innerWidth;
+                setAiWidth(clampAi(right - event.clientX));
+              }}
+              // Capture ends on pointerup and pointercancel, which fires lostpointercapture.
+              onLostPointerCapture={() => setResizingAi(false)}
+              onKeyDown={(event) => {
+                const next =
+                  event.key === 'ArrowLeft'
+                    ? aiColumnWidth + 16
+                    : event.key === 'ArrowRight'
+                      ? aiColumnWidth - 16
+                      : event.key === 'Home'
+                        ? aiMin
+                        : event.key === 'End'
+                          ? aiMax
+                          : null;
+                if (next === null) return;
+                event.preventDefault();
+                setAiWidth(clampAi(next));
+              }}
+            />
+          )}
           {aiOpen && aiAvailable && assistantHost && websiteId && (
             <aside
               id="website-ai-drawer"
@@ -2263,6 +2395,8 @@ function PreviewFrame(props: {
   section: StorefrontEditorSection;
   mode: 'inspect' | 'browse';
   viewport: string;
+  /** The preview box's width in the default layout; a narrower stage scales that box down. */
+  defaultWidth: number;
   scrollRequest: number;
   onSelect: (section: StorefrontEditorSection) => void;
   onNavigate: (path: string) => void;
@@ -2279,6 +2413,42 @@ function PreviewFrame(props: {
   );
   const [failed, setFailed] = useState(false);
   const frame = useRef<HTMLIFrameElement>(null);
+  // The preview keeps its default box (props.defaultWidth by the stage's height) and is scaled
+  // down, centred, when the stage is narrower. The iframe lays out at its usual width, and
+  // pointer events inside a transformed iframe map to its own coordinates, so inspecting works.
+  const stage = useRef<HTMLDivElement>(null);
+  const [stageBox, setStageBox] = useState<{ width: number; height: number }>();
+  const shown = !!grant;
+  useLayoutEffect(() => {
+    const element = stage.current;
+    if (!element) return;
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry)
+        setStageBox({
+          width: entry.contentRect.width,
+          height: entry.contentRect.height,
+        });
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [shown]);
+  let fit: React.CSSProperties | undefined;
+  if (stageBox && stageBox.width > 0 && props.defaultWidth > 0) {
+    // Within a few pixels of the default box (rounding, a scrollbar) the preview is not scaled,
+    // so it never blurs in the default layout. A wider stage centres the default box.
+    const width =
+      stageBox.width >= props.defaultWidth - 4
+        ? Math.min(props.defaultWidth, stageBox.width)
+        : props.defaultWidth;
+    const scale = Math.min(1, stageBox.width / width);
+    fit = {
+      left: (stageBox.width - width * scale) / 2,
+      top: (stageBox.height - stageBox.height * scale) / 2,
+      width,
+      height: stageBox.height,
+      ...(scale < 1 ? { transform: `scale(${scale})` } : {}),
+    };
+  }
   const latest = useRef(props);
   const grantRef = useRef(grant);
   const scroll = useRef(props.scrollRequest);
@@ -2468,15 +2638,21 @@ function PreviewFrame(props: {
         </div>
       )}
       {grant && (
-        <div className="visual-editor-viewport" data-viewport={props.viewport}>
-          <iframe
-            ref={frame}
-            key={grant.url}
-            src={browserUrl(`${grant.url}/storefront-editor-preview/`)}
-            title="Actual storefront preview"
-            sandbox="allow-scripts allow-same-origin allow-forms"
-            referrerPolicy="no-referrer"
-          />
+        <div className="visual-editor-stage" ref={stage}>
+          <div
+            className="visual-editor-viewport"
+            data-viewport={props.viewport}
+            style={fit}
+          >
+            <iframe
+              ref={frame}
+              key={grant.url}
+              src={browserUrl(`${grant.url}/storefront-editor-preview/`)}
+              title="Actual storefront preview"
+              sandbox="allow-scripts allow-same-origin allow-forms"
+              referrerPolicy="no-referrer"
+            />
+          </div>
         </div>
       )}
     </>
