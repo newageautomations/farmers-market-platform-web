@@ -169,11 +169,20 @@ const assistantNoteMessages: Record<string, string> = {
 };
 export const assistantNoteValidationCodes = Object.keys(assistantNoteMessages);
 
+/** Settings, Assistant and Team: refusals of setAssistantAutonomy (permission modes S1; UserInputError message is the code). */
+const assistantModeMessages: Record<string, string> = {
+  ASSISTANT_MODE_ABOVE_BUSINESS:
+    "You can't choose more than your business or your owner allows.",
+  ASSISTANT_MODE_UNAVAILABLE: "This mode isn't available.",
+};
+export const assistantModeValidationCodes = Object.keys(assistantModeMessages);
+
 const catalogMessages: Record<string, string> = {
   ...marketGenerationMessages,
   ...emailAutomationMessages,
   ...emailCreditPurchaseMessages,
   ...assistantNoteMessages,
+  ...assistantModeMessages,
   STOREFRONT_ADDRESS_IN_USE:
     'That storefront address is already in use. Choose a different address.',
   STOREFRONT_ADDRESS_INVALID:
@@ -537,6 +546,8 @@ const codes: Record<string, ErrorKind> = {
   ASSISTANT_NOTE_INVALID_CHARACTERS: 'validation',
   ASSISTANT_NOTE_CARD_NUMBER: 'validation',
   ASSISTANT_NOTE_STALE: 'conflict',
+  ASSISTANT_MODE_ABOVE_BUSINESS: 'validation',
+  ASSISTANT_MODE_UNAVAILABLE: 'validation',
   AUTOMATIC_COLLECTION_PREVIEW_CHANGED: 'conflict',
   AUTOMATIC_COLLECTION_CONFIRM_REQUIRED: 'validation',
   // Phase G.4 per-unit collection.

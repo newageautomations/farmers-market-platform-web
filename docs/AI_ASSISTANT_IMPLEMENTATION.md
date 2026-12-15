@@ -5099,6 +5099,16 @@ Owner request (2026-12-14): a slider for how much permission the Assistant has, 
 - **History:** Settings, Assistant, Activity lists decided actions; each row shows the action with its risk and status, and opening it shows the time, member and who approved. The owner sees every member's; anyone else only their own (`assistantActivity`).
 - **Checks:** API `build:local`; `npm run test:assistant-slider-s0`, run alone, passes. Web typecheck of `apps/admin`, `packages`, `tests` and `scripts` against this branch's packages: no errors in touched files (66 in untouched files); two typed test fixtures gained `approvedBy: null`, not run. `test:assistant-security` and `test:assistant-runtime` had their audit-metadata assertions updated and were not rerun. No browser check. No model-request bytes added.
 
+
+## Permission modes, phase S1 (built 2026-12-15, owner QA pending)
+
+Owner go-ahead 2026-12-15, with decisions 16 to 20 (three modes like coding assistants: Manual approval, Auto-approve, Full access; S1 ships the first two). Plan: `docs/AI_ASSISTANT_PERMISSION_SLIDER_PLAN.md` section 14. Contract: API `docs/platform/contracts.md`, row "Assistant permission modes S1".
+- **Setting:** per business, set by the owner in Settings, Assistant, Permissions; the owner may also set a lower limit per member on the Team page, and a member may choose a lower mode for themselves. The lowest applies. The Assistant can never read or change it. Every change is audited; "Stop automatic actions" goes back to Manual approval.
+- **Auto-approve:** 35 R1/R2 tools (drafts, notes, dashboard layouts, internal updates) run without a card and record `approvedBy: 'automatic'`; everything else, writes in a conversation that read outside text (decision 19), and writes past 5 in one message (decision 18) still ask. Money, R3 and R4 always ask.
+- **Development and test only:** elsewhere the setting is saved but every mode behaves as Manual (decision 14).
+- **Also:** `market.collection.read` lists need Read billing as well as Manage billing.
+- **Migration** `1804000000000-AssistantAutonomy` (new table plus three nullable columns; reversible; not applied to `vendure_demo_market_ops`, needs the owner's approval). The prompt line changed (+5 B).
+- **Checks:** API `build:local`; `npm run test:assistant-slider-s1`, run alone, passes. Web typecheck: no errors in touched files.
 ## Next batch
 
 **Future item: Assistant permission slider (owner request, 2026-12-14).** Not planned in detail; it needs its own plan and owner decisions. A per-account setting for how much permission the Assistant has, mapped to the existing risk levels (R0 to R4). The lowest setting is today's behaviour with every approval gate; the highest lets the Assistant act, payments included, without asking for confirmation. Owner's words: "I'd like to implement a slider for how much permission the assistant has. It should reflect our risk levels. You can give the assistant full permissions and it can implement payments without asking you for confirmation. Lower the risk to the lowest level, and everything is how it is right now with all the approval gates." Planned in `docs/AI_ASSISTANT_PERMISSION_SLIDER_PLAN.md` (owner decisions 1 to 15 of 2026-12-14; the owner later ruled that no level moves money). Phase S0 is built (section above); S1 and S2 are not.

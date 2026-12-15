@@ -63,13 +63,17 @@ const states: Record<
 
 /**
  * The card's status label and tone. Shared with Settings, Assistant, Activity (permission slider
- * S0), which has no result and so passes no headline.
+ * S0), which has no result and so passes no headline. Permission modes S1: a succeeded action
+ * whose `approvedBy` is `automatic` reads "Ran automatically"; every other state is unchanged.
  */
 export function actionState(
   status: string,
   outcomeCode: string | null,
   headline?: unknown,
+  approvedBy?: string | null,
 ) {
+  if (status === 'succeeded' && approvedBy === 'automatic')
+    return { label: 'Ran automatically', tone: 'success' as const };
   if (status === 'failed' && outcomeCode === 'REFUND_FAILED')
     return { label: 'Refund failed', tone: 'danger' as const };
   if (status === 'failed' && outcomeCode === 'COLLECTION_FAILED')
@@ -231,7 +235,11 @@ export function ActionPreview({
     action.status,
     action.outcomeCode,
     action.result?.headline,
+    action.approvedBy,
   );
+  // Permission modes S1: it already ran under the person's setting, so it has no Approve or Decline.
+  const automatic =
+    action.status === 'succeeded' && action.approvedBy === 'automatic';
   const open = action.status === 'pending';
   const collection = action.tool === 'market.collection.collect';
   const invoice = action.tool.startsWith('market.invoice.') || collection;
@@ -319,6 +327,12 @@ export function ActionPreview({
         <h3>{preview.title}</h3>
         {badge}
       </div>
+      {automatic && (
+        <p className="assistant-muted">
+          Your Assistant made this change on its own because your permission
+          setting allows it.
+        </p>
+      )}
       <p className="assistant-muted">{preview.effect}</p>
       {preview.notes && preview.notes.length > 0 && (
         <Alert severity={preview.risk === 'R4' ? 'warning' : 'info'}>

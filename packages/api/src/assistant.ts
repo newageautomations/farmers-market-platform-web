@@ -292,10 +292,12 @@ export interface AssistantAction {
   outcomeCode: string | null;
   result: Record<string, unknown> | null;
   /**
-   * Permission slider S0: who approved it, `person` (S0 writes nothing else; `automatic` is
-   * reserved for S1). null while pending, and for declined and expired actions.
+   * Permission slider: who approved it, `person` or (S1) `automatic` when it ran on its own
+   * under the caller's permission mode. null while pending, and for declined and expired actions.
    */
   approvedBy: string | null;
+  /** Permission modes S1: the mode an automatic action ran under (`auto`); null otherwise. */
+  automaticMode?: string | null;
 }
 /**
  * Permission slider S0: one decided Assistant action for Settings, Assistant, Activity
@@ -311,6 +313,7 @@ export interface AssistantActivityRecord {
   /** As `AssistantAction.status`. */
   status: string;
   outcomeCode: string | null;
+  /** `person`, or (S1) `automatic` when it ran on its own; null when nobody approved it. */
   approvedBy: string | null;
   member: string;
   mine: boolean;
@@ -460,6 +463,35 @@ export function assistantNoteWireBytes(text: string) {
     ).length - 2
   );
 }
+/**
+ * Permission modes S1: `manual` (every change asks), `auto` (Auto-approve) and `full` (Full
+ * access, S2; never selectable in S1), ordered manual < auto < full.
+ */
+export type AssistantMode = 'manual' | 'auto' | 'full';
+/** Owner only: one member with a limit or an own setting, keyed by Team member id. */
+export interface AssistantAutonomyMember {
+  membershipId: string;
+  limit: string | null;
+  own: string | null;
+}
+/**
+ * Permission modes S1 (Settings, Assistant; Team page). `available` is false outside development
+ * and test configurations, where every mode behaves as `manual`. `business` is the owner's
+ * setting; `limit` the owner's limit for the caller and `own` the caller's own lower setting (both
+ * null when unset, and always null for the owner). `effective` is the lowest of the three.
+ * `canEdit`: the caller is the business owner. `modes`: the modes this build lets anyone choose.
+ * `members` is filled for the owner only. The backend authorizes every read and change.
+ */
+export interface AssistantAutonomy {
+  available: boolean;
+  business: string;
+  limit: string | null;
+  own: string | null;
+  effective: string;
+  canEdit: boolean;
+  modes: string[];
+  members: AssistantAutonomyMember[];
+}
 export interface AssistantUsageRecord {
   runId: string;
   conversationId: string;
@@ -490,10 +522,12 @@ export interface AssistantUsageRecord {
 
 const document = <R, V>(s: string) => parse(s) as TypedDocumentNode<R, V>;
 const action =
-  'id tool status previewHash expiresAt outcomeCode result approvedBy preview { title effect risk notes confirmText layoutPlan fields { label value } email { templateKey draftRevision contentHash } teamChange { employee roleBefore roleAfter added removed unchanged ceilingEffect ceilingAdded ceilingRemoved ceilingAfter assistantAccess } dashboardLayout { columns before { id label column row width height hidden } after { id label column row width height hidden } changes } rentalImage { rentalId rentalName currentImageUrl imageId remove awaiting imageUrl } websiteChange { websiteId version draftFingerprint summary lines { group label before after note } pictures { field label page assetId url alt chosen } } }';
+  'id tool status previewHash expiresAt outcomeCode result approvedBy automaticMode preview { title effect risk notes confirmText layoutPlan fields { label value } email { templateKey draftRevision contentHash } teamChange { employee roleBefore roleAfter added removed unchanged ceilingEffect ceilingAdded ceilingRemoved ceilingAfter assistantAccess } dashboardLayout { columns before { id label column row width height hidden } after { id label column row width height hidden } changes } rentalImage { rentalId rentalName currentImageUrl imageId remove awaiting imageUrl } websiteChange { websiteId version draftFingerprint summary lines { group label before after note } pictures { field label page assetId url alt chosen } } }';
 const message = `id seq role text createdAt toolName toolOutcome data action { ${action} }`;
 const businessContext =
   'kind facts { label value } note version updatedAt canEdit limit';
+const autonomy =
+  'available business limit own effective canEdit modes members { membershipId limit own }';
 /** A turn may wait for the model provider; the backend bounds it well below this. */
 const turnTimeoutMs = 150_000;
 
@@ -810,6 +844,40 @@ export function createAssistantApi(options: TransportOptions) {
           { input: { text, expectedVersion } },
         )
       ).saveAssistantBusinessNote,
+    /** Permission modes S1: the caller's mode settings. FORBIDDEN without Assistant access. */
+    autonomy: async () =>
+      (
+        await run<
+          { assistantAutonomy: AssistantAutonomy },
+          Record<string, never>
+        >(`query AssistantAutonomy { assistantAutonomy { ${autonomy} } }`, {})
+      ).assistantAutonomy,
+    /**
+     * Without `membershipId`: the owner sets the business mode, a member their own lower mode
+     * (null clears it). With a Team member id: the owner sets that member's limit (null clears
+     * it). Refusals: ASSISTANT_MODE_UNAVAILABLE, ASSISTANT_MODE_ABOVE_BUSINESS, FORBIDDEN.
+     */
+    setAutonomy: async (mode: AssistantMode | null, membershipId?: string) =>
+      (
+        await run<
+          { setAssistantAutonomy: AssistantAutonomy },
+          { mode: string | null; membershipId: string | null }
+        >(
+          `mutation SetAssistantAutonomy($mode: String, $membershipId: ID) { setAssistantAutonomy(mode: $mode, membershipId: $membershipId) { ${autonomy} } }`,
+          { mode, membershipId: membershipId ?? null },
+        )
+      ).setAssistantAutonomy,
+    /** Owner: the business mode back to `manual`. Member: their own back to `manual`. */
+    stopAutomatic: async () =>
+      (
+        await run<
+          { stopAssistantAutomatic: AssistantAutonomy },
+          Record<string, never>
+        >(
+          `mutation StopAssistantAutomatic { stopAssistantAutomatic { ${autonomy} } }`,
+          {},
+        )
+      ).stopAssistantAutomatic,
   };
 }
 export type AssistantApi = ReturnType<typeof createAssistantApi>;

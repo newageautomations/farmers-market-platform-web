@@ -2,6 +2,7 @@ import { print, type DocumentNode } from 'graphql';
 import type { TypedDocumentNode } from '@graphql-typed-document-node/core';
 import {
   AppError,
+  assistantModeValidationCodes,
   assistantNoteValidationCodes,
   backendError,
   emailAutomationValidationCodes,
@@ -140,6 +141,7 @@ export function transport<K extends ApiKind>(
                       'STOREFRONT_ADDRESSES_UNAVAILABLE',
                       ...marketGenerationValidationCodes,
                       ...assistantNoteValidationCodes,
+                      ...assistantModeValidationCodes,
                     ].includes(first.message)
                   ? first.message
                   : code,

@@ -9,6 +9,7 @@ import {
   type JSX,
   type KeyboardEvent,
   type PointerEvent,
+  type ReactNode,
 } from 'react';
 import './effort-slider.css';
 
@@ -31,7 +32,24 @@ export interface EffortSliderProps {
    * arrival burst (sparks, rings, flashes) when the thumb lands on it, and a lit state. Decorative.
    */
   showcaseLast?: boolean;
+  /** Visible heading in the card's header row. Default "Effort". */
+  title?: string;
+  /** Captions at the two ends of the track, first then last. Default ["Faster", "Smarter"]. */
+  ends?: readonly [string, string];
+  /**
+   * The header's help button (`title` is its accessible name) and the note it shows. Defaults to
+   * the effort help; null hides the button and the note.
+   */
+  help?: { title: string; body: ReactNode } | null;
+  /** Caption under the `recommended` tick. Default "Recommended"; null hides it. */
+  recommendedCaption?: string | null;
 }
+
+const effortHelp = {
+  title: 'About effort',
+  body: 'Higher effort thinks longer before answering and may use more credits.',
+};
+const effortEnds = ['Faster', 'Smarter'] as const;
 
 const THUMB_WIDTH = 16;
 const STIFFNESS = 700;
@@ -507,6 +525,10 @@ export function EffortSlider({
   describedBy,
   className,
   showcaseLast = false,
+  title = 'Effort',
+  ends = effortEnds,
+  help = effortHelp,
+  recommendedCaption = 'Recommended',
 }: EffortSliderProps): JSX.Element {
   const n = levels.length;
   const committedIndex = levels.findIndex((level) => level.value === value);
@@ -740,11 +762,13 @@ export function EffortSlider({
     }
   }, [roll]);
 
+  const captionShown = recommendedIndex >= 0 && recommendedCaption !== null;
+
   // "Recommended" caption: centered under its tick, clamped inside the panel.
   useLayoutEffect(() => {
     const caption = captionRef.current;
     const row = caption?.parentElement;
-    if (!caption || !row || recommendedIndex < 0) return;
+    if (!caption || !row || !captionShown) return;
     const place = () => {
       const rowWidth = row.clientWidth;
       const tickX = THUMB_WIDTH / 2 + (rowWidth - THUMB_WIDTH) * fractionOf(recommendedIndex, n);
@@ -756,7 +780,7 @@ export function EffortSlider({
     const observer = new ResizeObserver(place);
     observer.observe(row);
     return () => observer.disconnect();
-  }, [recommendedIndex, n]);
+  }, [recommendedIndex, n, captionShown]);
 
   // Last-level showcase: attached while mounted (the palette is read here, so a palette change in
   // Settings is picked up the next time the slider mounts or opens), cancelled on unmount.
@@ -794,7 +818,7 @@ export function EffortSlider({
     <div ref={rootRef} className={rootClass}>
       {showcaseOn ? <span ref={probeRef} className="effort-slider-probe" aria-hidden="true" /> : null}
       <div className="effort-slider-header">
-        <span className="effort-slider-title">Effort</span>
+        <span className="effort-slider-title">{title}</span>
         <span ref={rollRef} className="effort-slider-roll" aria-hidden="true">
           {roll.map((item) => (
             <span
@@ -810,32 +834,36 @@ export function EffortSlider({
             </span>
           ))}
         </span>
-        <button
-          type="button"
-          className="effort-slider-help"
-          aria-label="About effort"
-          aria-expanded={helpOpen}
-          aria-controls={noteId}
-          disabled={disabled}
-          onClick={() => setHelpOpen((open) => !open)}
-        >
-          <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false">
-            <path
-              d="M8 1.25a6.75 6.75 0 1 1 0 13.5a6.75 6.75 0 1 1 0-13.5M6.2 6.3a1.85 1.85 0 0 1 3.6.5c0 1.2-1.8 1.5-1.8 2.6M8 11.6v.1"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.3"
-              strokeLinecap="round"
-            />
-          </svg>
-        </button>
+        {help ? (
+          <button
+            type="button"
+            className="effort-slider-help"
+            aria-label={help.title}
+            aria-expanded={helpOpen}
+            aria-controls={noteId}
+            disabled={disabled}
+            onClick={() => setHelpOpen((open) => !open)}
+          >
+            <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false">
+              <path
+                d="M8 1.25a6.75 6.75 0 1 1 0 13.5a6.75 6.75 0 1 1 0-13.5M6.2 6.3a1.85 1.85 0 0 1 3.6.5c0 1.2-1.8 1.5-1.8 2.6M8 11.6v.1"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.3"
+                strokeLinecap="round"
+              />
+            </svg>
+          </button>
+        ) : null}
       </div>
-      <p id={noteId} className="effort-slider-note" hidden={!helpOpen}>
-        Higher effort thinks longer before answering and may use more credits.
-      </p>
+      {help ? (
+        <p id={noteId} className="effort-slider-note" hidden={!helpOpen}>
+          {help.body}
+        </p>
+      ) : null}
       <div className="effort-slider-ends" aria-hidden="true">
-        <span>Faster</span>
-        <span>Smarter</span>
+        <span>{ends[0]}</span>
+        <span>{ends[1]}</span>
       </div>
       <div
         ref={trackRef}
@@ -893,9 +921,9 @@ export function EffortSlider({
         </div>
       </div>
       <div className="effort-slider-caption-row" aria-hidden="true">
-        {recommendedIndex >= 0 ? (
+        {captionShown ? (
           <span ref={captionRef} className="effort-slider-caption">
-            Recommended
+            {recommendedCaption}
           </span>
         ) : null}
       </div>

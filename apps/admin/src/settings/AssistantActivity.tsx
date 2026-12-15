@@ -17,7 +17,8 @@ const page = 50;
 
 /**
  * Permission slider S0: Settings, Assistant, Activity. The Assistant actions a person decided in
- * this workspace, newest first, with risk, status and who approved them. The business owner sees
+ * this workspace, newest first, with risk, status and who approved them ("Automatic" for actions
+ * that ran on their own under permission modes S1). The business owner sees
  * every member's; anyone else only their own (the backend decides). Composes `SettingsPanel`,
  * TBL-02 `FarmstandTable` with `recordDetails`, BDG-02 `Badge`, `FarmstandButton`, `Alert` and the
  * shared read states. A FORBIDDEN read renders nothing: the business panel above already says the
@@ -76,11 +77,12 @@ export function AssistantActivity({
     <SettingsPanel
       icon="shield-check"
       title="Activity"
-      description="Actions the assistant prepared that a person approved or declined, with each action's risk level."
+      description="Actions the assistant prepared that a person approved or declined, or that ran on their own, with each action's risk level."
     >
       {rows.length === 0 ? (
         <p className="settings-note">
-          No assistant actions have been approved or declined yet.
+          No assistant actions have been approved, declined or run on their
+          own yet.
         </p>
       ) : (
         <FarmstandTable
@@ -91,7 +93,12 @@ export function AssistantActivity({
             identifier: 1,
             status: 4,
             statuses: rows.map((row) => {
-              const state = actionState(row.status, row.outcomeCode);
+              const state = actionState(
+                row.status,
+                row.outcomeCode,
+                undefined,
+                row.approvedBy,
+              );
               const risk = riskLabel(row.risk);
               return (
                 <>
@@ -112,7 +119,12 @@ export function AssistantActivity({
         >
           <>
             {rows.map((row) => {
-              const state = actionState(row.status, row.outcomeCode);
+              const state = actionState(
+                row.status,
+                row.outcomeCode,
+                undefined,
+                row.approvedBy,
+              );
               const risk = riskLabel(row.risk);
               return (
                 <tr key={row.id}>
@@ -124,11 +136,13 @@ export function AssistantActivity({
                     <Badge tone={state.tone}>{state.label}</Badge>
                   </td>
                   <td>
-                    {row.approvedBy === 'person'
-                      ? row.mine
-                        ? 'You'
-                        : row.member
-                      : '—'}
+                    {row.approvedBy === 'automatic'
+                      ? 'Automatic'
+                      : row.approvedBy === 'person'
+                        ? row.mine
+                          ? 'You'
+                          : row.member
+                        : '—'}
                   </td>
                 </tr>
               );
