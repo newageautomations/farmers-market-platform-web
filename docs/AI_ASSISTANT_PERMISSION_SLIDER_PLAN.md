@@ -323,7 +323,7 @@ Current models resist many such attempts. **None resists all of them, and nothin
 - This is cheap to enforce, because tools are a closed set: mark the reads that return outside text in the contract.
 - **Its reach is unknown (Assumed).** "Raise prices 5% on my soups" reads only the business's own catalog. But market reads return vendor-authored names, notes and answers in many places (vendor directory, applications, listings, documents), so for markets the rule may turn most automatic writes back into cards. **S1 must first enumerate every R0 tool's outside-authored fields** and decide, per field, whether a name chosen by another business counts. That list decides how useful positions 1 to 4 are for markets.
 - It removes the obvious injection path.
-- It is not a complete defence: earlier turns' tool results are replayed in history (`runtime.ts:457-484`). So the taint has to follow the conversation, not just the turn (Inferred; the build must check `recentToolGroups`).
+- It is not a complete defence if it stops at the turn. Earlier turns' tool results are **not** replayed: `history()` sends only user rows and assistant replies, with `toolCalls: []` (`runtime.ts:457-471`), and `recentToolGroups()` returns only group names, to preload tool definitions (`:477-484`) (Verified). But the Assistant's own earlier reply can quote or paraphrase outside text, and that reply is replayed. So the taint still has to follow the conversation, not just the turn.
 
 ### 4.2 Caps that stay at the top setting
 New server limits, enforced in the automatic path only (a card always remains possible above them):
@@ -499,7 +499,7 @@ Each phase has its own owner QA. S3 should follow a period of S1 and S2 use by t
   - that per-turn limits and rates count automatic actions;
   - the deadline effect on provider tools;
   - credit-limit effects on chains;
-  - conversation-level taint being needed because history is replayed;
+  - conversation-level taint being needed because replayed assistant replies can carry outside text (that history replays only user and assistant text is Verified, `runtime.ts:457-471`);
   - revision fallback for pending cards.
 - **Assumed:** whether an existing per-channel settings entity can hold the setting.
 
