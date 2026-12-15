@@ -158,10 +158,22 @@ export const emailCreditPurchaseValidationCodes = Object.keys(
   emailCreditPurchaseMessages,
 );
 
+/** Settings, Assistant: refusals of saveAssistantBusinessNote (UserInputError message is the code). */
+const assistantNoteMessages: Record<string, string> = {
+  ASSISTANT_NOTE_TOO_LONG: 'This note is too long.',
+  ASSISTANT_NOTE_INVALID_CHARACTERS:
+    "This note contains characters that can't be saved.",
+  ASSISTANT_NOTE_CARD_NUMBER:
+    'This note looks like it contains a card number. Remove it and save again.',
+  ASSISTANT_NOTE_STALE: 'Someone changed this note. Reload to see it.',
+};
+export const assistantNoteValidationCodes = Object.keys(assistantNoteMessages);
+
 const catalogMessages: Record<string, string> = {
   ...marketGenerationMessages,
   ...emailAutomationMessages,
   ...emailCreditPurchaseMessages,
+  ...assistantNoteMessages,
   STOREFRONT_ADDRESS_IN_USE:
     'That storefront address is already in use. Choose a different address.',
   STOREFRONT_ADDRESS_INVALID:
@@ -521,6 +533,10 @@ export class AppError extends Error {
   reasonMessage?: string;
 }
 const codes: Record<string, ErrorKind> = {
+  ASSISTANT_NOTE_TOO_LONG: 'validation',
+  ASSISTANT_NOTE_INVALID_CHARACTERS: 'validation',
+  ASSISTANT_NOTE_CARD_NUMBER: 'validation',
+  ASSISTANT_NOTE_STALE: 'conflict',
   AUTOMATIC_COLLECTION_PREVIEW_CHANGED: 'conflict',
   AUTOMATIC_COLLECTION_CONFIRM_REQUIRED: 'validation',
   // Phase G.4 per-unit collection.

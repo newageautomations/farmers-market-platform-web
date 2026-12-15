@@ -465,3 +465,14 @@ Its plan is web `docs/AI_ASSISTANT_PERMISSION_SLIDER_PLAN.md` on branch `claude/
   - the slider becomes a real slider control that mirrors the existing effort slider.
 
   Neither change affects this plan's bytes or its Settings "Assistant" tab. If the slider plan puts its control there too, both share the tab.
+
+## 11. Build record (2026-12-14)
+
+Built as planned, with the owner's decisions of 2026-12-14. Not pushed; owner QA (section 6.5) pending; the migration is not applied to `vendure_demo_market_ops`.
+- **Measured worst case W = 329,983 B** (estimate 329,997). Cap `ceil((W + 2,000) / 1,000) × 1,000` = **332,000 B**, as planned.
+- **Note limit as built:** the server and the editor count `Buffer.byteLength(JSON.stringify(JSON.stringify(text))) - 2`, which includes the string's own quotes (4 B). So the 2,000 B limit holds 1,996 plain characters.
+- **Card check as built:** whole numbers of 13 to 19 digits (single spaces or hyphens allowed) that pass Luhn. Windows inside longer digit runs are not checked, because that refused about one ordinary long number in ten.
+- **Control characters:** the platform's GraphQL input guard refuses them before the resolver, with its own generic message; the resolver's `ASSISTANT_NOTE_INVALID_CHARACTERS` stays behind it.
+- **Gates as built** (section 2.1 names corrected): location `market.settings.read`, market dates `market.occurrences.read`, vendor count `market.vendorMemberships.read`, markets `vendor.memberships.read`, market days `vendor.marketParticipation.read`, catalog `vendor.catalog.read`, website `market.website.read` / `vendor.website.read`. At most 8 markets.
+- **Suite:** `test/assistant/standing-context.ts`, run with `npx ts-node --project test/assistant/tsconfig.json test/assistant/standing-context.ts`. The `test:assistant-standing-context` npm script is not added yet (package files were frozen for this branch).
+- **Not built:** the optional chat empty-state link (section 5); decision 8 (Assistant-proposed note edits) stays deferred.

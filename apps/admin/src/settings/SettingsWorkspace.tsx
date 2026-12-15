@@ -35,6 +35,7 @@ import type { MarketService } from '../market/service';
 import type { ManagementService } from '../management/service';
 import { SettingsLink, SettingsPanel } from './SettingsPanel';
 import { ProfileImageSettings } from './ProfileImageSettings';
+import { AssistantBusinessSettings } from './AssistantBusinessSettings';
 import { ProviderLogo } from './providers';
 import './settings-workspace.css';
 
@@ -47,6 +48,7 @@ const tabs: Record<SettingsView, { label: string; icon: FarmstandIconName }> = {
   payments: { label: 'Payments', icon: 'credit-card' },
   pos: { label: 'POS', icon: 'shopping-cart' },
   integrations: { label: 'Integrations', icon: 'plug' },
+  assistant: { label: 'Assistant', icon: 'book-open' },
 };
 /**
  * Square and Clover panels are hidden from Settings > Payments for now. Their
@@ -109,6 +111,9 @@ export function SettingsWorkspace({
     payments: !!marketPayments || stripe || (inPerson && showInPersonProviders),
     pos: !!management,
     integrations: !!management,
+    // Same gate as the Assistant link: the backend assistantAvailability answer for this
+    // workspace (false while it loads, so the tab appears once it is known).
+    assistant: !!connection && context.assistantAvailable === true,
   };
   const views = settingsViews[scope].filter(
     (view) => supplied[view] && settingsViewAllowed(context, view),
@@ -310,6 +315,14 @@ export function SettingsWorkspace({
             </div>
           </SettingsPanel>
         )}
+        {view === 'assistant' &&
+          connection &&
+          (scope === 'VENDOR' || scope === 'MARKET') && (
+            <AssistantBusinessSettings
+              key={`${scope}:${connection.channelToken}`}
+              connection={connection}
+            />
+          )}
         {!views.length && (
           <EmptyState title="Settings unavailable">
             <p>Your account has no settings available here.</p>
