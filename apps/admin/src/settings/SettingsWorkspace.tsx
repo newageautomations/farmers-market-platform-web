@@ -37,7 +37,6 @@ import { SettingsLink, SettingsPanel } from './SettingsPanel';
 import { ProfileImageSettings } from './ProfileImageSettings';
 import { AssistantActivity } from './AssistantActivity';
 import { AssistantBusinessSettings } from './AssistantBusinessSettings';
-import { AssistantPermission } from './AssistantPermission';
 import { ProviderLogo } from './providers';
 import './settings-workspace.css';
 
@@ -323,10 +322,6 @@ export function SettingsWorkspace({
             <>
               <AssistantBusinessSettings
                 key={`${scope}:${connection.channelToken}`}
-                connection={connection}
-              />
-              <AssistantPermission
-                key={`permission:${scope}:${connection.channelToken}`}
                 connection={connection}
               />
               <AssistantActivity

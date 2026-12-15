@@ -934,6 +934,14 @@ export function EffortSlider({
 export interface EffortDropdownProps extends EffortSliderProps {
   /** Visible prefix of the toggle, e.g. "Effort" for "Effort: High". */
   prefix?: string;
+  /**
+   * Disables the toggle and closes the panel. Default: the slider's `disabled`, so locked settings
+   * close the panel as before. Pass it separately to keep the panel open while only the slider is
+   * disabled (for example while a change is being saved).
+   */
+  toggleDisabled?: boolean;
+  /** Extra content shown under the slider inside the panel, such as consequence text. Default none. */
+  children?: ReactNode;
 }
 
 type DropdownPhase = 'closed' | 'opening' | 'open' | 'closing';
@@ -948,8 +956,15 @@ const panelLook = (shown: number): Keyframe => ({
  * inline (never as an overlay, because the dock and drawer clip overflow). The slider is mounted
  * only while the panel is not fully closed, so its effects never run while closed.
  */
-export function EffortDropdown({ prefix = 'Effort', className, ...sliderProps }: EffortDropdownProps): JSX.Element {
-  const { levels, value, disabled = false } = sliderProps;
+export function EffortDropdown({
+  prefix = 'Effort',
+  className,
+  toggleDisabled,
+  children,
+  ...sliderProps
+}: EffortDropdownProps): JSX.Element {
+  const { levels, value } = sliderProps;
+  const disabled = toggleDisabled ?? sliderProps.disabled ?? false;
   const [phase, setPhase] = useState<DropdownPhase>('closed');
   const panelId = useId();
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -1067,7 +1082,12 @@ export function EffortDropdown({ prefix = 'Effort', className, ...sliderProps }:
         onKeyDown={onPanelKeyDown}
       >
         <div ref={bodyRef} className="effort-dropdown-body">
-          {phase !== 'closed' ? <EffortSlider {...sliderProps} /> : null}
+          {phase !== 'closed' ? (
+            <>
+              <EffortSlider {...sliderProps} />
+              {children}
+            </>
+          ) : null}
         </div>
       </div>
     </div>

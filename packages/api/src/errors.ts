@@ -174,8 +174,19 @@ const assistantModeMessages: Record<string, string> = {
   ASSISTANT_MODE_ABOVE_BUSINESS:
     "You can't choose more than your business or your owner allows.",
   ASSISTANT_MODE_UNAVAILABLE: "This mode isn't available.",
+  // S2: the typed business name for Full access does not match.
+  ASSISTANT_MODE_CONFIRMATION:
+    'The business name does not match. Type it exactly as shown.',
 };
 export const assistantModeValidationCodes = Object.keys(assistantModeMessages);
+
+/** Assistant cards that ran on their own: refusals of changeBackAssistantAction (permission modes S2; UserInputError message is the code). */
+const assistantActionMessages: Record<string, string> = {
+  ASSISTANT_NO_INVERSE: 'There is no automatic way to change this back.',
+};
+export const assistantActionValidationCodes = Object.keys(
+  assistantActionMessages,
+);
 
 const catalogMessages: Record<string, string> = {
   ...marketGenerationMessages,
@@ -183,6 +194,7 @@ const catalogMessages: Record<string, string> = {
   ...emailCreditPurchaseMessages,
   ...assistantNoteMessages,
   ...assistantModeMessages,
+  ...assistantActionMessages,
   STOREFRONT_ADDRESS_IN_USE:
     'That storefront address is already in use. Choose a different address.',
   STOREFRONT_ADDRESS_INVALID:
@@ -548,6 +560,8 @@ const codes: Record<string, ErrorKind> = {
   ASSISTANT_NOTE_STALE: 'conflict',
   ASSISTANT_MODE_ABOVE_BUSINESS: 'validation',
   ASSISTANT_MODE_UNAVAILABLE: 'validation',
+  ASSISTANT_MODE_CONFIRMATION: 'validation',
+  ASSISTANT_NO_INVERSE: 'validation',
   AUTOMATIC_COLLECTION_PREVIEW_CHANGED: 'conflict',
   AUTOMATIC_COLLECTION_CONFIRM_REQUIRED: 'validation',
   // Phase G.4 per-unit collection.

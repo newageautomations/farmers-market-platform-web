@@ -38,7 +38,7 @@ import type { AssistantConnection } from '../assistant/useAssistantChat';
 import {
   assistantModeLabel,
   assistantModesOffered,
-} from '../settings/AssistantPermission';
+} from '../assistant/PermissionDropdown';
 import { canReadTeam } from './service';
 import { assistantAccess, group, label, roleLabel } from './permission-labels';
 import '@market/ui/farmstand.css';
@@ -286,7 +286,9 @@ function AccessForm({
 /**
  * Permission modes S1, owner only: this member's Assistant permission limit, in the member dialog
  * beside (not inside) the access form. It reads and saves on its own, so it never reloads the team
- * or closes the dialog; any read failure, or a caller who is not the owner, hides it.
+ * or closes the dialog; any read failure, or a caller who is not the owner, hides it. S2: the
+ * options follow the server's `modes`, now including Full access; a limit needs no typed
+ * confirmation (the member still confirms when they choose Full access for themselves).
  */
 function AssistantLimit({
   connection,

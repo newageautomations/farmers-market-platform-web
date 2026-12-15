@@ -1,4 +1,9 @@
-import type { AssistantAction, AssistantRenderedEmail } from '@market/api';
+import {
+  safeError,
+  type AssistantAction,
+  type AssistantActionDecision,
+  type AssistantRenderedEmail,
+} from '@market/api';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Alert, Badge, Input, Spinner } from '@market/ui';
 import { FarmstandButton } from '@market/ui/farmstand';
@@ -64,16 +69,24 @@ const states: Record<
 /**
  * The card's status label and tone. Shared with Settings, Assistant, Activity (permission slider
  * S0), which has no result and so passes no headline. Permission modes S1: a succeeded action
- * whose `approvedBy` is `automatic` reads "Ran automatically"; every other state is unchanged.
+ * whose `approvedBy` is `automatic` reads "Ran automatically"; S2 adds "(Full access)" when it ran
+ * under Full access (`automaticMode`). Every other state is unchanged.
  */
 export function actionState(
   status: string,
   outcomeCode: string | null,
   headline?: unknown,
   approvedBy?: string | null,
+  automaticMode?: string | null,
 ) {
   if (status === 'succeeded' && approvedBy === 'automatic')
-    return { label: 'Ran automatically', tone: 'success' as const };
+    return {
+      label:
+        automaticMode === 'full'
+          ? 'Ran automatically (Full access)'
+          : 'Ran automatically',
+      tone: 'success' as const,
+    };
   if (status === 'failed' && outcomeCode === 'REFUND_FAILED')
     return { label: 'Refund failed', tone: 'danger' as const };
   if (status === 'failed' && outcomeCode === 'COLLECTION_FAILED')
@@ -89,6 +102,176 @@ export function actionState(
 
 /** `unchecked`: an approval was sent and no result is known yet. */
 export type Confirmation = 'unchecked' | 'checked';
+
+/**
+ * Permission modes S2: the calls behind "Change it back" and "Report a problem" on a card that ran
+ * on its own, and the decisions of the change-back card they prepare (the assistant API satisfies
+ * it). The change-back card is an ordinary pending card, approved or declined through the same
+ * approveAssistantAction and rejectAssistantAction mutations as any card.
+ */
+export interface AutomaticFollowUp {
+  changeBack: (id: string) => Promise<AssistantAction>;
+  report: (id: string) => Promise<AssistantAction>;
+  approve: (
+    id: string,
+    previewHash: string,
+    confirmation?: string,
+  ) => Promise<AssistantActionDecision>;
+  reject: (id: string) => Promise<AssistantActionDecision>;
+}
+
+/** The decided change-back card when the server could not read the action back. */
+const decidedStatus: Record<string, string> = {
+  SUCCEEDED: 'succeeded',
+  ALREADY_COMPLETED: 'succeeded',
+  FAILED: 'failed',
+  REJECTED: 'rejected',
+  UNCERTAIN: 'uncertain',
+};
+
+/**
+ * Permission modes S2: "Change it back" and "Report a problem" under a card that ran on its own.
+ * Change it back prepares the native inverse and shows it under this card as an ordinary
+ * `ActionPreview`, decided here with the returned action; Report flags the action for the owner.
+ * Errors use the shared safe messages.
+ */
+function AutomaticControls({
+  action,
+  followUp,
+  loadEmailPreview,
+}: {
+  action: AssistantAction;
+  followUp: AutomaticFollowUp;
+  loadEmailPreview?: EmailPreviewLoader;
+}) {
+  const [busy, setBusy] = useState<'back' | 'report' | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [reportedAt, setReportedAt] = useState<string | null>(null);
+  const [inverse, setInverse] = useState<AssistantAction | null>(null);
+  const [deciding, setDeciding] = useState<string | null>(null);
+  const [inverseError, setInverseError] = useState<string | null>(null);
+  const reported = !!(reportedAt ?? action.reportedAt);
+  // Offered again when the prepared change-back was declined, expired or failed.
+  const canRetry =
+    !inverse || ['rejected', 'expired', 'failed'].includes(inverse.status);
+  const backShown = !!action.canChangeBack && canRetry;
+  const changeBack = async () => {
+    if (busy) return;
+    setBusy('back');
+    setError(null);
+    try {
+      setInverse(await followUp.changeBack(action.id));
+    } catch (e) {
+      setError(safeError(e).message);
+    } finally {
+      setBusy(null);
+    }
+  };
+  const report = async () => {
+    if (busy) return;
+    setBusy('report');
+    setError(null);
+    try {
+      const next = await followUp.report(action.id);
+      setReportedAt(next.reportedAt ?? new Date().toISOString());
+    } catch (e) {
+      setError(safeError(e).message);
+    } finally {
+      setBusy(null);
+    }
+  };
+  const decide = async (
+    card: AssistantAction,
+    approve: boolean,
+    confirmation?: string,
+  ) => {
+    if (deciding || (approve && !card.previewHash)) return;
+    setDeciding(card.id);
+    setInverseError(null);
+    try {
+      const decision = approve
+        ? await followUp.approve(card.id, card.previewHash!, confirmation)
+        : await followUp.reject(card.id);
+      setInverse(
+        decision.action ?? {
+          ...card,
+          status: decidedStatus[decision.status] ?? card.status,
+          previewHash: null,
+        },
+      );
+    } catch (e) {
+      setInverseError(safeError(e).message);
+    } finally {
+      setDeciding(null);
+    }
+  };
+  return (
+    <>
+      {action.canChangeBack ? null : (
+        <p className="assistant-muted">
+          There is no automatic way to change this back. Open the record to
+          change it by hand.
+        </p>
+      )}
+      {reported && (
+        <p className="assistant-muted">Reported to the business owner.</p>
+      )}
+      {(backShown || !reported) && (
+        <div className="assistant-action-buttons">
+          {backShown && (
+            <FarmstandButton
+              variant="secondary"
+              loading={busy === 'back'}
+              disabled={!!busy}
+              onClick={() => void changeBack()}
+            >
+              Change it back
+            </FarmstandButton>
+          )}
+          {!reported && (
+            <FarmstandButton
+              variant="tertiary"
+              loading={busy === 'report'}
+              disabled={!!busy}
+              onClick={() => void report()}
+            >
+              Report a problem
+            </FarmstandButton>
+          )}
+        </div>
+      )}
+      {error && (
+        <Alert severity="error" role="alert">
+          {error}
+        </Alert>
+      )}
+      {inverse?.preview && (
+        <div className="assistant-action-follow-up">
+          <ActionPreview
+            action={inverse}
+            deciding={deciding}
+            confirmation={undefined}
+            onDecide={(card, approve, confirmation) =>
+              void decide(card, approve, confirmation)
+            }
+            // No single-action read exists: the record itself shows whether it changed back.
+            onCheck={() =>
+              setInverseError(
+                'Open the record to check whether it changed back before trying again.',
+              )
+            }
+            loadEmailPreview={loadEmailPreview}
+          />
+          {inverseError && (
+            <Alert severity="error" role="alert">
+              {inverseError}
+            </Alert>
+          )}
+        </div>
+      )}
+    </>
+  );
+}
 
 function outcome(action: AssistantAction) {
   if (action.status === 'expired')
@@ -207,8 +390,14 @@ export function ActionPreview({
   loadEmailPreview,
   pictures,
   collapsed = false,
+  followUp,
 }: {
   action: AssistantAction;
+  /**
+   * Permission modes S2: "Change it back" and "Report a problem" on a card that ran on its own.
+   * Without it those controls are not shown.
+   */
+  followUp?: AutomaticFollowUp;
   /**
    * Experiment 2026-12-13 (saved-card charge only): the decided request card shows just its title
    * and status; the outcome follows as a chat message.
@@ -236,6 +425,7 @@ export function ActionPreview({
     action.outcomeCode,
     action.result?.headline,
     action.approvedBy,
+    action.automaticMode,
   );
   // Permission modes S1: it already ran under the person's setting, so it has no Approve or Decline.
   const automatic =
@@ -598,6 +788,13 @@ export function ActionPreview({
             </RouteLink>
           </div>
         </>
+      )}
+      {automatic && followUp && (
+        <AutomaticControls
+          action={action}
+          followUp={followUp}
+          loadEmailPreview={loadEmailPreview}
+        />
       )}
     </div>
   );

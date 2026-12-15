@@ -296,8 +296,15 @@ export interface AssistantAction {
    * under the caller's permission mode. null while pending, and for declined and expired actions.
    */
   approvedBy: string | null;
-  /** Permission modes S1: the mode an automatic action ran under (`auto`); null otherwise. */
+  /** Permission modes S1: the mode an automatic action ran under (`auto`, S2 also `full`); null otherwise. */
   automaticMode?: string | null;
+  /**
+   * Permission modes S2: true when this action ran on its own and a native inverse exists, so
+   * "Change it back" can prepare it (`changeBack`).
+   */
+  canChangeBack?: boolean;
+  /** Permission modes S2: when someone reported this automatic action to the owner; null otherwise. */
+  reportedAt?: string | null;
 }
 /**
  * Permission slider S0: one decided Assistant action for Settings, Assistant, Activity
@@ -315,6 +322,12 @@ export interface AssistantActivityRecord {
   outcomeCode: string | null;
   /** `person`, or (S1) `automatic` when it ran on its own; null when nobody approved it. */
   approvedBy: string | null;
+  /** Permission modes S2: the mode an automatic action ran under (`auto` or `full`); null otherwise. */
+  automaticMode?: string | null;
+  /** Permission modes S2: when the action was reported to the owner; null otherwise. */
+  reportedAt?: string | null;
+  /** Permission modes S2: as `AssistantAction.canChangeBack`. */
+  canChangeBack?: boolean;
   member: string;
   mine: boolean;
   conversationId: string | null;
@@ -464,8 +477,8 @@ export function assistantNoteWireBytes(text: string) {
   );
 }
 /**
- * Permission modes S1: `manual` (every change asks), `auto` (Auto-approve) and `full` (Full
- * access, S2; never selectable in S1), ordered manual < auto < full.
+ * Permission modes: `manual` (every change asks), `auto` (Auto-approve, S1) and `full` (Full
+ * access, S2), ordered manual < auto < full.
  */
 export type AssistantMode = 'manual' | 'auto' | 'full';
 /** Owner only: one member with a limit or an own setting, keyed by Team member id. */
@@ -491,6 +504,18 @@ export interface AssistantAutonomy {
   canEdit: boolean;
   modes: string[];
   members: AssistantAutonomyMember[];
+  /**
+   * S2: when the business's Full access ends (or ended). A `full` business setting past this date
+   * reads as `auto` in `business`, while the date is still returned. Null unless the stored
+   * business setting is Full access.
+   */
+  businessExpiresAt?: string | null;
+  /** S2: as `businessExpiresAt`, for the caller's own Full access (members only). */
+  ownExpiresAt?: string | null;
+  /** S2: what to type to choose or renew Full access (`setAutonomy` `confirmation`). */
+  businessName?: string;
+  /** S2: `vendor` or `market`. */
+  businessType?: string;
 }
 export interface AssistantUsageRecord {
   runId: string;
@@ -522,12 +547,12 @@ export interface AssistantUsageRecord {
 
 const document = <R, V>(s: string) => parse(s) as TypedDocumentNode<R, V>;
 const action =
-  'id tool status previewHash expiresAt outcomeCode result approvedBy automaticMode preview { title effect risk notes confirmText layoutPlan fields { label value } email { templateKey draftRevision contentHash } teamChange { employee roleBefore roleAfter added removed unchanged ceilingEffect ceilingAdded ceilingRemoved ceilingAfter assistantAccess } dashboardLayout { columns before { id label column row width height hidden } after { id label column row width height hidden } changes } rentalImage { rentalId rentalName currentImageUrl imageId remove awaiting imageUrl } websiteChange { websiteId version draftFingerprint summary lines { group label before after note } pictures { field label page assetId url alt chosen } } }';
+  'id tool status previewHash expiresAt outcomeCode result approvedBy automaticMode canChangeBack reportedAt preview { title effect risk notes confirmText layoutPlan fields { label value } email { templateKey draftRevision contentHash } teamChange { employee roleBefore roleAfter added removed unchanged ceilingEffect ceilingAdded ceilingRemoved ceilingAfter assistantAccess } dashboardLayout { columns before { id label column row width height hidden } after { id label column row width height hidden } changes } rentalImage { rentalId rentalName currentImageUrl imageId remove awaiting imageUrl } websiteChange { websiteId version draftFingerprint summary lines { group label before after note } pictures { field label page assetId url alt chosen } } }';
 const message = `id seq role text createdAt toolName toolOutcome data action { ${action} }`;
 const businessContext =
   'kind facts { label value } note version updatedAt canEdit limit';
 const autonomy =
-  'available business limit own effective canEdit modes members { membershipId limit own }';
+  'available business limit own effective canEdit modes members { membershipId limit own } businessExpiresAt ownExpiresAt businessName businessType';
 /** A turn may wait for the model provider; the backend bounds it well below this. */
 const turnTimeoutMs = 150_000;
 
@@ -814,7 +839,7 @@ export function createAssistantApi(options: TransportOptions) {
           { assistantActivity: AssistantActivityRecord[] },
           { limit: number; before: string | null }
         >(
-          'query AssistantActivity($limit: Int, $before: DateTime) { assistantActivity(limit: $limit, before: $before) { id tool title risk status outcomeCode approvedBy member mine conversationId createdAt decidedAt } }',
+          'query AssistantActivity($limit: Int, $before: DateTime) { assistantActivity(limit: $limit, before: $before) { id tool title risk status outcomeCode approvedBy automaticMode reportedAt canChangeBack member mine conversationId createdAt decidedAt } }',
           { limit: options.limit ?? 50, before: options.before ?? null },
         )
       ).assistantActivity,
@@ -855,16 +880,31 @@ export function createAssistantApi(options: TransportOptions) {
     /**
      * Without `membershipId`: the owner sets the business mode, a member their own lower mode
      * (null clears it). With a Team member id: the owner sets that member's limit (null clears
-     * it). Refusals: ASSISTANT_MODE_UNAVAILABLE, ASSISTANT_MODE_ABOVE_BUSINESS, FORBIDDEN.
+     * it; `full` needs no confirmation). S2: choosing `full` for the business or for oneself needs
+     * `confirmation`, the business name typed (`businessName`); choosing it again while it is on
+     * renews it for 30 days. Refusals: ASSISTANT_MODE_UNAVAILABLE, ASSISTANT_MODE_ABOVE_BUSINESS,
+     * ASSISTANT_MODE_CONFIRMATION, FORBIDDEN.
      */
-    setAutonomy: async (mode: AssistantMode | null, membershipId?: string) =>
+    setAutonomy: async (
+      mode: AssistantMode | null,
+      membershipId?: string,
+      confirmation?: string,
+    ) =>
       (
         await run<
           { setAssistantAutonomy: AssistantAutonomy },
-          { mode: string | null; membershipId: string | null }
+          {
+            mode: string | null;
+            membershipId: string | null;
+            confirmation: string | null;
+          }
         >(
-          `mutation SetAssistantAutonomy($mode: String, $membershipId: ID) { setAssistantAutonomy(mode: $mode, membershipId: $membershipId) { ${autonomy} } }`,
-          { mode, membershipId: membershipId ?? null },
+          `mutation SetAssistantAutonomy($mode: String, $membershipId: ID, $confirmation: String) { setAssistantAutonomy(mode: $mode, membershipId: $membershipId, confirmation: $confirmation) { ${autonomy} } }`,
+          {
+            mode,
+            membershipId: membershipId ?? null,
+            confirmation: confirmation ?? null,
+          },
         )
       ).setAssistantAutonomy,
     /** Owner: the business mode back to `manual`. Member: their own back to `manual`. */
@@ -878,6 +918,32 @@ export function createAssistantApi(options: TransportOptions) {
           {},
         )
       ).stopAssistantAutomatic,
+    /**
+     * Permission modes S2, "Change it back": prepares the native inverse of an action that ran on
+     * its own as an ordinary pending card (with `previewHash`), decided with `approve`/`reject`
+     * like any card. Refusals: ASSISTANT_NO_INVERSE, FORBIDDEN.
+     */
+    changeBack: async (id: string) =>
+      (
+        await run<
+          { changeBackAssistantAction: AssistantAction },
+          { id: string }
+        >(
+          `mutation ChangeBackAssistantAction($id: String!) { changeBackAssistantAction(id: $id) { ${action} } }`,
+          { id },
+        )
+      ).changeBackAssistantAction,
+    /**
+     * Permission modes S2, "Report a problem": flags an action that ran on its own for the
+     * business owner (idempotent). Returns the action with `reportedAt` set. FORBIDDEN otherwise.
+     */
+    report: async (id: string) =>
+      (
+        await run<{ reportAssistantAction: AssistantAction }, { id: string }>(
+          `mutation ReportAssistantAction($id: String!) { reportAssistantAction(id: $id) { ${action} } }`,
+          { id },
+        )
+      ).reportAssistantAction,
   };
 }
 export type AssistantApi = ReturnType<typeof createAssistantApi>;

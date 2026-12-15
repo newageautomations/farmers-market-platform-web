@@ -18,7 +18,8 @@ const page = 50;
 /**
  * Permission slider S0: Settings, Assistant, Activity. The Assistant actions a person decided in
  * this workspace, newest first, with risk, status and who approved them ("Automatic" for actions
- * that ran on their own under permission modes S1). The business owner sees
+ * that ran on their own under permission modes S1; S2 adds "Automatic (Full access)" and a
+ * "Reported" badge for automatic actions someone reported to the owner). The business owner sees
  * every member's; anyone else only their own (the backend decides). Composes `SettingsPanel`,
  * TBL-02 `FarmstandTable` with `recordDetails`, BDG-02 `Badge`, `FarmstandButton`, `Alert` and the
  * shared read states. A FORBIDDEN read renders nothing: the business panel above already says the
@@ -98,12 +99,19 @@ export function AssistantActivity({
                 row.outcomeCode,
                 undefined,
                 row.approvedBy,
+                row.automaticMode,
               );
               const risk = riskLabel(row.risk);
               return (
                 <>
                   {risk && <Badge>{risk}</Badge>}{' '}
                   <Badge tone={state.tone}>{state.label}</Badge>
+                  {row.reportedAt && (
+                    <>
+                      {' '}
+                      <Badge tone="warning">Reported</Badge>
+                    </>
+                  )}
                 </>
               );
             }),
@@ -124,6 +132,7 @@ export function AssistantActivity({
                 row.outcomeCode,
                 undefined,
                 row.approvedBy,
+                row.automaticMode,
               );
               const risk = riskLabel(row.risk);
               return (
@@ -134,10 +143,18 @@ export function AssistantActivity({
                   <td>{risk ? <Badge>{risk}</Badge> : '—'}</td>
                   <td>
                     <Badge tone={state.tone}>{state.label}</Badge>
+                    {row.reportedAt && (
+                      <>
+                        {' '}
+                        <Badge tone="warning">Reported</Badge>
+                      </>
+                    )}
                   </td>
                   <td>
                     {row.approvedBy === 'automatic'
-                      ? 'Automatic'
+                      ? row.automaticMode === 'full'
+                        ? 'Automatic (Full access)'
+                        : 'Automatic'
                       : row.approvedBy === 'person'
                         ? row.mine
                           ? 'You'

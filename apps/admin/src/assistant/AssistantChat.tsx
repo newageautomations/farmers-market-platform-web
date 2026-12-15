@@ -2,17 +2,19 @@ import {
   useCallback,
   useEffect,
   useId,
+  useMemo,
   useRef,
   useState,
   type FormEvent,
   type KeyboardEvent,
   type ReactNode,
 } from 'react';
-import type {
-  AssistantAction,
-  AssistantChatMessage,
-  AssistantEffort,
-  AssistantProviderRates,
+import {
+  createAssistantApi,
+  type AssistantAction,
+  type AssistantChatMessage,
+  type AssistantEffort,
+  type AssistantProviderRates,
 } from '@market/api';
 import { formatMoney } from '@market/config';
 import {
@@ -34,6 +36,7 @@ import {
 import { RouteLink, useRead } from '../vendor/common';
 import {
   ActionPreview,
+  type AutomaticFollowUp,
   type Confirmation,
   type EmailPreviewLoader,
 } from './ActionPreview';
@@ -41,6 +44,7 @@ import { AssistantStatus, type AssistantStatusProps } from './AssistantStatus';
 import { EffortDropdown } from './EffortSlider';
 import { FinanceExport, financeExportScope } from './finance-export';
 import { FormattedText } from './formatted-text';
+import { PermissionDropdown } from './PermissionDropdown';
 import { InvoiceResults, invoiceResults } from './InvoiceResults';
 import { ResultTable, resultTable } from './ResultTable';
 import { guidanceSources } from './links';
@@ -63,6 +67,8 @@ import { when } from './when';
 const credits = new Intl.NumberFormat(undefined, { maximumFractionDigits: 9 });
 const amount = (millicredits: number, exact?: number) =>
   credits.format(exact ?? millicredits / 1000);
+/** The Model select names models without the family prefix ("Claude Opus 5.5" reads "Opus 5.5"). */
+const shortModelLabel = (label: string) => label.replace(/^Claude\s+/, '');
 const dollars = new Intl.NumberFormat(undefined, {
   style: 'currency',
   currency: 'USD',
@@ -150,7 +156,8 @@ import './assistant.css';
  * app. These reuse FarmstandButton, Field + Textarea (TXT-01), SelectField, Alert, Badge,
  * EmptyState, ErrorState and LoadingSkeleton; only the transcript and composer layout is new
  * (assistant.css): day dividers, bubbles, the avatar, tool snapshot cards and the composer card.
- * Reasoning effort uses EffortDropdown (an "Effort: …" button that opens EffortSlider), and the transcript's last row is an AssistantStatus pill
+ * Reasoning effort uses EffortDropdown (an "Effort: …" button that opens EffortSlider); permission
+ * modes (S2) use a second one beside it, PermissionDropdown ("Permissions: …"). The transcript's last row is an AssistantStatus pill
  * that shows only what the client knows: the send's phase (starting, thinking, finishing,
  * stopping) with its elapsed time, what is held behind a reply being revealed, and a brief
  * "Done" after an accepted turn (motion only). Replies to a send made here are revealed
@@ -245,8 +252,9 @@ export function ConversationView({
 }: {
   chat: AssistantChatState;
   /**
-   * P13-11a: the workspace connection for the finance report's Download CSV control. Without it
-   * the control is not shown.
+   * The workspace connection for the finance report's Download CSV control (P13-11a), the
+   * Permissions control beside Effort and, on cards that ran on their own, Change it back and
+   * Report a problem (permission modes S2). Without it those controls are not shown.
    */
   financeConnection?: AssistantConnection;
   /** Extra data for the next message only, such as a private layout reference image. */
@@ -294,6 +302,19 @@ export function ConversationView({
   const composerId = useId();
   const effortHelp = useId();
   const { catalog, model, effort, selected, settingsLocked } = chat;
+  const workspaceEndpoint = financeConnection?.endpoint;
+  const workspaceToken = financeConnection?.channelToken;
+  // Permission modes S2: the calls behind the buttons on cards that ran on their own.
+  const followUp = useMemo<AutomaticFollowUp | undefined>(
+    () =>
+      workspaceEndpoint !== undefined && workspaceToken !== undefined
+        ? createAssistantApi({
+            endpoint: workspaceEndpoint,
+            channelToken: workspaceToken,
+          })
+        : undefined,
+    [workspaceEndpoint, workspaceToken],
+  );
   const availableModels =
     catalog?.models.filter((entry) => entry.enabled) ?? [];
   const messages = conversation?.messages ?? [];
@@ -461,6 +482,7 @@ export function ConversationView({
           loadEmailPreview={chat.actionEmailPreview}
           pictures={chat.pictures}
           financeConnection={financeConnection}
+          followUp={followUp}
         />,
       );
     if (outcome && showOutcome)
@@ -888,7 +910,7 @@ export function ConversationView({
                 )}
                 {availableModels.map((entry) => (
                   <option key={entry.id} value={entry.id}>
-                    {entry.label}
+                    {shortModelLabel(entry.label)}
                   </option>
                 ))}
               </SelectField>
@@ -905,6 +927,12 @@ export function ConversationView({
                   chat.chooseEffort(value as AssistantEffort)
                 }
               />
+              {financeConnection && (
+                <PermissionDropdown
+                  key={`${financeConnection.endpoint}:${financeConnection.channelToken}`}
+                  connection={financeConnection}
+                />
+              )}
             </div>
             <p
               className="assistant-muted assistant-effort-help"
@@ -1334,6 +1362,7 @@ function Message({
   loadEmailPreview,
   pictures,
   financeConnection,
+  followUp,
 }: {
   message: AssistantChatMessage;
   /** The assistant's display name for the meta line. */
@@ -1359,6 +1388,8 @@ function Message({
   /** P13-11b and P09-C: a card's picture dialog (choose, upload, bind to the action). */
   pictures?: CardPictures;
   financeConnection?: AssistantConnection;
+  /** Permission modes S2: Change it back and Report a problem on cards that ran on their own. */
+  followUp?: AutomaticFollowUp;
 }) {
   const continued = head ? '' : ' assistant-message-continued';
   if (message.role === 'tool') {
@@ -1454,6 +1485,7 @@ function Message({
                 loadEmailPreview={loadEmailPreview}
                 pictures={pictures}
                 collapsed={collapsed}
+                followUp={followUp}
               />
             )}
           </div>
