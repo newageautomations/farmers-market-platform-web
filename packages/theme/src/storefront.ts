@@ -757,6 +757,18 @@ export const storefrontAppearanceSchema = z
         aboutBlurb: text(600),
         aboutImage: image,
         aboutAlt: text(200),
+        /** The library asset behind the hero picture (`homepage.image`); the server checks it (decision 7). */
+        heroImageAssetId: z
+          .string()
+          .regex(/^[1-9][0-9]*$/)
+          .nullable()
+          .optional(),
+        /** The library asset behind `aboutImage`; the server checks it (decision 7). */
+        aboutImageAssetId: z
+          .string()
+          .regex(/^[1-9][0-9]*$/)
+          .nullable()
+          .optional(),
       })
       .strict()
       .refine(

@@ -5069,6 +5069,14 @@ The retest passed 4.2, 4.3 and items A to C. Causes and details are in the plan'
 - **Editor layout (web 5fa7117):** the left panel has an always-present toggle and collapses to a rail while Write with AI is open; Write with AI is 440px wide and resizable up to half the window (pointer or arrow keys); no floating Assistant bubble on the website editor; the intro and the Start menu hide once a conversation starts, and choosing a Start suggestion moves focus to the chat, then the composer.
 - **Checks:** `build:local`, `test:assistant-p09c` (worst case 323,098 B of 328,000 B), `test:assistant-p09a` (307,259 B) and `test:assistant-runtime` pass, each run alone. Web typecheck of the touched files: no errors in them.
 
+### Pictures (P09-B folded into P09-C, 2026-12-14)
+
+Owner decision "Add pictures to P09-C"; the ten choices in the plan's section 10.10 were approved as recommended. Details are in section 10.10.
+- **Assistant:** `setPicture` asks for a picture at a position; the person chooses it on the card in the website editor (`CategoryImageField`: Upload, My Images, Theme Images). The model never sees or picks pictures; it may suggest alt text. Accept waits for every picture. Gallery photographs can be added (up to 8), removed and moved. Uploads from the card are scanned and re-encoded, then stored in the media library.
+- **Rental card (decision 13):** the same dialog, with Stock Images; rental pictures land in the media library.
+- **Native (decisions 7 and 14):** asset-checked vendor hero, vendor About picture and market hero (saved external URLs stay until edited); ownership checks for homepage banner and gallery pictures on Modern Farmhouse and Editorial Market; virus scan on storefront and email-template uploads.
+- **Checks:** `build:local`, `test:assistant-p09c` (326,477 B of 328,000 B), `test:assistant-p13-11b`, `test:assistant-p09a` and `test:storefront:market-websites` pass, each run alone; `test:test-data` fails at a pre-existing booth-pricing error after its new scan cases pass. No migration.
+
 ### Owner QA
 
 The plan's section 6.5, steps 1 to 12, on `vendure_demo_market_ops`, as the Manna Roots Vendor and the Boerne Market Manager. The setup is done by hand first: a Farmhouse Premium and an Editorial website for Manna Roots and an Editorial website for Boerne, none live, plus Boerne website 35 (Hearth). The branches must first be merged into, or checked out in, the main checkouts (the demo runs from there), and all four demo processes restarted.

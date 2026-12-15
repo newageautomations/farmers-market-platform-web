@@ -10,6 +10,7 @@ import {
   AppError,
   createAssistantApi,
   createEmailCreditPurchaseApi,
+  createStorefrontAppearanceApi,
   type AssistantAction,
   type AssistantChatMessage,
   type AssistantConversation,
@@ -19,7 +20,7 @@ import {
   type AssistantEffort,
 } from '@market/api';
 import type { Confirmation } from './ActionPreview';
-import { cachedImageView } from './image-attach';
+import type { CardPictures } from './card-picture';
 import { currentPageContext } from './page-context';
 import {
   createAssistantPreferences,
@@ -206,8 +207,15 @@ export function useAssistantChat(
   );
   const [conversationError, setConversationError] = useState<unknown>(null);
   const [draft, setDraft] = useState('');
-  /** P13-11b: each rental picture is read once per mount (cards re-render often). */
-  const rentalImage = useMemo(() => cachedImageView(api.rentalImage), [api]);
+  /** P09-C: My Images and Theme Images for card picture dialogs (the storefront media adapter). */
+  const media = useMemo(
+    () =>
+      createStorefrontAppearanceApi({
+        endpoint: connection.endpoint,
+        channelToken: connection.channelToken,
+      }).media,
+    [connection.endpoint, connection.channelToken],
+  );
   const [sending, setSending] = useState(false);
   const [activity, setActivity] = useState<AssistantActivity | null>(null);
   const [lastTurn, setLastTurn] = useState<AssistantTurn | null>(null);
@@ -722,30 +730,33 @@ export function useAssistantChat(
   };
 
   /**
-   * P13-11b: a rental picture card's Attach picture (or Swap picture). Like Approve and Decline it
-   * never goes through the model: the file is uploaded to the private intake, then bound to the
-   * pending action. The server re-plans it; the returned action (new preview and preview hash)
-   * replaces the card's action in place, so Approve sends the new hash. Errors are rethrown for the
-   * card's own inline message.
+   * P13-11b and P09-C: a card's chosen picture (rental picture cards, website proposals). Like
+   * Approve and Decline it never goes through the model: the picture dialog's choice (or upload,
+   * `uploadImage`) is bound to the pending action. The server re-plans it; the returned action (new
+   * preview and preview hash) replaces the card's action in place, so Approve or Accept sends the
+   * new hash. Errors are rethrown for the card's own inline message.
    */
-  const attachRentalImage = async (action: AssistantAction, file: File) => {
+  const attachPicture = async (
+    bind: () => Promise<AssistantAction | null>,
+  ): Promise<AssistantAction | null> => {
     const id = activeId;
-    // The person may open another conversation during the upload: never reload this one over it.
+    // The person may open another conversation meanwhile: never reload this one over it.
     const reload = async () => {
       if (id && openId.current === id) await loadConversation(id);
     };
-    const upload = await api.uploadRentalImage(file);
+    let updated: AssistantAction | null;
     try {
-      const updated = await api.attachActionImage(action.id, upload.id);
-      if (updated) conversationWrites.current += 1;
-      if (updated)
+      updated = await bind();
+      const fresh = updated;
+      if (fresh) conversationWrites.current += 1;
+      if (fresh)
         setConversation((current) =>
           current && current.id === id
             ? {
                 ...current,
                 messages: current.messages.map((message) =>
-                  message.action?.id === updated.id
-                    ? { ...message, action: updated }
+                  message.action?.id === fresh.id
+                    ? { ...message, action: fresh }
                     : message,
                 ),
               }
@@ -764,7 +775,16 @@ export function useAssistantChat(
       }
       throw error;
     }
-    return { id: upload.id };
+    return updated;
+  };
+  const pictures: CardPictures = {
+    media,
+    upload: (actionId, file) => api.uploadImage(actionId, file),
+    attachRental: async (action, imageId) => {
+      await attachPicture(() => api.attachActionImage(action.id, imageId));
+    },
+    attachWebsite: (action, position, assetId) =>
+      attachPicture(() => api.attachWebsiteImage(action.id, position, assetId)),
   };
 
   const check = async (action: AssistantAction) => {
@@ -780,8 +800,7 @@ export function useAssistantChat(
   return {
     actionEmailPreview: api.actionEmailPreview,
     websiteCandidate: api.websiteCandidate,
-    rentalImage,
-    attachRentalImage,
+    pictures,
     balance,
     loadBalance,
     needsCredits,

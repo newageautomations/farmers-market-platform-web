@@ -789,7 +789,7 @@ export function VisualStorefrontEditor({
       {market && api.media ? (
         <CategoryImageField
           api={api.media}
-          themeId="harvest"
+          themeId={draft.theme}
           presentation="library"
           label="Hero image"
           value={marketConfig.heroImageAssetId}
@@ -798,6 +798,23 @@ export function VisualStorefrontEditor({
             update({
               homepage: { ...draft.homepage, image: asset?.preview ?? '' },
               market: { ...marketConfig, heroImageAssetId: asset?.id ?? null },
+            })
+          }
+        />
+      ) : !market && api.media ? (
+        // Decision 7: the vendor hero names a library or theme asset. A saved
+        // external URL stays until another picture is chosen.
+        <CategoryImageField
+          api={api.media}
+          themeId={draft.theme}
+          presentation="library"
+          label="Hero image"
+          value={vendor.heroImageAssetId}
+          preview={draft.homepage.image}
+          onImageChange={(asset) =>
+            update({
+              homepage: { ...draft.homepage, image: asset?.preview ?? '' },
+              vendor: { ...vendor, heroImageAssetId: asset?.id ?? null },
             })
           }
         />
@@ -1183,6 +1200,7 @@ export function VisualStorefrontEditor({
                 section={section}
                 value={vendor}
                 api={api}
+                themeId={draft.theme}
                 onChange={(value) =>
                   update({
                     vendor: {

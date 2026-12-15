@@ -75,7 +75,11 @@ const same = (a: unknown, b: unknown) =>
  * may change the rest (text, options, homepage order) and, since owner QA on 2026-12-14, the
  * Farmhouse featured and collection products and discovery tile links, chosen by name. Editorial
  * keeps its legacy products and categories settings locked (no hand control; its showcase
- * sections carry the choice). The server refuses these too. Not an authority boundary.
+ * sections carry the choice). Pictures (P09-C, plan 10.10): the person chooses them on the card,
+ * so the Farmhouse hero, discovery, story and collection photos and discovery tile photos (picture
+ * and alt text) and the Editorial hero and footer pictures may change; their crops, the logo,
+ * the products and invitation photos, Editorial alt text and categories stay hand edits. The
+ * server refuses these too. Not an authority boundary.
  */
 function handEditedThemeSettings(
   template: StorefrontAppearance['template'],
@@ -84,6 +88,17 @@ function handEditedThemeSettings(
   if (!template) return null;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const s = template.settings as any;
+  // A picture the card chooses: only its crop (and, for Editorial, its alt text) stays a hand edit.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const crop = (photo: any, keepAlt = false) =>
+    photo && typeof photo === 'object'
+      ? {
+          ...photo,
+          assetId: undefined,
+          url: undefined,
+          alt: keepAlt ? photo.alt : undefined,
+        }
+      : photo;
   if (template.id === 'modern-farmhouse')
     return {
       id: template.id,
@@ -100,13 +115,16 @@ function handEditedThemeSettings(
         .map((section: any) => ({
           id: section.id,
           visible: section.visible,
-          photo: section.photo,
+          photo:
+            section.id === 'products' || section.id === 'invitation'
+              ? section.photo
+              : crop(section.photo),
           ...(section.id === 'products' || section.id === 'collection'
             ? {}
             : { productIds: section.productIds }),
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
           tiles: (section.tiles ?? []).map((tile: any) => ({
-            photo: tile.photo,
+            photo: crop(tile.photo),
           })),
           ...(section.id === 'discovery'
             ? { label: section.label, destination: section.destination }
@@ -120,7 +138,12 @@ function handEditedThemeSettings(
   return {
     id: template.id,
     version: template.version,
-    assets: s.assets,
+    assets: Object.fromEntries(
+      Object.entries(s.assets ?? {}).map(([key, photo]) => [
+        key,
+        crop(photo, true),
+      ]),
+    ),
     categories: s.categories,
     products: s.products,
     impact: s.impact,
@@ -373,6 +396,17 @@ export function WebsiteAiDrawer(props: WebsiteAiDrawerProps) {
     busy,
     togglePreview: (action) => void togglePreview(action),
     accept: (action) => void accept(action),
+    themeId: props.saved.template?.id ?? props.saved.theme,
+    // A chosen picture re-plans the proposal: show the new candidate if this one is previewed.
+    refresh: (action) => {
+      if (latest.current.previewing !== action.id) return;
+      void (async () => {
+        const draft = await candidate(action, latest.current);
+        if (latest.current.previewing !== action.id) return;
+        if (typeof draft === 'string') return setApplyError(draft);
+        latest.current.onPreview({ actionId: action.id, draft });
+      })();
+    },
   };
 
   // A preview never outlives its drawer.

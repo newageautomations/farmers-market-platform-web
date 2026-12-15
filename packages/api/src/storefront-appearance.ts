@@ -437,6 +437,10 @@ export interface StorefrontAppearanceConfig {
     aboutBlurb: string;
     aboutImage: string;
     aboutAlt: string;
+    /** The library asset behind `homepage.image` (decision 7). */
+    heroImageAssetId?: string | null;
+    /** The library asset behind `aboutImage` (decision 7). */
+    aboutImageAssetId?: string | null;
   };
   homepage: {
     title: string;

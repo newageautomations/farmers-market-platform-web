@@ -1,4 +1,5 @@
 import { StorefrontCategoriesEditor } from './StorefrontCategoriesEditor';
+import { CategoryImageField } from './vendor/categories';
 import {
   useEffect,
   Fragment,
@@ -490,26 +491,51 @@ function LegacyMarketAppearanceEditor({
                   }
                 />
               </Field>
-              <Field
-                id="home-image"
-                label="Hero image URL"
-                info="Use an HTTPS image URL or a local development asset URL. Leave blank to use existing product imagery or the botanical illustration."
-              >
-                <Input
-                  id="home-image"
-                  type="url"
-                  maxLength={2000}
-                  value={draft.homepage.image}
-                  onChange={(event) =>
+              {market && api.media ? (
+                // Decision 7: the market hero names a library or theme asset, as in the
+                // website editor. A saved external URL stays until another picture is chosen.
+                <CategoryImageField
+                  api={api.media}
+                  themeId={draft.theme}
+                  presentation="library"
+                  label="Hero image"
+                  value={draft.market?.heroImageAssetId ?? null}
+                  preview={draft.homepage.image}
+                  onImageChange={(asset) =>
                     update({
                       homepage: {
                         ...draft.homepage,
-                        image: event.target.value,
+                        image: asset?.preview ?? '',
+                      },
+                      market: {
+                        ...draft.market!,
+                        heroImageAssetId: asset?.id ?? null,
                       },
                     })
                   }
                 />
-              </Field>
+              ) : (
+                <Field
+                  id="home-image"
+                  label="Hero image URL"
+                  info="Use an HTTPS image URL or a local development asset URL. Leave blank to use existing product imagery or the botanical illustration."
+                >
+                  <Input
+                    id="home-image"
+                    type="url"
+                    maxLength={2000}
+                    value={draft.homepage.image}
+                    onChange={(event) =>
+                      update({
+                        homepage: {
+                          ...draft.homepage,
+                          image: event.target.value,
+                        },
+                      })
+                    }
+                  />
+                </Field>
+              )}
               {!market && (
                 <ImageShapeField
                   id="hero-shape"
@@ -546,6 +572,7 @@ function LegacyMarketAppearanceEditor({
               <VendorHomepageOptions
                 value={draft.vendor ?? { ...vendorAppearanceDefaults }}
                 api={api}
+                themeId={draft.theme}
                 onChange={(vendor) => update({ vendor })}
               />
             )}
@@ -698,11 +725,14 @@ export function VendorHomepageOptions({
   value,
   section,
   api,
+  themeId,
   onChange,
 }: {
   value: NonNullable<StorefrontAppearance['vendor']>;
   section?: 'featured' | 'about';
   api: StorefrontAppearanceApi;
+  /** The website's theme, for its Theme Images in the About picture dialog. */
+  themeId?: string;
   onChange: (v: NonNullable<StorefrontAppearance['vendor']>) => void;
 }) {
   const [search, setSearch] = useState(''),
@@ -825,15 +855,34 @@ export function VendorHomepageOptions({
               onChange={(event) => patch({ aboutBlurb: event.target.value })}
             />
           </Field>
-          <Field id="home-about-image" label="About image URL">
-            <Input
-              id="home-about-image"
-              type="url"
-              value={value.aboutImage}
-              maxLength={2000}
-              onChange={(event) => patch({ aboutImage: event.target.value })}
+          {api.media ? (
+            // Decision 7: the About picture names a library or theme asset. A
+            // saved external URL stays until another picture is chosen.
+            <CategoryImageField
+              api={api.media}
+              themeId={themeId}
+              presentation="library"
+              label="About image"
+              value={value.aboutImageAssetId}
+              preview={value.aboutImage}
+              onImageChange={(asset) =>
+                patch({
+                  aboutImage: asset?.preview ?? '',
+                  aboutImageAssetId: asset?.id ?? null,
+                })
+              }
             />
-          </Field>
+          ) : (
+            <Field id="home-about-image" label="About image URL">
+              <Input
+                id="home-about-image"
+                type="url"
+                value={value.aboutImage}
+                maxLength={2000}
+                onChange={(event) => patch({ aboutImage: event.target.value })}
+              />
+            </Field>
+          )}
           <ImageShapeField
             id="about-image-shape"
             label="About image shape"

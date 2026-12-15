@@ -45,7 +45,7 @@ import { InvoiceResults, invoiceResults } from './InvoiceResults';
 import { ResultTable, resultTable } from './ResultTable';
 import { guidanceSources } from './links';
 import { effortLabels } from './preferences';
-import type { RentalImageAttacher, RentalImageLoader } from './rental-image';
+import type { CardPictures } from './card-picture';
 import {
   collectionChatOutcome,
   collectionTool,
@@ -155,8 +155,8 @@ import './assistant.css';
  * stopping) with its elapsed time, what is held behind a reply being revealed, and a brief
  * "Done" after an accepted turn (motion only). Replies to a send made here are revealed
  * progressively as plain text (RevealedText); history always renders complete.
- * P13-11b: the composer has no attach control; rental picture cards carry their own Attach
- * picture button (rental-image.tsx).
+ * P13-11b: the composer has no attach control; rental picture cards and (P09-C) website
+ * proposals carry their own picture button (card-picture.tsx).
  */
 export type PageAllowed = (path: string) => boolean;
 
@@ -459,8 +459,7 @@ export function ConversationView({
           onDecide={chat.decide}
           onCheck={chat.check}
           loadEmailPreview={chat.actionEmailPreview}
-          loadRentalImage={chat.rentalImage}
-          attachRentalImage={chat.attachRentalImage}
+          pictures={chat.pictures}
           financeConnection={financeConnection}
         />,
       );
@@ -1333,8 +1332,7 @@ function Message({
   onDecide,
   onCheck,
   loadEmailPreview,
-  loadRentalImage,
-  attachRentalImage,
+  pictures,
   financeConnection,
 }: {
   message: AssistantChatMessage;
@@ -1358,10 +1356,8 @@ function Message({
   ) => void;
   onCheck: (action: AssistantAction) => void;
   loadEmailPreview?: EmailPreviewLoader;
-  /** P13-11b: the private rental picture reader for rental picture cards. */
-  loadRentalImage?: RentalImageLoader;
-  /** P13-11b: a rental picture card's Attach picture (upload, then bind to the action). */
-  attachRentalImage?: RentalImageAttacher;
+  /** P13-11b and P09-C: a card's picture dialog (choose, upload, bind to the action). */
+  pictures?: CardPictures;
   financeConnection?: AssistantConnection;
 }) {
   const continued = head ? '' : ' assistant-message-continued';
@@ -1456,8 +1452,7 @@ function Message({
                 onDecide={onDecide}
                 onCheck={onCheck}
                 loadEmailPreview={loadEmailPreview}
-                loadRentalImage={loadRentalImage}
-                attachRentalImage={attachRentalImage}
+                pictures={pictures}
                 collapsed={collapsed}
               />
             )}

@@ -667,7 +667,7 @@ The owner's retest passed steps 5, 6 and 9 and raised three items:
 
 **Checks:** `build:local`, `test:assistant-p09c`, `test:assistant-p09a` and `test:assistant-runtime` pass, each run alone. Worst case **323,098 B** of 328,000 B (P09-C FAQ shape with a pending 30-step proposal; 321,324 B without it); P09-A 307,259 B. Options a to c add about 614 B to every website request; the rule is the bulk of it. New suite cases: several names in one catalog and categories search (p09c); the reworded refusal text and the rule in every turn (runtime). Web: a typecheck of `WebsiteAiDrawer.tsx` shows no errors in it; Prettier clean; no browser check.
 
-### 10.10 Addendum: pictures in P09-C (owner decision 2026-12-14, "Add pictures to P09-C") — not built, decisions open
+### 10.10 Addendum: pictures in P09-C (owner decision 2026-12-14, "Add pictures to P09-C")
 P09-B's design (P09 plan sections 4.4 and 6.3; decisions 6b, 7, 13 and 14) is folded into P09-C. A read-only research pass (file:line in the session report) found what follows. Building waits on the open choices at the end.
 
 **Design as it would be built (needs no new choice):**
@@ -697,7 +697,9 @@ Category pictures stay manual (step 4, default 4). Tiles the Assistant cannot cr
 
 **Bytes (Inferred, to be measured):** about 2 KB per website request for the outline's picture positions (two reads), the step schema and one rule. That would be about 325 KB of 328,000 B.
 
-**Open choices (with recommendations):**
+**Answered by the owner (2026-12-14, relayed by the orchestrating session): "approve all ten as recommended".** Choice 1 is the recommended version: the vendor hero and About image get asset-id fields and the picture dialog in place of their URL boxes; saved external URLs stay until edited. A migration, if one is needed, uses `1803800000000`, is additive only and is not applied to `vendure_demo_market_ops` until the owner says so.
+
+**The choices as put to the owner (with recommendations):**
 1. Vendor hero and About image: add asset-id fields and swap the URL inputs for the picture dialog (recommended), keeping saved external URLs until they are edited, as decision 11a did for contacts. Or leave these two manual for now.
 2. Fold the Farmhouse and Editorial homepage banner and gallery ownership gap into decision 7: recommended yes.
 3. Gallery: can the Assistant add picture slots (up to 8) and remove or move them, or only fill existing ones? Recommended: add, remove and move, each added slot waiting for its picture.
@@ -708,3 +710,19 @@ Category pictures stay manual (step 4, default 4). Tiles the Assistant cannot cr
 8. Farmhouse desktop and mobile versions and the Editorial hero pairs: does one chosen picture fill both? Recommended: one picture fills the position; the separate mobile picture stays a manual refinement.
 9. Decision 14's scope: scan only (recommended), for every storefront upload including email-template uploads (they share the function), with a stand-in scanner in `test:test-data`.
 10. The picture button appears only on the card in the website editor (recommended); the dock card keeps "Open Websites".
+
+**Built (2026-12-14).**
+- **Assistant (API `src/plugins/assistant/`):**
+  - Step `setPicture` (`field`, `alt` up to 200 characters, `keep: true` for alt only). Positions: `homepage.image` (vendor or market hero), `vendor.aboutImage`, `about.section:<id>.image`, `findUs.intro.image`, `section:<id>.image`, `section:<id>.block:<blockId>.image`, `section:<id>.item:<itemId>.image` (gallery), Farmhouse `theme.section:<cinematic|discovery|story|collection>.photo` and `theme.section:discovery.tile:<n>.photo`, Editorial `theme.assets.hero` and `theme.assets.footer` (each fills its desktop and mobile pair). The logo, category pictures, the Farmhouse products and invitation photos and unsaved tiles are refused with a reason.
+  - Gallery photographs are an item list (`addItem` creates `image-<newId>`, up to 8; remove and move).
+  - A waiting picture keeps the saved picture in the candidate (a new gallery slot or section stays empty), and approval refuses with `ASSISTANT_PICTURE_REQUIRED` until every picture is chosen. A refined proposal carries over the pictures already chosen.
+  - `attachAssistantWebsiteImage(actionId, position, assetId)` checks ownership through `StorefrontAppearanceService.assistantImage`, stores the choice as server-only input and re-plans. `uploadAssistantImage(input: { actionId }, file)` scans (no bypass), re-encodes without metadata (2,560 px long edge for websites, 1,568 px for rentals) and stores the picture in the business's media library; 10 an hour and 30 a day per workspace.
+  - Decision 13: the rental picture card now attaches a media-library or stock picture; the private rental copy is no longer written (the table stays; no migration).
+- **Native (decisions 7 and 14):**
+  - `vendor.heroImageAssetId` and `vendor.aboutImageAssetId`; the vendor hero, vendor About picture and market hero are ownership-checked when new or changed, and a saved external URL stays until edited.
+  - Image Banner and Image Gallery pictures on the Modern Farmhouse and Editorial Market homepages are ownership-checked.
+  - Storefront and email-template uploads are virus-scanned (fail closed; the staging bypass is accepted for the trusted staging uploader, as document uploads do).
+  - The editor's vendor hero and About picture, and the legacy market editor's hero, use `CategoryImageField`.
+- **Web card:** `card-picture.tsx` (`CardPictureChooser`) opens `CategoryImageField` from website proposal cards in the editor (each requested picture with Chosen/To choose, thumbnail and the rights line; Accept waits) and from the rental card.
+- **Migration:** none.
+- **Checks:** `build:local`, `test:assistant-p09c` (worst case **326,477 B** of 328,000 B, so about 1.5 KB is left), `test:assistant-p13-11b`, `test:assistant-p09a` (307,855 B) and `test:storefront:market-websites` pass, each run alone. `test:test-data` passes its new scan cases, then fails at a pre-existing population booth-pricing error (`INVALID_BOOTH_PRICING_INPUT`) in files this branch does not change. Web typecheck of the touched files: no errors in them.

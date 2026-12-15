@@ -55,10 +55,35 @@ export interface AssistantPreviewWebsiteChange {
   draftFingerprint: string;
   summary: string;
   lines: AssistantWebsiteChangeLine[];
+  /**
+   * P09-C: each picture position the proposal asks for, in step order (null when none). Accept and
+   * approval are refused until every one is chosen on the card (`attachWebsiteImage`).
+   */
+  pictures?: AssistantWebsitePicture[] | null;
 }
 /**
- * P09-A: one change line. `group` is contact, pages, text, structure or settings. `before` is null
- * when the value is added, `after` when it is removed.
+ * P09-C: one requested picture. `field` is the position id, `label` its editor label. `assetId`
+ * and `url` are the picture the person chose on the card (server-derived URL), null while it waits.
+ * `alt` is the alt text the candidate holds there (null where the editor has no alt text).
+ */
+export interface AssistantWebsitePicture {
+  field: string;
+  label: string;
+  page: string;
+  assetId: string | null;
+  url: string | null;
+  alt: string | null;
+  chosen: boolean;
+}
+/** P09-C: a picture uploaded in a card's picture dialog, stored in the business's media library. */
+export interface AssistantUploadedImage {
+  id: string;
+  name: string;
+  preview: string;
+}
+/**
+ * P09-A: one change line. `group` is contact, pages, text, structure, settings or (P09-C)
+ * pictures. `before` is null when the value is added, `after` when it is removed.
  */
 export interface AssistantWebsiteChangeLine {
   group: string;
@@ -78,9 +103,10 @@ export interface AssistantWebsiteCandidate {
 }
 /**
  * P13-11b: a rental picture change. `rentalId` is null when `market.rental.save` creates a new
- * rental. `currentImageUrl` is the stored picture (server-built URL). `imageId` is the private
- * upload attached on the card (`attachActionImage`), shown through `assistantRentalImage`;
- * `remove` means the picture is removed.
+ * rental. `currentImageUrl` is the stored picture (server-built URL). `imageId` is the picture
+ * chosen on the card (P09-C decision 13: a media library asset id or a stock picture id, attached
+ * with `attachActionImage`) and `imageUrl` its server-derived URL; `remove` means the picture is
+ * removed.
  */
 export interface AssistantPreviewRentalImage {
   rentalId: string | null;
@@ -90,18 +116,7 @@ export interface AssistantPreviewRentalImage {
   remove: boolean;
   /** A picture is requested and none is attached yet: approval is refused until one is. */
   awaiting: boolean;
-}
-/** P13-11b: a private rental picture upload. The response never carries the file name. */
-export interface AssistantRentalImageUpload {
-  id: string;
-  width: number;
-  height: number;
-  expiresAt: string;
-}
-/** P13-11b: the server's normalized copy of a rental picture upload. */
-export interface AssistantRentalImageView {
-  id: string;
-  dataUrl: string;
+  imageUrl?: string | null;
 }
 /** P13-11a: one dashboard widget cell. `column` and `row` are 1-based. */
 export interface AssistantPreviewDashboardCell {
@@ -214,7 +229,7 @@ export const assistantLayoutReferenceMessages: Record<string, string> = {
   DOCUMENT_SERVICE_UNAVAILABLE:
     'Private image storage or scanning is unavailable. Nothing was uploaded.',
 };
-/** P13-11b: rental picture upload refusals (the shared intake codes plus the rental ones). */
+/** Card picture refusals (P13-11b rental and P09-C website pictures: the intake codes plus their own). */
 export const assistantRentalImageMessages: Record<string, string> = {
   ...assistantLayoutReferenceMessages,
   ASSISTANT_IMAGE_TOO_SMALL:
@@ -224,7 +239,9 @@ export const assistantRentalImageMessages: Record<string, string> = {
   ASSISTANT_RENTAL_IMAGE_RATE_LIMIT:
     'This market has reached its picture upload limit. Try again later.',
   ASSISTANT_RENTAL_IMAGE_NOT_FOUND:
-    'This picture is no longer available. Upload it again.',
+    'This picture is not available. Choose it again.',
+  ASSISTANT_WEBSITE_IMAGE_NOT_FOUND:
+    'This picture is not available for this website. Choose another one.',
   DOCUMENT_TOO_LARGE: 'Pictures must be 10 MB or smaller.',
 };
 /**
@@ -412,7 +429,7 @@ export interface AssistantUsageRecord {
 
 const document = <R, V>(s: string) => parse(s) as TypedDocumentNode<R, V>;
 const action =
-  'id tool status previewHash expiresAt outcomeCode result preview { title effect risk notes confirmText layoutPlan fields { label value } email { templateKey draftRevision contentHash } teamChange { employee roleBefore roleAfter added removed unchanged ceilingEffect ceilingAdded ceilingRemoved ceilingAfter assistantAccess } dashboardLayout { columns before { id label column row width height hidden } after { id label column row width height hidden } changes } rentalImage { rentalId rentalName currentImageUrl imageId remove awaiting } websiteChange { websiteId version draftFingerprint summary lines { group label before after note } } }';
+  'id tool status previewHash expiresAt outcomeCode result preview { title effect risk notes confirmText layoutPlan fields { label value } email { templateKey draftRevision contentHash } teamChange { employee roleBefore roleAfter added removed unchanged ceilingEffect ceilingAdded ceilingRemoved ceilingAfter assistantAccess } dashboardLayout { columns before { id label column row width height hidden } after { id label column row width height hidden } changes } rentalImage { rentalId rentalName currentImageUrl imageId remove awaiting imageUrl } websiteChange { websiteId version draftFingerprint summary lines { group label before after note } pictures { field label page assetId url alt chosen } } }';
 const message = `id seq role text createdAt toolName toolOutcome data action { ${action} }`;
 /** A turn may wait for the model provider; the backend bounds it well below this. */
 const turnTimeoutMs = 150_000;
@@ -605,35 +622,44 @@ export function createAssistantApi(options: TransportOptions) {
         )
       ).assistantLayoutReference,
     /**
-     * P13-11b: a private rental picture, scanned and re-encoded by the backend, for a rental picture
-     * card's Attach picture button. It stays private until an approved rental change publishes it.
-     * Only the multipart body carries the file (and its name); the response has no file name.
+     * P09-C: the Upload tab of a card's picture dialog (a website proposal that asks for pictures,
+     * or a rental picture card). The backend scans and re-encodes the picture and stores it in the
+     * business's media library; the card then attaches its id. The response has no file name.
      */
-    uploadRentalImage: async (file: File) =>
+    uploadImage: async (actionId: string, file: File) =>
       (await uploadDocumentFile(
         options as { endpoint: string; channelToken: string },
         parse(
-          'mutation UploadAssistantRentalImage($file: Upload!) { uploadAssistantRentalImage(file: $file) { id width height expiresAt } }',
+          'mutation UploadAssistantImage($input: AssistantImageUploadInput!, $file: Upload!) { uploadAssistantImage(input: $input, file: $file) { id name preview } }',
         ),
-        'uploadAssistantRentalImage',
+        'uploadAssistantImage',
         file,
-        {},
-      )) as AssistantRentalImageUpload,
-    /** P13-11b: the stored copy for the same user and market; null once expired or foreign. */
-    rentalImage: async (id: string) =>
+        { actionId },
+      )) as AssistantUploadedImage,
+    /**
+     * P09-C: binds a picture chosen in a website card's picture dialog to one position the
+     * proposal asks for, never via the model. Returns the re-planned action (new preview and
+     * preview hash); calling it again swaps the picture.
+     */
+    attachWebsiteImage: async (
+      actionId: string,
+      position: string,
+      assetId: string,
+    ) =>
       (
         await run<
-          { assistantRentalImage: AssistantRentalImageView | null },
-          { id: string }
+          { attachAssistantWebsiteImage: AssistantAction | null },
+          { actionId: string; position: string; assetId: string }
         >(
-          'query AssistantRentalImage($id: String!) { assistantRentalImage(id: $id) { id dataUrl } }',
-          { id },
+          `mutation AttachAssistantWebsiteImage($actionId: String!, $position: String!, $assetId: String!) { attachAssistantWebsiteImage(actionId: $actionId, position: $position, assetId: $assetId) { ${action} } }`,
+          { actionId, position, assetId },
         )
-      ).assistantRentalImage,
+      ).attachAssistantWebsiteImage,
     /**
-     * P13-11b: binds a private rental picture upload to a pending rental picture card, never via
-     * the model. The server re-plans the action and returns it with a new preview and preview
-     * hash; the previous hash no longer approves. Calling it again swaps the picture.
+     * P13-11b: binds a chosen rental picture (P09-C: a media library asset id or a stock picture
+     * id) to a pending rental picture card, never via the model. The server re-plans the action
+     * and returns it with a new preview and preview hash; the previous hash no longer approves.
+     * Calling it again swaps the picture.
      */
     attachActionImage: async (actionId: string, imageId: string) =>
       (
