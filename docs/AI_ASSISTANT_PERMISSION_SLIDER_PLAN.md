@@ -657,7 +657,7 @@ As the **Boerne Market Manager (market 2)**:
 
 ## 12. Pre-S1 lists (2026-12-15)
 
-The two lists section 7 item 0 requires before S1. Read at API `996989e` (main, S0 merged) by three read-only research agents; marked (agent) unless I re-read the line. I re-read: `market.contactMessages.read` and `market.day.read` (`domains/manager-day.ts:191-196`, `:94-97`), `vendor.application.submit` (`domains/participation.ts:47-50`), `account.email.campaignSend` (`domains/email.ts:569-571`) and `vendor.marketListing.request` (`domains/market-catalog.ts:83-86`). Counts include each `kind` instance of a shared adapter.
+The two lists section 7 item 0 requires before S1. Read at API `996989e` (main, S0 merged) by four read-only research agents (the fourth settled four inferred verdicts); marked (agent) unless I re-read the line. I re-read: `market.contactMessages.read` and `market.day.read` (`domains/manager-day.ts:191-196`, `:94-97`), `vendor.application.submit` (`domains/participation.ts:47-50`), `account.email.campaignSend` (`domains/email.ts:569-571`) and `vendor.marketListing.request` (`domains/market-catalog.ts:83-86`). Counts include each `kind` instance of a shared adapter.
 
 ### 12.1 Outside-authored text per R0 tool (section 4.1)
 Classes:
@@ -710,7 +710,7 @@ Classes:
 - `vendor.marketListing.request` (`domains/market-catalog.ts:83`): input is ids only (Verified); the market reviews the product, whose name and description `vendor.product.createDraft` may have written.
 Under decision 3 ("text written or changed by the Assistant that is sent, published or shared, including through an earlier draft"), both are release tools, so S1 floors them.
 
-**R2 notices with fixed text** (no model-written words): `market.application.resolveInfo` and `.cancelInfo`, `market.document.sendExpirationNotice`, `vendor.membership.request`, and `market.invoiceReminders.queue`. Section 2.2 floors `sendExpirationNotice` and `invoiceReminders.queue` under F2 (agent); S1 keeps both floored as that section says. `invoiceReminders.queue` is also near money (it asks for payment) and would stay floored either way.
+**R2 notices with fixed text** (no model-written words): `market.document.sendExpirationNotice`, `vendor.membership.request` and `market.invoiceReminders.queue`. `market.application.resolveInfo` and `.cancelInfo` send nothing at all, despite their `sendsNotification` label: they only change the request status and write an audit row (agent, `src/plugins/market-operations/information.service.ts:260-285`). Section 2.2 floors `sendExpirationNotice` and `invoiceReminders.queue` under F2 (agent); S1 keeps both floored as that section says. `invoiceReminders.queue` is also near money (it asks for payment) and would stay floored either way.
 
 **R1 tools that write releasable text but release nothing** (stay automatic; every release of their text is R2 or above and floored, or is R3/R4 and not automatic in S1): `vendor.application.saveDraft`, `vendor.product.createDraft` (created off), `account.email.templateDraft`, `.templateHtmlDraft`, `.designDraft`, `.campaignDraft`, `market.applicationForm.create` and `.edit`, `market.agreement.saveDraft`.
 
@@ -718,14 +718,25 @@ Under decision 3 ("text written or changed by the Assistant that is sent, publis
 
 **Public but not text:** `vendor.profileImage.set` (R1, `changesPublicVisibility`, shown on market and storefront pages, `domains/settings.ts:237-249`). Not a text release, so it stays automatic at position 1 under decision 3.
 
-**Open check (agent):** `market.day.saveNote` is internal because the vendor's attendance view leaves the note out (`market-operations/attendance.service.ts:520-527`). Other vendor-facing reads of it were not checked.
+**Settled by the fourth agent** (paths under `src/plugins/`):
+- `market.day.saveNote` is private: the only other reader copies it into the attendance record, whose vendor view leaves the note out (`market-operations/attendance.service.ts:164-181`, `:506-527`); no notification or email reads it.
+- `vendor.document.edit` does not reach a market that already holds the document: sharing copies the document's metadata into the submission, and every market read uses the copy (`documents-compliance/service.ts:1086-1101`, `workflow.ts:165,245-253`). Sharing after an edit sends the new title, which is why `vendor.document.share` is floored.
+- **`market.vendorDirectory.save` can make text public, later.** For an external directory entry, the saved `contact.description` is copied into the booth assignment's business snapshot when a booth is assigned (`market-operations/service.ts:3587-3591`), and from there into the published map's public snapshot (`:4035`, `:2108`, `:3777`), served publicly by `publicMarketOccurrenceMap` (`market-operations/api.ts:261-267`) and to vendors. The release steps (booth assign, map publish) are R3 or R4 and are cards in S1, but those cards do not show the description. The private `note` stays private (`:2524`, `:4379`).
 
 **R3 and R4 release tools** (not automatic in S1; for S2): the application form publishes (private and public), agreement publish and re-acknowledgment publish, email template publish, automation enable and edit-enabled; and input text in `market.vendorLink.request`, `market.expenseApproval.request`, application and document review reasons, rental save, loyalty challenge and reward saves, `vendor.product.update` with visible text, occurrence review and booth participation cancel reasons (agent; several Inferred).
 
 ### 12.3 What positions 1 and 2 do with these lists
 - **Position 1:** 28 of 32 R1 tools run on their own (all but the four F4 tools). Examples: product, campaign, template, application and agreement drafts, application form edits, dashboard layouts, layout create, copy and archive, vendor notes, inbox and read state, profile picture.
-- **Position 2 adds 11 of 23 R2 tools:** `account.email.automationSave` and `.automationDuplicate` (saved disabled; nothing is sent), `vendor.document.edit`, `market.application.resolveInfo` and `.cancelInfo`, `vendor.membership.request`, `market.preparation.update`, `vendor.preparation.update`, `vendor.packing.update` and `market.vendorDirectory.save` (the private directory). Floored: the 9 text releases, `vendor.document.share`, `vendor.marketListing.request`, `market.document.sendExpirationNotice` and `market.invoiceReminders.queue`.
-- **Section 2.3 differs.** Its position 2 examples (application submit, listing request, document share, requirement create and assign, agreement assign) are all floored under decision 3's fallback. Position 2 is therefore small: internal updates plus two fixed-text notices.
+- **Position 2 adds 10 of 23 R2 tools** (9 if `market.vendorDirectory.save` is floored, 12.5):
+  - `account.email.automationSave` and `.automationDuplicate` (saved disabled; nothing is sent);
+  - `vendor.document.edit`;
+  - `market.application.resolveInfo` and `.cancelInfo` (status only, no notice);
+  - `vendor.membership.request` (a fixed-text notice to the market);
+  - `market.preparation.update`, `vendor.preparation.update`, `vendor.packing.update`;
+  - `market.vendorDirectory.save`.
+  Floored: the 9 text releases, `vendor.document.share`, `vendor.marketListing.request`, `market.document.sendExpirationNotice` and `market.invoiceReminders.queue`.
+- **Section 2.3 differs.** Its position 2 examples (application submit, listing request, document share, requirement create and assign, agreement assign) are all floored under decision 3's fallback. Position 2 is therefore small: internal updates plus one fixed-text notice.
+- **Counting.** The registry, not these tallies, decides: the S1 suite derives the per-position list from the registered contracts. (A raw grep finds 26 `risk: 'R1'` literals; the 32 counts each `kind` instance and each command of a multi-command adapter.)
 - **The tainted-turn rule decides most of the rest.** See 12.4.
 
 ### 12.4 Open: does a name chosen by another business taint the conversation?
@@ -737,3 +748,13 @@ Section 4.1 left this open, and the owner has not decided it.
   - `market.day.read` taints only when a help request has a description;
   - `market.applications.read` only when answers are returned.
   Revisit B before S2, when R3 public changes could run on their own.
+
+### 12.5 Open: Assistant-written text that a later card releases without showing it
+Decision 3 floors the release, on the assumption that the release card lets a person read the text. Two releases do not show it:
+- **Application answers.** `vendor.application.saveDraft` (R1) would run on its own at position 1, and the `vendor.application.submit` card shows the market, form, dates and acknowledgement but not the answers (`domains/participation.ts:58-61`, agent). Today the saveDraft card is where a person reads them. Options:
+  - keep `vendor.application.saveDraft` a card (position 1 then has 27 tools);
+  - or make the submit card show the answers (an adapter preview change).
+- **Directory descriptions.** `market.vendorDirectory.save` (R2) writes a description that a booth assignment and map publish later make public, and neither card shows it (12.2). Options:
+  - floor `market.vendorDirectory.save`;
+  - or keep it automatic and show the description on the assignment card in S2.
+- The same pattern holds for drafts released by R3 and R4 cards (product, template, agreement and form drafts). Those release cards show their text (agreement publish shows it in full; the others were not checked), which S2 must confirm before any release becomes automatic.
