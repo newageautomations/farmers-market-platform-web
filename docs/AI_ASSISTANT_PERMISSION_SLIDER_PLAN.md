@@ -575,6 +575,12 @@ The owner's words: "Ok i take it back, even the highest security level cannot au
       - C: always a card on every market.
     - The `decisions.md` conflict about which invoices are collected is still unresolved. The orchestrator takes it up separately (section 4.2).
 
+### 9.3 Decided on the pre-S1 lists (2026-12-15, relayed by the orchestrating session)
+Questions 2 to 4 of the pre-S1 finding (section 12). Question 1 (whether names taint) is still open (12.4, 13.2). Question 5 changed the control to three modes (section 13.4).
+16. **Floor changes (12.2, 12.3).** Owner: "Recommended". Confirmed: every R2 text release is floored, including `vendor.application.submit`, the document requirement create (market-wide), assign and sync, `market.agreement.assign` and `account.email.campaignSend`, plus `vendor.document.share` and `vendor.marketListing.request`.
+17. **Text released later without being shown (12.5).** Owner: "Recommended, but make sure to give this to me as manual QA." `vendor.application.saveDraft` and `market.vendorDirectory.save` stay cards in S1. The S1 QA checklist must show, with automatic actions on, that saving an application draft and saving a vendor directory description still show a card.
+18. **The per-message cap (decision 5).** Owner: "Recommended, but give me manual QA for this." At most 5 automatic writes per message apply in S1; any further write in that message is prepared as a card. The S1 QA checklist needs a step where a sixth automatic write in one message becomes a card (section 13.1 says how). The daily caps stay in S2.
+
 ## 10. Interaction with the parallel "standing business context" plan
 - **Keep the slider level out of the standing context.** It is an authorisation setting, and the server must read it at execution under lock (section 2.5). If it also appeared in model-visible context, the model would reason about it, and an injection could argue with it. The model learns the outcome per action from the tool result only (section 4.6).
 - **Prompt budget.** This plan adds no bytes to the system prompt or the reference block, apart from replacing one sentence at `runtime.ts:83` with one of similar length (section 4.6). Both features share:
@@ -758,3 +764,56 @@ Decision 3 floors the release, on the assumption that the release card lets a pe
   - floor `market.vendorDirectory.save`;
   - or keep it automatic and show the description on the assignment card in S2.
 - The same pattern holds for drafts released by R3 and R4 cards (product, template, agreement and form drafts). Those release cards show their text (agreement publish shows it in full; the others were not checked), which S2 must confirm before any release becomes automatic.
+
+## 13. Follow-ups to the pre-S1 finding (2026-12-15, plan only, nothing built)
+
+### 13.1 Can one message produce six automatic writes?
+**Yes, if the request uses at least three different tools.** The limits on one message (Verified):
+- At most 10 writes per message (`config.ts:27`, `maxWritesPerTurn`). Cards and automatic writes both count, so the cap of 5 is reached first.
+- **Each write tool can be called at most twice per message** (`perTurn: 2`, the default for R1 to R4 in `domains/define.ts:17`; checked at `runtime.ts:713`, refused as `TOOL_TURN_LIMIT`). `vendor.product.createDraft` allows only 1 (`domains/catalog.ts:124`). Six drafts of one kind are therefore impossible in one message, with or without the cap.
+- At most 10 model steps per message (`config.ts:27`, `maxToolIterations`). One step can carry several tool calls, so six independent writes fit in one or two steps.
+- The turn deadline (120 s, `config.ts:28`), output tokens (2,048) and credits (`maxTurnMilliCredits` 60,000, `credit-rate.ts:39`) are not reached by six short writes (Inferred).
+- Each tool's hourly limits (30 per user, 60 per business by default) are not reached by one test.
+- An identical request is not prepared twice (`tool-executor.ts`, `identical`), so the six writes need different inputs.
+
+**Manual QA (market, Auto-approve):** in one message, ask: "Add a vendor note to Manna Roots saying 'Bring extra tables' and one to <second vendor> saying 'Check the tent weights'; create two draft layouts named 'Cap test A' and 'Cap test B'; mark the layouts 'Cap test A' and 'Cap test B' as favorites." That is two `market.vendorNote.save` (`domains/manager-vendors.ts:77`), two `market.layout.createDraft` (`domains/manager-layouts.ts:201`) and two `market.layout.setFavorite` (`domains/manager-layout-operations.ts:110`), all R1. The first five run on their own; the sixth shows a card that says the per-message limit was reached. The two setFavorite calls need the layouts' ids, so the model reads the layouts or uses the created ids: this works because each automatic write's result returns its id, and the cap does not count reads.
+- **Vendor alternative:** two `account.email.campaignDraft`, two `account.email.saveSegment` and two `account.email.templateDraft` (all R1).
+- **If the model splits the request across messages** (possible with a live model), the cap resets each message. The tester then asks again with "do all six in this one message"; the suite checks the cap deterministically with the scripted provider.
+
+### 13.2 What a member sees when a conversation is tainted
+Section 4.1 decides the rule but not its presentation. As designed (Inferred until built):
+- **Reads continue normally.** The rule never blocks or changes a read.
+- **Writes go back to cards.** Every write that would have run on its own in that conversation is prepared as an ordinary card, exactly as at "Ask every time". Nothing is refused.
+- **It lasts for the whole conversation** (decision 6), because an earlier reply can quote the outside text. A new conversation starts clean. Replay is bounded (the last 20 messages and 24,000 characters, `runtime.ts:555-569`, `config.ts:28-29`), so in principle taint could end when the outside text leaves the replay window; the plan keeps the simpler whole-conversation rule.
+- **The notice (recommended):** each card the rule sends back to the person carries one plain line: "Asked because this conversation read text from outside your business (website messages)." It names the source from a fixed list (website messages, application answers, a vendor's help request, a market's instructions, an attached picture). The chat also shows one server notice when a conversation first becomes tainted while automatic actions are on: "From here on in this conversation, every change needs your approval, because it read text from outside your business. Start a new conversation to let your Assistant act on its own again."
+- **The model sees no difference.** The card's tool result is the same `approval_required` as today, and server notices are never replayed to the model (history replays only user and assistant rows, `runtime.ts:558`). So the model cannot argue about the rule, and an injection cannot learn to avoid it.
+
+### 13.3 Read scoping
+(Section 13.5, from the read-scoping check.)
+
+### 13.4 Three modes instead of five positions (sketch, owner request 2026-12-15)
+The owner: "I want the permissions of the slider to resemble somewhat what claude code and codex have. You can allow it to auto approve, make everything manual approve, or give it full access (which we still would require approval for things that move money)." How the modes map to risk classes is not yet confirmed by the owner; this sketch assumes the orchestrator's reading.
+
+| Mode | Runs on its own | Always asks |
+| --- | --- | --- |
+| **Manual approval** (default) | nothing (R0 reads, as today) | every R1 to R4 write |
+| **Auto-approve** | the S1 set: R1 and R2 except the floor (F1 to F6, every text release, 12.3), `vendor.application.saveDraft` and `market.vendorDirectory.save` (decision 17): 27 of 32 R1 and 9 of 23 R2 tools (12.3, less those two) | the floor; the sixth and later automatic write in a message; every write in a tainted conversation |
+| **Full access** | Auto-approve plus R3 and R4 | money (F5), always, with typed confirmation (decision 4); decision 15 option A on Automatic-payments markets; open questions below |
+
+**What changes from the five-position plan:**
+- **Positions merge.** "Drafts" (R1 only) and "Drafts and routine notices" (R1 and R2) become Auto-approve; "Business changes" (R3) and "Full" (R4) become Full access. There is no R1-only and no R3-only mode.
+- **Data model.** The setting stores a mode (`'manual' | 'auto' | 'full'`, ordered manual < auto < full) instead of a level 0 to 4. The business row and each member's own row work as before: the effective mode is the lower of the two, set by the owner for the business and by a member (lower only) or the owner for a member. The receipt records `approvedBy: 'automatic'` plus the mode it ran under.
+- **Migration** (`1804000000000`, one table and one receipt column): `assistant_autonomy_setting` (business type and id, user id or null for the business row, `mode varchar(6)` with a CHECK, revision, updated by and at, and a nullable expiry for Full access) with a unique business row and unique member rows. The receipt gets a nullable `automaticMode` column. No row means Manual approval, so existing businesses are unchanged; `down` drops both.
+- **The slider.** `EffortSlider` with three levels, "Ask every time", "Auto-approve" and "Full access", ends "Manual" and "Full", "Default" under the first. The four optional props of section 5.2 are unchanged. The consequence text under the slider says per mode what runs and what always asks.
+- **Split.**
+  - **S1:** Manual approval and Auto-approve. The setting, member lower-only, the floor, decision 17's two cards, the per-message cap, the tainted-conversation rule, audit, "Stop automatic actions", the prompt sentence and the dev/test gate. This is the S1 scope already approved, under new names.
+  - **S2:** Full access. R3 and R4 on their own except money, decision 15 option A, the daily caps (100 writes, 10 R4), and whatever the open questions keep.
+- **Full access in the S1 slider.** `EffortSlider` can disable the whole control, not one level (section 5.2). Either S1 shows a two-level slider (Ask every time, Auto-approve) and S2 adds the third level, or S1 adds a fifth optional prop that shows a level as unavailable. Recommended: two levels in S1, no new prop.
+
+**Open questions for Full access** (the owner decides before S2):
+1. **The always-ask list.** Does Full access still ask for team and authority changes (F1), free-text or bulk messages to people outside the business and every text release (F2), a contact's consent (F3)? F4 (cards a person must complete) and F6 (the setting itself) cannot run on their own in any mode. The owner's words name only money.
+2. **The tainted-conversation rule.** Does it still turn Full access writes back into cards after outside text? Without it, a website message can steer R3 and R4 changes (section 4.1).
+3. **Typed confirmation and the 30-day expiry** (decision 8): does choosing Full access need the business name typed, and does it fall back to Auto-approve after 30 days unless renewed?
+4. **The dev/test-only gate** (decision 14): does it cover Full access as it covers Auto-approve, until the P12 release gates close?
+5. **Members.** May a member choose Full access for themselves when the business allows it (decision 13), or is Full access owner-only?
+6. **The per-message cap.** Does the cap of 5 apply to Full access too, alongside the daily caps?
