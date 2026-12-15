@@ -5112,7 +5112,7 @@ Owner go-ahead 2026-12-15, with decisions 16 to 20 (three modes like coding assi
 
 ## Permission modes: S1 QA fixes and phase S2 Full access (built 2026-12-15, owner QA pending)
 
-Owner QA of S1 and decisions 21 to 26 (2026-12-15): the control moves into the Assistant window, the per-message cap is 10, private changes still run in tainted conversations (option 4), and S2 is built. Plan: `docs/AI_ASSISTANT_PERMISSION_SLIDER_PLAN.md` sections 9.5 and 15. Contract: API `docs/platform/contracts.md`, row "Assistant permission modes S1 fixes and S2 Full access".
+Owner QA of S1 and decisions 21 to 27 (2026-12-15): the control moves into the Assistant window, the per-message cap is 10, private changes still run in tainted conversations (option 4), and S2 is built. Plan: `docs/AI_ASSISTANT_PERMISSION_SLIDER_PLAN.md` sections 9.5 and 15. Contract: API `docs/platform/contracts.md`, row "Assistant permission modes S1 fixes and S2 Full access".
 - **Control:** a "Permissions: …" button next to "Effort: …" in the chat (three stops, consequence text, typed-name confirmation, expiry and Renew, Stop automatic actions); the Settings panel is removed; model names are shortened ("Opus 5.5").
 - **Application draft fix:** a fixable answer (for example a dropdown answered in `choices`) was reported as DENIED because the access gate turns any adapter error into Forbidden; it now accepts a single choice in `choices` and refuses wrong answers by question. It predates S1.
 - **Private list:** 22 draft, note, layout, dashboard, read-state and checklist tools still run in a tainted conversation; everything else asks there, notices included.
