@@ -480,6 +480,8 @@
   color: var(--brand-foreground);
   font-size: 14px;
   overflow-wrap: anywhere;
+  /* Decision 28: full-text fields (a product's or form's published words) carry line breaks. */
+  white-space: pre-line;
 }
 /* P13-7 team-change card: Team page sections and labels inside the .assistant-facts rows. */
 .assistant-team-groups {
