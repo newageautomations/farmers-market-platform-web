@@ -480,6 +480,8 @@
   color: var(--brand-foreground);
   font-size: 14px;
   overflow-wrap: anywhere;
+  /* Decision 28: full-text fields (a product's or form's published words) carry line breaks. */
+  white-space: pre-line;
 }
 /* P13-7 team-change card: Team page sections and labels inside the .assistant-facts rows. */
 .assistant-team-groups {
@@ -699,7 +701,8 @@
   grid-row: 1;
   min-width: 0;
 }
-.assistant-model-controls > .effort-dropdown {
+.assistant-model-controls > .effort-dropdown,
+.assistant-model-controls > .assistant-permission-confirm {
   display: contents;
 }
 .assistant-model-controls .effort-dropdown-button {
@@ -727,6 +730,105 @@
     grid-row: 3;
     justify-self: start;
   }
+}
+/* Permission modes S2: where the chat shows the "Permissions: …" toggle, Model, Effort and
+   Permissions share one row above a 34rem settings width. Below it the two toggles share the next
+   row, and below 25rem (dock, 360px editor drawer) each control has its own row. Each panel has
+   its own row, so both can be open at once. Hosts without the toggle keep the layout above. */
+.assistant-model-controls:has(> .assistant-permission-dropdown) {
+  grid-template-columns: minmax(0, 1fr) auto auto;
+}
+.assistant-model-controls
+  > .assistant-permission-dropdown
+  .effort-dropdown-button {
+  grid-column: 3;
+}
+.assistant-model-controls
+  > .assistant-permission-dropdown
+  .effort-dropdown-panel {
+  grid-row: 3;
+}
+.assistant-model-controls > .assistant-permission-note {
+  grid-column: 1 / -1;
+  grid-row: 4;
+  justify-self: end;
+  margin: 4px 0 0;
+}
+@container assistant-settings (max-width: 34rem) {
+  .assistant-model-controls:has(> .assistant-permission-dropdown) {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .assistant-model-controls:has(> .assistant-permission-dropdown) > .field {
+    grid-column: 1 / -1;
+  }
+  .assistant-model-controls:has(> .assistant-permission-dropdown)
+    .effort-dropdown-button {
+    grid-column: 1;
+    grid-row: 2;
+    justify-self: start;
+    margin-top: 6px;
+  }
+  .assistant-model-controls
+    > .assistant-permission-dropdown
+    .effort-dropdown-button {
+    grid-column: 2;
+  }
+  .assistant-model-controls:has(> .assistant-permission-dropdown)
+    .effort-dropdown-panel {
+    grid-column: 1 / -1;
+    grid-row: 3;
+    justify-self: start;
+  }
+  .assistant-model-controls
+    > .assistant-permission-dropdown
+    .effort-dropdown-panel {
+    grid-row: 4;
+  }
+  .assistant-model-controls > .assistant-permission-note {
+    grid-row: 5;
+    justify-self: start;
+  }
+}
+@container assistant-settings (max-width: 25rem) {
+  .assistant-model-controls
+    > .assistant-permission-dropdown
+    .effort-dropdown-button {
+    grid-column: 1 / -1;
+    grid-row: 3;
+  }
+  .assistant-model-controls:has(> .assistant-permission-dropdown)
+    .effort-dropdown-panel {
+    grid-row: 4;
+  }
+  .assistant-model-controls
+    > .assistant-permission-dropdown
+    .effort-dropdown-panel {
+    grid-row: 5;
+  }
+  .assistant-model-controls > .assistant-permission-note {
+    grid-row: 6;
+  }
+}
+/* Permission modes S2: the consequence text, limits, expiry and actions under the slider card. */
+.assistant-permission-details {
+  display: grid;
+  gap: 6px;
+  padding-top: 8px;
+  font-size: 12px;
+}
+.assistant-permission-details > p.assistant-muted {
+  margin: 0;
+}
+.assistant-permission-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+/* Permission modes S2: the change-back card prepared under a card that ran on its own. */
+.assistant-action-follow-up {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
 }
 .assistant-settings .field {
   gap: 2px;

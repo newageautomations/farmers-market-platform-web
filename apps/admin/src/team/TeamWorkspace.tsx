@@ -1,7 +1,10 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
+  createAssistantApi,
   safeError,
   type AppError,
+  type AssistantAutonomy,
+  type AssistantMode,
   type TeamApi,
   type TeamMember,
   type TeamPolicy,
@@ -30,6 +33,12 @@ import {
   FarmstandSelect,
 } from '@market/ui/farmstand';
 import { replayCheck } from '../notifications/NotificationPreferences';
+import { useAssistantHost } from '../assistant/assistant-host';
+import type { AssistantConnection } from '../assistant/useAssistantChat';
+import {
+  assistantModeLabel,
+  assistantModesOffered,
+} from '../assistant/PermissionDropdown';
 import { canReadTeam } from './service';
 import { assistantAccess, group, label, roleLabel } from './permission-labels';
 import '@market/ui/farmstand.css';
@@ -274,6 +283,110 @@ function AccessForm({
   );
 }
 
+/**
+ * Permission modes S1, owner only: this member's Assistant permission limit, in the member dialog
+ * beside (not inside) the access form. It reads and saves on its own, so it never reloads the team
+ * or closes the dialog; any read failure, or a caller who is not the owner, hides it. S2: the
+ * options follow the server's `modes`, now including Full access; a limit needs no typed
+ * confirmation (the member still confirms when they choose Full access for themselves).
+ */
+function AssistantLimit({
+  connection,
+  member,
+}: {
+  connection: AssistantConnection;
+  member: TeamMember;
+}) {
+  const api = useMemo(() => createAssistantApi(connection), [connection]);
+  // undefined while loading; null hides the control.
+  const [autonomy, setAutonomy] = useState<AssistantAutonomy | null>();
+  const [choice, setChoice] = useState<string>();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<AppError>();
+  const [saved, setSaved] = useState(false);
+  useEffect(() => {
+    let live = true;
+    api.autonomy().then(
+      (next) => live && setAutonomy(next.canEdit ? next : null),
+      () => live && setAutonomy(null),
+    );
+    return () => {
+      live = false;
+    };
+  }, [api]);
+  if (!autonomy) return null;
+  const entry = autonomy.members.find(
+    (m) => String(m.membershipId) === String(member.id),
+  );
+  const current = entry?.limit ?? '';
+  const value = choice ?? current;
+  const modes: string[] = assistantModesOffered(autonomy.modes);
+  if (current && !modes.includes(current)) modes.push(current);
+  const selectId = `team-assistant-limit-${member.id}`;
+  async function save() {
+    if (busy || value === current) return;
+    setBusy(true);
+    setError(undefined);
+    setSaved(false);
+    try {
+      const next = await api.setAutonomy(
+        value ? (value as AssistantMode) : null,
+        String(member.id),
+      );
+      setAutonomy(next);
+      setChoice(undefined);
+      setSaved(true);
+    } catch (e) {
+      setError(safeError(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="team-access-form team-form-footer">
+      <Field label="Assistant permission limit" id={selectId}>
+        <FarmstandSelect
+          id={selectId}
+          value={value}
+          disabled={busy}
+          onChange={(event) => {
+            setChoice(event.target.value);
+            setSaved(false);
+            setError(undefined);
+          }}
+        >
+          <option value="">No limit (business setting)</option>
+          {modes.map((mode) => (
+            <option key={mode} value={mode}>
+              {assistantModeLabel(mode)}
+            </option>
+          ))}
+        </FarmstandSelect>
+        <small>
+          Their Assistant never acts on its own more than this. They can
+          choose a lower setting for themselves.
+        </small>
+      </Field>
+      {entry?.own && (
+        <p className="team-muted">They chose: {assistantModeLabel(entry.own)}</p>
+      )}
+      <div className="team-actions">
+        <Button
+          variant="secondary"
+          size="compact"
+          loading={busy}
+          disabled={value === current}
+          onClick={() => void save()}
+        >
+          Save limit
+        </Button>
+      </div>
+      {saved && !busy && <Alert severity="success">Limit saved.</Alert>}
+      {error && <ErrorState error={error} />}
+    </div>
+  );
+}
+
 async function allPages<T>(read: (skip: number) => Promise<readonly T[]>) {
   const rows: T[] = [];
   for (let skip = 0; ; skip += 100) {
@@ -330,6 +443,12 @@ function TeamContent({
     member?: TeamMember;
     invitation?: TeamInvitation;
   }>();
+  // Permission modes S1: the owner sets each member's Assistant permission limit (member dialog).
+  const assistantHost = useAssistantHost();
+  const assistantConnection =
+    context.membershipRole === 'owner' && context.assistantAvailable === true
+      ? assistantHost?.connection
+      : undefined;
   const generation = useRef(0),
     lock = useRef(false),
     alive = useRef(true);
@@ -702,6 +821,15 @@ function TeamContent({
                 )
               }
             />
+            {assistantConnection &&
+              member.role !== 'owner' &&
+              member.status === 'active' && (
+                <AssistantLimit
+                  key={member.id}
+                  connection={assistantConnection}
+                  member={member}
+                />
+              )}
           </>
         )}
       </Dialog>

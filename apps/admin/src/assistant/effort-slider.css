@@ -470,3 +470,14 @@
 .effort-dropdown-body {
   padding-top: 6px;
 }
+
+/* Wide variant (`effort-dropdown--wide`, the Assistant permission dropdown): a wider panel whose
+   slider card fills it, so extra content under the card reads comfortably. */
+.effort-dropdown--wide .effort-dropdown-body {
+  width: 20rem;
+  max-width: 100%;
+}
+
+.effort-dropdown--wide .effort-slider {
+  width: 100%;
+}
