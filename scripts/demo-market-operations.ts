@@ -21,6 +21,10 @@ for (const name of ['DEMO_LAN_IP', 'DEMO_LAN_PORT']) {
 // Forward only account settings to the backend, never frontend DB/provider values.
 if (
   [
+    'reset',
+    'seed',
+    'showcase',
+    'verify',
     'initialize-stock',
     'admin',
     'storefront',
@@ -169,7 +173,11 @@ if (['admin', 'storefront'].includes(action)) {
     `Using sibling backend ${backend}. This command only targets its approved local demo database.`,
   );
 }
-if (action === 'serve') {
+// The showcase uploads photos, and every business image is scanned before it is stored.
+if (
+  ['serve', 'showcase'].includes(action) ||
+  process.argv.includes('--showcase')
+) {
   await new Promise<void>((resolve, reject) => {
     const scanner = spawn(
       process.execPath,
