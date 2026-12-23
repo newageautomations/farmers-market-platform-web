@@ -105,9 +105,9 @@ export type Confirmation = 'unchecked' | 'checked';
 
 /**
  * Permission modes S2: the calls behind "Change it back" and "Report a problem" on a card that ran
- * on its own, and the decisions of the change-back card they prepare (the assistant API satisfies
- * it). The change-back card is an ordinary pending card, approved or declined through the same
- * approveAssistantAction and rejectAssistantAction mutations as any card.
+ * on its own (the assistant API satisfies it). Pressing Change it back runs the change back. Only one
+ * that needs typed confirmation comes back as an ordinary pending card, approved or declined through
+ * the same approveAssistantAction and rejectAssistantAction mutations as any card.
  */
 export interface AutomaticFollowUp {
   changeBack: (id: string) => Promise<AssistantAction>;
@@ -131,8 +131,8 @@ const decidedStatus: Record<string, string> = {
 
 /**
  * Permission modes S2: "Change it back" and "Report a problem" under a card that ran on its own.
- * Change it back prepares the native inverse and shows it under this card as an ordinary
- * `ActionPreview`, decided here with the returned action; Report flags the action for the owner.
+ * Change it back runs the native inverse at once; one that needs typed confirmation is shown under
+ * this card as an ordinary `ActionPreview`, decided here. Report flags the action for the owner.
  * Errors use the shared safe messages.
  */
 function AutomaticControls({
@@ -154,13 +154,23 @@ function AutomaticControls({
   // Offered again when the prepared change-back was declined, expired or failed.
   const canRetry =
     !inverse || ['rejected', 'expired', 'failed'].includes(inverse.status);
-  const backShown = !!action.canChangeBack && canRetry;
+  const changedBack = !!action.changedBack || inverse?.status === 'succeeded';
+  const backShown = !!action.canChangeBack && canRetry && !changedBack;
   const changeBack = async () => {
     if (busy) return;
     setBusy('back');
     setError(null);
     try {
-      setInverse(await followUp.changeBack(action.id));
+      const next = await followUp.changeBack(action.id);
+      setInverse(next);
+      if (next.status === 'failed')
+        setError(
+          'This could not be changed back, so nothing was changed. The record may have moved on since.',
+        );
+      else if (next.status === 'uncertain')
+        setError(
+          'Open the record to check whether it changed back before trying again.',
+        );
     } catch (e) {
       setError(safeError(e).message);
     } finally {
@@ -207,14 +217,20 @@ function AutomaticControls({
   };
   return (
     <>
-      {action.canChangeBack ? null : (
+      {changedBack ? (
+        <p className="assistant-muted" role="status">
+          Changed back.
+        </p>
+      ) : action.canChangeBack ? null : (
         <p className="assistant-muted">
           There is no automatic way to change this back. Open the record to
           change it by hand.
         </p>
       )}
       {reported && (
-        <p className="assistant-muted">Reported to the business owner.</p>
+        <p className="assistant-muted" role="status">
+          Your report has been sent.
+        </p>
       )}
       {(backShown || !reported) && (
         <div className="assistant-action-buttons">
@@ -245,7 +261,7 @@ function AutomaticControls({
           {error}
         </Alert>
       )}
-      {inverse?.preview && (
+      {inverse?.preview?.confirmText && inverse.status !== 'succeeded' && (
         <div className="assistant-action-follow-up">
           <ActionPreview
             action={inverse}

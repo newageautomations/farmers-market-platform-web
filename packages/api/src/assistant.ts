@@ -300,9 +300,11 @@ export interface AssistantAction {
   automaticMode?: string | null;
   /**
    * Permission modes S2: true when this action ran on its own and a native inverse exists, so
-   * "Change it back" can prepare it (`changeBack`).
+   * "Change it back" can run it (`changeBack`).
    */
   canChangeBack?: boolean;
+  /** True once "Change it back" undid this action. */
+  changedBack?: boolean;
   /** Permission modes S2: when someone reported this automatic action to the owner; null otherwise. */
   reportedAt?: string | null;
 }
@@ -547,7 +549,7 @@ export interface AssistantUsageRecord {
 
 const document = <R, V>(s: string) => parse(s) as TypedDocumentNode<R, V>;
 const action =
-  'id tool status previewHash expiresAt outcomeCode result approvedBy automaticMode canChangeBack reportedAt preview { title effect risk notes confirmText layoutPlan fields { label value } email { templateKey draftRevision contentHash } teamChange { employee roleBefore roleAfter added removed unchanged ceilingEffect ceilingAdded ceilingRemoved ceilingAfter assistantAccess } dashboardLayout { columns before { id label column row width height hidden } after { id label column row width height hidden } changes } rentalImage { rentalId rentalName currentImageUrl imageId remove awaiting imageUrl } websiteChange { websiteId version draftFingerprint summary lines { group label before after note } pictures { field label page assetId url alt chosen } } }';
+  'id tool status previewHash expiresAt outcomeCode result approvedBy automaticMode canChangeBack changedBack reportedAt preview { title effect risk notes confirmText layoutPlan fields { label value } email { templateKey draftRevision contentHash } teamChange { employee roleBefore roleAfter added removed unchanged ceilingEffect ceilingAdded ceilingRemoved ceilingAfter assistantAccess } dashboardLayout { columns before { id label column row width height hidden } after { id label column row width height hidden } changes } rentalImage { rentalId rentalName currentImageUrl imageId remove awaiting imageUrl } websiteChange { websiteId version draftFingerprint summary lines { group label before after note } pictures { field label page assetId url alt chosen } } }';
 const message = `id seq role text createdAt toolName toolOutcome data action { ${action} }`;
 const businessContext =
   'kind facts { label value } note version updatedAt canEdit limit';
@@ -653,6 +655,11 @@ export function createAssistantApi(options: TransportOptions) {
       referenceId?: string | null;
       /** P09-A: the website open in the editor; the server verifies it on every turn. */
       websiteId?: string | null;
+      /**
+       * A turn the app starts after the person decided on this action (`text` is empty). Answers
+       * NOT_NEEDED when no follow-up is due, for example while other cards still wait.
+       */
+      continueActionId?: string;
     }) =>
       (
         await run<
@@ -667,6 +674,7 @@ export function createAssistantApi(options: TransportOptions) {
               effort?: AssistantEffort;
               referenceId?: string;
               websiteId?: string;
+              continueActionId?: string;
             };
           }
         >(
@@ -679,6 +687,9 @@ export function createAssistantApi(options: TransportOptions) {
               ...(input.context ? { context: input.context } : {}),
               ...(input.referenceId ? { referenceId: input.referenceId } : {}),
               ...(input.websiteId ? { websiteId: input.websiteId } : {}),
+              ...(input.continueActionId
+                ? { continueActionId: input.continueActionId }
+                : {}),
               ...(input.selection
                 ? {
                     model: input.selection.model,
@@ -833,7 +844,9 @@ export function createAssistantApi(options: TransportOptions) {
      * 100). `before` is the last row's `createdAt` for the next page. FORBIDDEN without Assistant
      * access.
      */
-    activity: async (options: { limit?: number; before?: string | null } = {}) =>
+    activity: async (
+      options: { limit?: number; before?: string | null } = {},
+    ) =>
       (
         await run<
           { assistantActivity: AssistantActivityRecord[] },
@@ -919,7 +932,7 @@ export function createAssistantApi(options: TransportOptions) {
         )
       ).stopAssistantAutomatic,
     /**
-     * Permission modes S2, "Change it back": prepares the native inverse of an action that ran on
+     * Permission modes S2, "Change it back": runs the native inverse of an action that ran on
      * its own as an ordinary pending card (with `previewHash`), decided with `approve`/`reject`
      * like any card. Refusals: ASSISTANT_NO_INVERSE, FORBIDDEN.
      */

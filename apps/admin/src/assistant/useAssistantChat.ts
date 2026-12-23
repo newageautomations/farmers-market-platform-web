@@ -154,6 +154,11 @@ function refused(error: unknown) {
  */
 export interface ChatBinding {
   websiteId?: string;
+  /**
+   * False on the editor surfaces (layout designer), where accepting a proposal applies it to the
+   * open editor and the person carries on there. The website editor's binding never continues.
+   */
+  continues?: boolean;
 }
 
 /** `connection` and `memory` must not change workspace during one mount: callers key by it. */
@@ -642,6 +647,58 @@ export function useAssistantChat(
     return accepted;
   };
 
+  /**
+   * After an approval or a decline the Assistant speaks next: it goes on with the request, or
+   * confirms the outcome in a sentence. The decision itself already happened and is on its card,
+   * so a follow-up that cannot run (limits, credits, a network error) is never shown as an error.
+   */
+  const followUp = async (id: string, actionId: string) => {
+    if (!selected || openId.current !== id || !preferences.begin()) return;
+    const since = Date.now();
+    const thisRun = { stopped: false };
+    run.current = thisRun;
+    setLastTurn(null);
+    setActivity({ phase: 'thinking', since });
+    setRevealAfter(
+      (conversation?.messages ?? []).reduce(
+        (highest, message) =>
+          message.id === 'pending' ? highest : Math.max(highest, message.seq),
+        0,
+      ),
+    );
+    setSending(true);
+    let accepted = false;
+    try {
+      const turn = await api.send({
+        conversationId: id,
+        text: '',
+        clientMessageId: crypto.randomUUID(),
+        context: currentPageContext(),
+        selection: selected,
+        continueActionId: actionId,
+      });
+      accepted = !!turn.runId;
+    } catch {
+      // The card shows the decision; the person can simply write the next message.
+    } finally {
+      if (openId.current === id) await loadConversation(id);
+      void loadList();
+      void loadBalance();
+      setSending(false);
+      setActivity(null);
+      // No "Done" state when no turn ran.
+      if (accepted)
+        setLastTurn({
+          since,
+          ended: Date.now(),
+          accepted,
+          stopped: thisRun.stopped,
+        });
+      if (run.current === thisRun) run.current = null;
+      preferences.finish();
+    }
+  };
+
   const cancel = async () => {
     // Shown as "Stopping" until the send ends; `since` keeps the send's start.
     if (run.current) run.current.stopped = true;
@@ -726,6 +783,10 @@ export function useAssistantChat(
             : current,
         );
     }
+    const settled =
+      !!status && ['SUCCEEDED', 'REJECTED', 'FAILED'].includes(status);
+    if (settled && !binding?.websiteId && binding?.continues !== false)
+      void followUp(activeId, action.id);
     return status;
   };
 

@@ -78,6 +78,9 @@ export interface LayoutAiDesignerProps {
   onApply: (drawing: Drawing) => void;
 }
 
+/** An accepted proposal is applied to the open editor, so the chat does not go on by itself. */
+const editorBinding = { continues: false };
+
 export function LayoutAiDesigner(props: LayoutAiDesignerProps) {
   const { host, layoutId } = props;
   const memory = useMemo<ConversationMemory>(
@@ -87,7 +90,12 @@ export function LayoutAiDesigner(props: LayoutAiDesignerProps) {
     }),
     [layoutId],
   );
-  const chat = useAssistantChat(host.connection, memory, host.preferences);
+  const chat = useAssistantChat(
+    host.connection,
+    memory,
+    host.preferences,
+    editorBinding,
+  );
   const api = useMemo(
     () => createAssistantApi(host.connection),
     [host.connection],
