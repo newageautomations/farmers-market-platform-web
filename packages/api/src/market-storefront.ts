@@ -2,6 +2,7 @@ import type { StorefrontTaxonomy } from './storefront-taxonomy';
 import * as shop from './generated/shop';
 import { transport, type TransportOptions } from './transport';
 import { AppError } from './errors';
+import { cartCouponCommands, type CartCouponDetails } from './cart-coupons';
 import { parse } from 'graphql';
 import type { TypedDocumentNode } from '@graphql-typed-document-node/core';
 import type { PublicProduct, WithProductSaleDiscount } from './storefront';
@@ -29,7 +30,7 @@ export type MarketCart = Omit<MarketCartResult, 'groups'> & {
   groups: readonly (Omit<MarketCartGroup, 'lines'> & {
     lines: readonly WithProductSaleDiscount<MarketCartGroup['lines'][number]>[];
   })[];
-};
+} & CartCouponDetails;
 export type MarketBootstrap = { signedIn: boolean; cart: MarketCart | null };
 export type MarketCatalogOptions = shop.OccurrenceCatalogOptions;
 /** Confirmed vendors for one public market date (public facts only). */
@@ -78,6 +79,9 @@ export function createMarketStorefrontApi(
         {},
       )
     ).marketActiveCart;
+  const coupons = cartCouponCommands(execute);
+  /** The cart to show; context checks read the plain snapshot. */
+  const currentCart = async () => coupons.withCoupons(await snapshot());
   const occurrence = async (id: string) =>
     (
       await execute(
@@ -85,25 +89,25 @@ export function createMarketStorefrontApi(
         { id },
       )
     ).marketStorefrontOccurrence;
-  async function bootstrap(): Promise<MarketBootstrap> {
+  async function bootstrap(read = currentCart): Promise<MarketBootstrap> {
     try {
       const session = await execute(
         { api: 'shop', document: shop.ShopCustomerSessionDocument },
         {},
       );
-      if (!session.me) return { signedIn: false, cart: await snapshot() };
+      if (!session.me) return { signedIn: false, cart: await read() };
     } catch (error) {
       if (
         error instanceof AppError &&
         ['forbidden', 'authentication'].includes(error.kind)
       )
-        return { signedIn: false, cart: await snapshot() };
+        return { signedIn: false, cart: await read() };
       throw error;
     }
-    return { signedIn: true, cart: await snapshot() };
+    return { signedIn: true, cart: await read() };
   }
   async function cartForOccurrence(occurrenceId: string) {
-    const cart = (await bootstrap()).cart;
+    const cart = (await bootstrap(snapshot)).cart;
     if (cart?.totalQuantity && cart.occurrence.id !== occurrenceId)
       throw new AppError('conflict', 'NONEMPTY_CONTEXT_SWITCH_DENIED');
     return cart;
@@ -175,7 +179,7 @@ export function createMarketStorefrontApi(
     product: async (id: string) =>
       (await execute({ api: 'shop', document: MarketProductDocument }, { id }))
         .product,
-    bootstrap,
+    bootstrap: () => bootstrap(),
     async chooseOccurrence(occurrenceId: string) {
       const cart = await cartForOccurrence(occurrenceId);
       if (!(await occurrence(occurrenceId))) throw new AppError('not-found');
@@ -192,7 +196,7 @@ export function createMarketStorefrontApi(
           )
         ).addItemToOrder,
       );
-      return snapshot();
+      return currentCart();
     },
     async adjust(lineId: string, quantity: number) {
       accepted(
@@ -203,7 +207,7 @@ export function createMarketStorefrontApi(
           )
         ).adjustOrderLine,
       );
-      return snapshot();
+      return currentCart();
     },
     async remove(lineId: string) {
       accepted(
@@ -214,25 +218,15 @@ export function createMarketStorefrontApi(
           )
         ).removeOrderLine,
       );
-      return snapshot();
+      return currentCart();
     },
     async applyCoupon(code: string) {
-      accepted(
-        (
-          await execute(
-            { api: 'shop', document: shop.MarketApplyCouponDocument },
-            { code },
-          )
-        ).applyCouponCode,
-      );
-      return snapshot();
+      await coupons.apply(code);
+      return currentCart();
     },
     async removeCoupon(code: string) {
-      await execute(
-        { api: 'shop', document: shop.MarketRemoveCouponDocument },
-        { code },
-      );
-      return snapshot();
+      await coupons.remove(code);
+      return currentCart();
     },
   };
 }

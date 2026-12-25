@@ -6,6 +6,8 @@ import {
   assistantModeValidationCodes,
   assistantNoteValidationCodes,
   backendError,
+  businessProfileValidationCodes,
+  couponValidationCodes,
   emailAutomationValidationCodes,
   emailCreditPurchaseValidationCodes,
   marketGenerationValidationCodes,
@@ -144,6 +146,8 @@ export function transport<K extends ApiKind>(
                       ...assistantNoteValidationCodes,
                       ...assistantModeValidationCodes,
                       ...assistantActionValidationCodes,
+                      ...businessProfileValidationCodes,
+                      ...couponValidationCodes,
                     ].includes(first.message)
                   ? first.message
                   : code,

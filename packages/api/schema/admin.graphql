@@ -3392,6 +3392,7 @@ type Query {
   previewOwnOriginalUnitRefund(allocationId: ID!, unitIds: [ID!]!): JSON!
   ownPaidPortion(allocationId: ID!): OwnPaidPortion!
   ownVendorCoupon(id: ID!): OwnVendorCoupon!
+  ownVendorCoupons(search: String, status: String, skip: Int): OwnVendorCouponList!
   ownProductSales(search: String, status: ProductSaleStatus, skip: Int): VendorProductSalePage!
   ownProductSaleChoices: VendorProductSaleChoices!
   ownProductSalePreview(input: ProductSaleInput!): VendorProductSalePreview!
@@ -3404,7 +3405,6 @@ type Query {
   ownPaymentAccount(mode: StripeAccountMode!): OwnPaymentAccount
   ownVendorEarningsPolicy(mode: StripeAccountMode!): OwnVendorEarningsPolicy!
   ownPreorderFeeSettings: OwnPreorderFeeSettings!
-  ownCommunicationCounts(vendorId: ID, marketId: ID, medium: CommunicationMedium!, purpose: CommunicationPurpose!): CommunicationCounts!
   platformRoleOnboardingReviewQueue: JSON!
   ownBusinessTeamPolicy: BusinessTeamPolicy!
   ownBusinessTeam(skip: Int): [BusinessTeamMember!]!
@@ -3418,6 +3418,7 @@ type Query {
   ownVendorStorefront(id: ID!): VendorStorefront!
   ownVendorMemberships(vendorId: ID): [VendorMembership!]!
   ownResourceIdentity(type: IdentityResourceType!, id: ID!): ResourceIdentity!
+  ownBusinessProfile: OwnBusinessProfile!
   ownVendorCategories: JSON!
   ownVendorCategoryAssets(skip: Int): JSON!
   authorizeStorefrontPreview(token: String!, host: String!, config: JSON!): JSON!
@@ -4134,7 +4135,7 @@ type Mutation {
   cancelOwnUnfulfilledQuantity(input: OwnOperationalInventoryInput!): InventoryCommandReceipt!
   cancelOwnExistingFulfillment(input: OwnOperationalInventoryInput!): InventoryCommandReceipt!
   createOwnVendorCoupon(input: OwnVendorCouponInput!): OwnVendorCoupon!
-  editOwnVendorCoupon(id: ID!, value: Int!, minimum: Int!, status: String!): OwnVendorCoupon!
+  editOwnVendorCoupon(id: ID!, value: Int!, minimum: Int!, status: String!, expectedVersion: Int, eligibleVariantIds: [ID!], localEnd: String, timezone: String, clearEnd: Boolean): OwnVendorCoupon!
   requestOwnOriginalUnitRefund(input: OriginalUnitRefundInput!): OriginalUnitRefund!
   retryOwnOriginalUnitRefund(id: ID!): OriginalUnitRefund!
   saveOwnProductSale(input: ProductSaleInput!, publish: Boolean!, id: ID, revision: Int): VendorProductSale!
@@ -4148,8 +4149,6 @@ type Mutation {
   refreshOwnPaymentAccount(mode: StripeAccountMode!): OwnPaymentAccount!
   disconnectOwnPaymentAccount(mode: StripeAccountMode!): OwnPaymentAccount!
   saveOwnPreorderFeeSettings(input: OwnPreorderFeeInput!): OwnPreorderFeeSettings!
-  createOwnCommunicationCampaign(input: CommunicationCampaignInput!): CommunicationCampaignResult!
-  cancelOwnCommunicationCampaign(id: ID!): CommunicationCampaignResult!
   reviewPlatformRoleOnboarding(id: ID!, revision: Int!, decision: String!, slug: String!, note: String!): JSON!
   platformSignOut(everywhere: Boolean = false): Boolean!
   exchangePlatformAdminHandoff(code: String!, correlation: String!): Boolean!
@@ -4167,6 +4166,8 @@ type Mutation {
   provisionVendorStorefront(vendorId: ID!, channelId: ID!, input: ConfigureVendorStorefrontInput!): VendorStorefront!
   assignProtectedOwnership(type: OwnershipAssignmentType!, resourceId: ID!, vendorId: ID!, purpose: String!): Boolean!
   setProtectedCanonicalSource(variantId: ID!, sourceId: ID!, purpose: String!): Boolean!
+  renameOwnBusiness(name: String!, expectedVersion: Int!): OwnBusinessProfile!
+  saveOwnBusinessDetails(input: OwnBusinessDetailsInput!): OwnBusinessProfile!
   saveOwnVendorCategory(input: JSON!): JSON!
   deleteOwnVendorCategory(id: ID!): Boolean!
   uploadOwnVendorCategoryImage(input: JSON!, file: Upload!): JSON!
@@ -4292,6 +4293,11 @@ type Mutation {
   platformCreateTestAccount(input: PlatformCreateTestAccountInput!, password: String!, confirmPassword: String!): PlatformCreateTestAccountResult!
   platformProvisionVendor(input: PlatformProvisionVendorInput!): PlatformTenantSummary!
   platformProvisionMarket(input: PlatformProvisionMarketInput!): PlatformTenantSummary!
+
+  """
+  Corrects a business name without the 30-day wait. The reason (up to 500 characters) is recorded.
+  """
+  platformRenameBusiness(kind: PlatformTenantKind!, id: ID!, name: String!, reason: String!): PlatformTenantSummary!
   uploadComplianceDocument(input: JSON!, file: Upload!): JSON!
   complianceDocumentCommand(input: ComplianceCommandInput!): JSON!
   downloadComplianceDocument(fileId: String!): JSON!
@@ -7807,6 +7813,9 @@ type OwnVendorCoupon {
   eligibleVariantIds: [ID!]!
   status: String!
   version: Int!
+  endsAt: DateTime
+  timezone: String
+  state: String!
 }
 
 input OwnVendorCouponInput {
@@ -7815,6 +7824,13 @@ input OwnVendorCouponInput {
   value: Int!
   minimum: Int
   eligibleVariantIds: [ID!]
+  localEnd: String
+  timezone: String
+}
+
+type OwnVendorCouponList {
+  items: [OwnVendorCoupon!]!
+  totalItems: Int!
 }
 
 enum ProductSaleKind {
@@ -8063,25 +8079,6 @@ type CommunicationPreference {
   version: Int!
 }
 
-type CommunicationCounts {
-  subscribers: Int!
-}
-
-type CommunicationCampaignResult {
-  id: ID!
-  state: String!
-}
-
-input CommunicationCampaignInput {
-  vendorId: ID
-  marketId: ID
-  key: String!
-  medium: CommunicationMedium!
-  purpose: CommunicationPurpose!
-  offeringId: ID
-  announcement: String
-}
-
 type BusinessTeamMember {
   id: ID!
   name: String!
@@ -8260,6 +8257,42 @@ input ConfigureVendorStorefrontInput {
   routeKey: String!
   displayName: String!
   status: VendorStorefrontStatus!
+}
+
+type OwnBusinessProfile {
+  kind: String!
+  name: String!
+  description: String!
+  email: String
+  phone: String
+
+  """
+  Send back as expectedVersion. 0 until the business first saves something here.
+  """
+  version: Int!
+
+  """
+  The owner and administrators may edit the description and contact details.
+  """
+  canEdit: Boolean!
+
+  """Only the owner may change the name."""
+  canRename: Boolean!
+  nameChangedAt: DateTime
+
+  """Set only while the name cannot be changed yet."""
+  nameChangeAvailableAt: DateTime
+
+  """Host name of the active storefront. Renaming never changes it."""
+  webAddress: String
+}
+
+"""An omitted field is left as it is; null or an empty text clears it."""
+input OwnBusinessDetailsInput {
+  description: String
+  email: String
+  phone: String
+  expectedVersion: Int!
 }
 
 type MarketDomain {

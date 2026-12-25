@@ -468,7 +468,7 @@ Its plan is web `docs/AI_ASSISTANT_PERMISSION_SLIDER_PLAN.md` on branch `claude/
 
 ## 11. Build record (2026-12-14)
 
-Built as planned, with the owner's decisions of 2026-12-14. Not pushed; owner QA (section 6.5) pending; the migration is not applied to `vendure_demo_market_ops`.
+Built as planned, with the owner's decisions of 2026-12-14. Not pushed; owner QA (section 6.5) pending; the migration was not applied to `vendure_demo_market_ops` at build time. **Update 2026-12-23:** the migration is applied there (the demo inspect command reports no pending migrations). Owner QA is still pending.
 - **Measured worst case W = 329,983 B** (estimate 329,997). Cap `ceil((W + 2,000) / 1,000) × 1,000` = **332,000 B**, as planned.
 - **Note limit as built:** the server and the editor count `Buffer.byteLength(JSON.stringify(JSON.stringify(text))) - 2`, which includes the string's own quotes (4 B). So the 2,000 B limit holds 1,996 plain characters.
 - **Card check as built:** 13 to 19 digits that pass Luhn, made of whole digit groups (single spaces or hyphens between groups). Every run of consecutive groups is checked, so a card followed by its code or expiry is caught; windows inside one unbroken group are not, because that would refuse about one ordinary long number in ten.

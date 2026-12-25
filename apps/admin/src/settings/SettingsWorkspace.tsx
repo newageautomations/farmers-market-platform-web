@@ -2,6 +2,8 @@ import { PreorderFeeSettings } from './PreorderFeeSettings';
 import { EmptyState } from '@market/ui';
 import { hasPermission } from '@market/auth';
 import {
+  emailHref,
+  emailViewAllowed,
   notificationsHref,
   mayCommand,
   mayMarketCommand,
@@ -34,6 +36,7 @@ import type { VendorService } from '../vendor/service';
 import type { MarketService } from '../market/service';
 import type { ManagementService } from '../management/service';
 import { SettingsLink, SettingsPanel } from './SettingsPanel';
+import { BusinessProfileSettings } from './BusinessProfileSettings';
 import { ProfileImageSettings } from './ProfileImageSettings';
 import { AssistantActivity } from './AssistantActivity';
 import { AssistantBusinessSettings } from './AssistantBusinessSettings';
@@ -61,7 +64,7 @@ const descriptions = {
   VENDOR:
     'Your profile, preferences, notifications, taxes, payments and POS connections, all in one place.',
   MARKET:
-    'Market details, profile picture, your preferences and notifications, all in one place.',
+    'Market details, business profile, your preferences and notifications, all in one place.',
   PLATFORM: 'Your preferences and platform integration readiness.',
 };
 
@@ -77,6 +80,7 @@ export function SettingsWorkspace({
   market,
   management,
   connection,
+  onRenamed,
 }: {
   context: AdminContext;
   path: string;
@@ -84,6 +88,8 @@ export function SettingsWorkspace({
   market?: MarketService;
   management?: ManagementService;
   connection?: { endpoint: string; channelToken: string };
+  /** A successful business rename: updates the name in the dashboard header. */
+  onRenamed?: (name: string) => void;
 }) {
   const scope = context.scope;
   const notifications = vendor?.notifications ?? market?.notifications;
@@ -105,7 +111,7 @@ export function SettingsWorkspace({
         : undefined;
   const supplied: Record<SettingsView, boolean> = {
     preferences: true,
-    profile: !!profileImage,
+    profile: !!connection || !!profileImage,
     market: !!market,
     notifications: !!notifications,
     taxes: !!vendor,
@@ -165,6 +171,21 @@ export function SettingsWorkspace({
               )}
             </SettingsPanel>
           </div>
+        )}
+        {view === 'profile' && connection && (
+          <BusinessProfileSettings
+            key={`${scope}:${connection.channelToken}`}
+            connection={connection}
+            emailSettingsHref={
+              emailViewAllowed(context, 'settings')
+                ? emailHref(scope, 'settings')
+                : undefined
+            }
+            paymentSettingsHref={
+              stripe ? settingsHref(scope, 'payments') : undefined
+            }
+            onRenamed={onRenamed}
+          />
         )}
         {view === 'profile' && profileImage && (
           <SettingsPanel

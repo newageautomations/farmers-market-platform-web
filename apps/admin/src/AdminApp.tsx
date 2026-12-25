@@ -348,6 +348,22 @@ export function AdminApp({
       </main>
     );
   if (!context) return <AdminShellSkeleton label="Loading your workspace" />;
+  /**
+   * Shows a new business name without `refreshSession`, which clears the workspace. A rename that
+   * finishes after a workspace switch must not rename the workspace that is open by then.
+   */
+  const businessRenamed = (name: string) => {
+    const same = (open: AdminContext) =>
+      open.scope === context.scope &&
+      JSON.stringify(open.subject) === JSON.stringify(context.subject);
+    setContext((open) => (open && same(open) ? { ...open, name } : open));
+    // Orders, pickup and POS read the name from the vendor service.
+    setVendorService((open) =>
+      open && same(open.context)
+        ? { ...open, context: { ...open.context, name } }
+        : open,
+    );
+  };
   return (
     <AdminShell
       context={context}
@@ -361,6 +377,7 @@ export function AdminApp({
         channelId: session.channel.id,
         onAuthorityFailure: () => refreshSession(session.channel.id),
       }}
+      onBusinessRenamed={businessRenamed}
       onLogout={() => void logout()}
       controls={
         <>

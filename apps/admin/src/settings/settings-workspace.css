@@ -205,3 +205,15 @@
   border-top: 1px solid var(--farmstand-border);
   font-size: 15px;
 }
+/* Business profile forms: the panel body's own spacing, inside a form. */
+.business-profile-form {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+.business-profile-form > :is(.field, .phone-field) {
+  margin: 0;
+}
+.business-profile-description {
+  white-space: pre-line;
+}

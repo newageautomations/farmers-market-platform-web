@@ -1,0 +1,38 @@
+/* Coupon codes: the Discounts page's second view. It reuses the
+ * `.product-sales` list and sale form classes; only what differs is here. */
+.discounts-menu {
+  --workspace-menu-columns: 2;
+  max-width: 520px;
+}
+/* Seven columns instead of the sales table's eight. */
+@media (min-width: 768px) {
+  /* Room for a typical code on one line; the discount column shares the rest. */
+  .product-sales.vendor-coupons .farmstand-panel thead th:nth-child(1) {
+    width: 124px;
+  }
+  .product-sales.vendor-coupons .farmstand-panel thead th:nth-child(2) {
+    width: auto;
+  }
+  .product-sales.vendor-coupons .farmstand-panel thead th:nth-child(6) {
+    width: 100px;
+  }
+  .product-sales.vendor-coupons .farmstand-panel thead th:nth-child(7) {
+    width: 140px;
+  }
+}
+.vendor-coupons .farmstand-panel tbody th {
+  overflow-wrap: anywhere;
+}
+.vendor-coupons .farmstand-panel > .empty-state {
+  padding-inline: 22px;
+}
+.coupon-form .sale-kind-grid,
+.coupon-form .reward-details-grid {
+  margin-top: 24px;
+}
+.coupon-form .coupon-code-input {
+  text-transform: uppercase;
+}
+.coupon-form .coupon-form-actions {
+  justify-content: flex-end;
+}

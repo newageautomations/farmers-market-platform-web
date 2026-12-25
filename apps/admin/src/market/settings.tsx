@@ -4,7 +4,7 @@ import {
   type MarketConfigureInput,
   type MarketConfiguration,
 } from '@market/api';
-import { mayMarketCommand } from '@market/admin-core';
+import { mayMarketCommand, settingsHref } from '@market/admin-core';
 import { Card, Alert } from '@market/ui';
 import type { MarketService } from './service';
 import {
@@ -115,7 +115,8 @@ export function configurationInput(
   return {
     marketId: market.id,
     expectedVersion: market.version,
-    name: text(data, 'name'),
+    // The owner renames the market in Settings, Profile. The form sends the name back unchanged.
+    name: market.name,
     timezone,
     venue: text(data, 'venue'),
     city,
@@ -163,6 +164,13 @@ export function MarketSettings({
               {market.name} <StatusBadge>{market.status}</StatusBadge>
             </p>
             <p>
+              The market name is changed in{' '}
+              <RouteLink variant="text" to={settingsHref('MARKET', 'profile')}>
+                Profile
+              </RouteLink>
+              .
+            </p>
+            <p>
               Set the market's contact details, time zone, and preorder defaults
               here. Manage repeating dates on the occurrences page.
             </p>
@@ -195,12 +203,6 @@ export function MarketSettings({
               }
             >
               <div className="form-grid">
-                <TextField
-                  name="name"
-                  label="Market name"
-                  value={market.name}
-                  maxLength={200}
-                />
                 <TimezoneField value={market.timezone} />
                 <TextField
                   name="venue"

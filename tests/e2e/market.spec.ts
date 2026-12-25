@@ -31,7 +31,7 @@ for (const width of [390, 768, 1280]) {
       ).toHaveCount(0);
       await expect(page.locator('main')).toContainText(
         module === 'Settings'
-          ? 'Market name'
+          ? 'Default venue'
           : module === 'Analytics'
             ? 'Purchase count'
             : module === 'Overview'
@@ -61,7 +61,7 @@ test('Market settings and recurrence commands reread and stale refusal stays saf
 }) => {
   await page.goto(fixtureUrl + '/market/settings');
   await page
-    .getByLabel('Market name', { exact: true })
+    .getByLabel('Default venue', { exact: true })
     .fill('Changed synthetic Market');
   await page
     .locator('section')
@@ -73,10 +73,10 @@ test('Market settings and recurrence commands reread and stale refusal stays saf
     })
     .getByRole('button', { name: 'Save', exact: true })
     .click();
-  await expect(page.getByLabel('Market name', { exact: true })).toHaveValue(
+  await expect(page.getByLabel('Default venue', { exact: true })).toHaveValue(
     'Changed synthetic Market',
   );
-  await expect(page.getByLabel('Market name', { exact: true })).toHaveValue(
+  await expect(page.getByLabel('Default venue', { exact: true })).toHaveValue(
     'Changed synthetic Market',
   );
   await page
@@ -342,7 +342,7 @@ test('one browser lifecycle visits every module and switching to Market B clears
     ).toHaveCount(0);
   }
   await page.getByLabel('Market preview').selectOption('2');
-  await expect(page.getByLabel('Market name', { exact: true })).toHaveValue(
+  await expect(page.locator('main')).toContainText(
     'Synthetic Market B',
   );
   for (const module of modules) {

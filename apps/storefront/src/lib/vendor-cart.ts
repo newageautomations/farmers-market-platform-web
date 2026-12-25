@@ -1,4 +1,4 @@
-import type { PublicCart } from '@market/api';
+import { couponCheckoutIssue, type PublicCart } from '@market/api';
 import type { VendorPreorderState } from './vendor-preorder';
 
 export function cartLineIssue(
@@ -29,5 +29,5 @@ export function cartCheckoutIssue(
     return 'Your cart’s pickup market is temporarily unavailable.';
   if (cart.lines.some((line) => cartLineIssue(line, preorder)))
     return 'Review the availability messages beside your items before continuing.';
-  return '';
+  return couponCheckoutIssue(cart.coupons);
 }

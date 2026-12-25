@@ -31,6 +31,24 @@
       "port": 4322
     },
     {
+      "name": "demo-serve",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "demo:market-operations:serve"
+      ],
+      "port": 3000
+    },
+    {
+      "name": "demo-storefront",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "demo:market-operations:storefront"
+      ],
+      "port": 4321
+    },
+    {
       "name": "applications-fixture",
       "runtimeExecutable": "node",
       "runtimeArgs": [

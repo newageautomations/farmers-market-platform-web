@@ -44,11 +44,13 @@ import type { StatusTone } from '@market/ui/presentation';
 import { usePhoneRecords } from '../market/mobile';
 import { useWizardDialogHeight, WizardProgress } from '../WizardProgress';
 import { ReadState, useRead } from './common';
+import { DiscountsMenu } from './DiscountsMenu';
 import { categoryOptions } from './product-taxonomy';
 import { RowActionsMenu } from './RowActionsMenu';
 import type { CatalogProduct, VendorService } from './service';
 import './loyalty-reward-wizard.css';
 import './product-sales.css';
+import './vendor-coupons.css';
 
 const pageSize = 20;
 const states: Record<ProductSaleStatus, [string, StatusTone]> = {
@@ -97,7 +99,7 @@ const stageCopy = [
   ],
 ] as const;
 
-function localDateTime(value: Date, timezone: string) {
+export function localDateTime(value: Date, timezone: string) {
   const formatter = new Intl.DateTimeFormat('en-CA', {
     timeZone: timezone,
     year: 'numeric',
@@ -125,7 +127,7 @@ function localLabel(value: string) {
     : value;
 }
 
-async function saleOptions(service: VendorService) {
+export async function saleOptions(service: VendorService) {
   const items: CatalogProduct[] = [];
   for (;;) {
     const page = await service.catalog('', items.length);
@@ -789,9 +791,10 @@ export function ProductSales({ service }: { service: VendorService }) {
           New discount
         </FarmstandButton>
       </div>
+      <DiscountsMenu view="automatic" />
       <p>
-        Customers see the sale price and receive it automatically. Discount
-        codes and loyalty rewards have their own rules.
+        Customers see the sale price and receive it automatically. Coupon codes
+        and loyalty rewards have their own rules.
       </p>
       <FarmstandPanel>
         <div className="catalog-controls">

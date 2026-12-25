@@ -1,6 +1,7 @@
 import { CartLineAmount } from './StorefrontPrice';
 import type { ReactNode } from 'react';
 import { CheckoutTotals } from './CartTotals';
+import { CheckoutCoupons } from './CouponEntry';
 import { VendorPreorderBanner } from './VendorPreorderBanner';
 import { safeAsset } from '@market/storefront-core/catalog';
 import { CheckoutPickup } from './CheckoutPickup';
@@ -83,7 +84,10 @@ export function CheckoutSummary({
       {unresolved ? (
         <p role="status">Updating order total…</p>
       ) : (
-        <CheckoutTotals view={view} className="checkout-totals" />
+        <>
+          <CheckoutCoupons view={view} />
+          <CheckoutTotals view={view} className="checkout-totals" />
+        </>
       )}
     </div>
   );

@@ -102,7 +102,7 @@ async function loadedSettings(
   service = createFixtureMarketService(marketFixtureContext()),
 ) {
   render(<MarketSettings service={service} />);
-  await screen.findByLabelText('Market name');
+  await screen.findByLabelText('Default venue');
   return service;
 }
 function clock() {
@@ -325,7 +325,7 @@ describe('Market overview, configuration and recurrence', () => {
     const service = createFixtureMarketService(marketFixtureContext()),
       reread = vi.spyOn(service, 'configuration');
     await loadedSettings(service);
-    fireEvent.change(screen.getByLabelText('Market name'), {
+    fireEvent.change(screen.getByLabelText('Default venue'), {
       target: { value: 'Changed synthetic Market' },
     });
     fireEvent.click(
@@ -333,7 +333,7 @@ describe('Market overview, configuration and recurrence', () => {
     );
     await waitFor(() => expect(reread).toHaveBeenCalledTimes(2));
     await waitFor(() =>
-      expect(screen.getByLabelText('Market name')).toHaveValue(
+      expect(screen.getByLabelText('Default venue')).toHaveValue(
         'Changed synthetic Market',
       ),
     );
@@ -409,7 +409,7 @@ describe('Market overview, configuration and recurrence', () => {
     await screen.findByText(
       'Configuration is read only with your current permissions.',
     );
-    expect(screen.queryByLabelText('Market name')).toBeNull();
+    expect(screen.queryByLabelText('Default venue')).toBeNull();
   });
   it('validates offset instants and bounded UTC ranges without browser-time recurrence conversion', () => {
     expect(dateBounds('2026-01-01', '2026-01-31')).toEqual({
@@ -1172,9 +1172,9 @@ describe('Market tenant switching and authority loss', () => {
     const view = render(
       <AdminApp endpoint={endpoint} accountOrigin={accountOrigin} />,
     );
-    await screen.findByLabelText('Market name');
+    await screen.findByLabelText('Default venue');
     revoked = true;
-    fireEvent.submit(screen.getByLabelText('Market name').closest('form')!);
+    fireEvent.submit(screen.getByLabelText('Default venue').closest('form')!);
     await screen.findByRole('heading', { name: 'Your account' });
     expect(
       fetcher.mock.calls.some(([, init]) =>
@@ -1185,7 +1185,7 @@ describe('Market tenant switching and authority loss', () => {
       screen.getByRole('link', { name: 'Open your customer dashboard' }),
     ).toHaveAttribute('href', `${accountOrigin}/account/login`);
     expect(screen.getByRole('button', { name: 'Sign out' })).toBeEnabled();
-    expect(screen.queryByLabelText('Market name')).toBeNull();
+    expect(screen.queryByLabelText('Default venue')).toBeNull();
     expect(document.body).not.toHaveTextContent('Synthetic Market A');
     expect(document.body).not.toHaveTextContent(
       'private database/provider details',
@@ -1197,7 +1197,7 @@ describe('Market tenant switching and authority loss', () => {
     window.history.replaceState(null, '', '/market/settings?channel=1');
     render(<AdminApp endpoint={endpoint} accountOrigin={accountOrigin} />);
     await screen.findByRole('heading', { name: 'Your account' });
-    expect(screen.queryByLabelText('Market name')).toBeNull();
+    expect(screen.queryByLabelText('Default venue')).toBeNull();
     expect(screen.queryByRole('combobox', { name: 'Account mode' })).toBeNull();
     expect(document.body).not.toHaveTextContent('Synthetic Market A');
     expect(

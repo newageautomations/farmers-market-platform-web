@@ -149,7 +149,7 @@ import './assistant.css';
 
 /**
  * The conversation list and the conversation itself, used by the assistant page and the floating
- * panel. Model and tool text is rendered as plain text (never markdown, HTML or links); links come
+ * panel. Model and tool text is rendered as text with light formatting only (never HTML or links); links come
  * only from fixed route tables and server tool projections.
  *
  * New compositions: no existing chat or transcript component exists in @market/ui or the admin
@@ -991,6 +991,9 @@ const toolLabels: Record<string, string> = {
   'vendor.product.createDraft': 'Product draft',
   'vendor.catalog.read': 'Catalog',
   'vendor.inventory.read': 'Inventory',
+  'vendor.currentInventory.read': 'Current stock',
+  'market.vendorFlags.read': 'Vendor flags',
+  'market.vendorFlag.set': 'Vendor flag',
   'vendor.product.update': 'Product change',
   'vendor.variants.save': 'Variants',
   'vendor.inventory.adjust': 'Stock change',

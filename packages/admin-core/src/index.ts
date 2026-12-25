@@ -766,7 +766,10 @@ export function routeAllowed(context: AdminContext, path: string) {
     );
   if (context.scope === 'VENDOR' && canonical === '/vendor/products/new')
     return mayCommand(context, 'ManageOwnCatalog');
-  if (context.scope === 'VENDOR' && canonical === '/vendor/products/sales')
+  if (
+    context.scope === 'VENDOR' &&
+    /^\/vendor\/products\/sales(?:\/coupons)?$/.test(canonical)
+  )
     return (
       hasPermission(context.permissions, 'ReadOwnCatalog') &&
       mayCommand(context, 'ManageOwnCoupon')

@@ -251,7 +251,8 @@ describe('P03 assistant page', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: 'Send' }));
 
-    await screen.findByText(hostile);
+    const bold = await screen.findByText('bold', { selector: 'strong' });
+    expect(bold.closest('p')).toHaveTextContent(hostile.replaceAll('**', ''));
     fireEvent.click(await screen.findByText('0.75 test AI credits available'));
     expect(
       screen.getByRole('list', { name: 'Recent AI credit activity' })
@@ -266,9 +267,9 @@ describe('P03 assistant page', () => {
         effort: 'xhigh',
       },
     });
-    // Model text is literal: no anchor or markdown rendering.
+    // Light formatting only (bold here): HTML and links stay plain text.
     expect(container.querySelector('a[href^="https://evil.test"]')).toBeNull();
-    expect(container.querySelector('strong')).toBeNull();
+    expect(bold.closest('p')!.children).toHaveLength(1);
     // The open conversation is kept in the URL, not browser storage.
     expect(
       new URLSearchParams(window.location.search).get('conversation'),

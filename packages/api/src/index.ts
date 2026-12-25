@@ -7,6 +7,13 @@ export * from './packing';
 export * from './market';
 export * from './storefront';
 export * from './product-sales';
+export * from './vendor-coupons';
+export {
+  couponCheckoutIssue,
+  couponMessage,
+  enteredCouponCodes,
+  type CartCoupon,
+} from './cart-coupons';
 export * from './market-storefront';
 export * from './checkout';
 export * from './customer-dashboard';
@@ -80,6 +87,7 @@ export { createAccountTimezoneApi } from './account-timezone';
 export * from './storefront-appearance';
 
 export * from './vendor-categories';
+export * from './business-profile';
 export * from './business-profile-image';
 
 export * from './product-information';

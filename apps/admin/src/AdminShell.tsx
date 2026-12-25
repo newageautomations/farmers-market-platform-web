@@ -192,6 +192,7 @@ function Shell({
   marketService,
   managementService,
   documentConnection,
+  onBusinessRenamed,
 }: {
   context: AdminContext;
   onLogout: () => void;
@@ -206,6 +207,8 @@ function Shell({
     channelId?: string;
     onAuthorityFailure?: () => void;
   };
+  /** Settings, Profile renamed the current business. */
+  onBusinessRenamed?: (name: string) => void;
 }) {
   const assistantAvailable = useAssistantAvailability(
     baseContext.scope,
@@ -914,6 +917,7 @@ function Shell({
                             market={marketService}
                             management={managementService}
                             connection={documentConnection}
+                            onRenamed={onBusinessRenamed}
                           />
                         </Suspense>
                       ) : managementService &&
