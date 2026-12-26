@@ -987,9 +987,60 @@ interface AssistantCreditAuditRow {
   customerChargeUsdBillionths: string | null;
 }
 
+/** Hosted staging only: one business in the SuperAdmin sandbox AI plan list. */
+export interface AssistantStagingBusiness {
+  kind: 'VENDOR' | 'MARKET';
+  id: string;
+  name: string;
+  slug: string;
+  enabled: boolean;
+  /** The business holds another subscription, so the sandbox plan cannot be switched on. */
+  blocked: boolean;
+  periodEnd: string | null;
+}
+export interface AssistantStagingAccess {
+  available: boolean;
+  monthlyCredits: number;
+  businesses: AssistantStagingBusiness[];
+}
+const stagingBusinessFields = 'kind id name slug enabled blocked periodEnd';
+
 export function createAssistantCreditAdminApi(options: TransportOptions) {
   const execute = transport('admin', options);
   return {
+    assistantStagingAccess: async (search: string) =>
+      (
+        await execute(
+          {
+            api: 'admin',
+            document: document<
+              { platformAssistantStagingAccess: AssistantStagingAccess },
+              { search: string }
+            >(
+              `query PlatformAssistantStagingAccess($search: String) { platformAssistantStagingAccess(search: $search) { available monthlyCredits businesses { ${stagingBusinessFields} } } }`,
+            ),
+          },
+          { search },
+        )
+      ).platformAssistantStagingAccess,
+    setAssistantStagingAccess: async (
+      target: Pick<AssistantStagingBusiness, 'kind' | 'id'>,
+      enabled: boolean,
+    ) =>
+      (
+        await execute(
+          {
+            api: 'admin',
+            document: document<
+              { platformSetAssistantStagingAccess: AssistantStagingBusiness },
+              { kind: string; id: string; enabled: boolean }
+            >(
+              `mutation PlatformSetAssistantStagingAccess($kind: String!, $id: ID!, $enabled: Boolean!) { platformSetAssistantStagingAccess(kind: $kind, id: $id, enabled: $enabled) { ${stagingBusinessFields} } }`,
+            ),
+          },
+          { kind: target.kind, id: target.id, enabled },
+        )
+      ).platformSetAssistantStagingAccess,
     assistantTestRates: async () =>
       (
         await execute(

@@ -64,7 +64,9 @@ export function NavigationIcon({ path }: { path: string }) {
         ? 'billing'
         : ['customers', 'tenants', 'test-accounts'].includes(name)
           ? 'vendors'
-          : name;
+          : name === 'assistant-access'
+            ? 'assistant'
+            : name;
   return (
     <svg
       className="navigation-icon"

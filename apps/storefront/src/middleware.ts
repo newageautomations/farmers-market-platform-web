@@ -179,7 +179,9 @@ const renderRequest = defineMiddleware(async (context, next) => {
       ((/^\/checkout\/?$/.test(context.url.pathname) &&
         context.locals.storefront?.published) ||
         (/^\/auth\/invoice\/?$/.test(context.url.pathname) &&
-          isCentral(context.url))) &&
+          isCentral(context.url)) ||
+        // The market application's saved-card step uses the same Stripe Elements form.
+        /^\/apply\/[^/]+\/?$/.test(context.url.pathname)) &&
       !context.locals.editorPreview &&
       response.ok &&
       response.headers.get('Content-Type')?.includes('text/html')

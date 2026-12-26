@@ -115,7 +115,9 @@ export function stripeInvoiceDocument(path: string) {
     pathname === '/vendor/booths' ||
     pathname === '/vendor/markets' ||
     pathname === '/vendor/applications' ||
-    pathname === '/markets'
+    pathname === '/markets' ||
+    // The saved-card form also opens on one market or one application.
+    /^\/vendor\/(?:markets|applications)\/[^/]+$/.test(pathname ?? '')
   );
 }
 
