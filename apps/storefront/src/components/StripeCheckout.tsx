@@ -188,7 +188,9 @@ export function StripeCheckout({
         } else if (
           !status &&
           cause instanceof AppError &&
-          cause.code === 'ACCOUNT_NOT_READY'
+          ['ACCOUNT_NOT_READY', 'COUPON_NO_LONGER_AVAILABLE'].includes(
+            cause.code ?? '',
+          )
         ) {
           setUncertain(false);
           setError(cause.message);

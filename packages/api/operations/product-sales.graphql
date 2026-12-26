@@ -69,3 +69,54 @@ mutation VendorProductSaleEnd($id: ID!, $revision: Int!, $archive: Boolean!) {
     ...VendorSale
   }
 }
+fragment VendorCoupon on OwnVendorCoupon {
+  id
+  code
+  kind
+  value
+  minimum
+  eligibleVariantIds
+  status
+  version
+  endsAt
+  timezone
+  state
+}
+query VendorCoupons($search: String, $status: String, $skip: Int) {
+  ownVendorCoupons(search: $search, status: $status, skip: $skip) {
+    items {
+      ...VendorCoupon
+    }
+    totalItems
+  }
+}
+mutation VendorCouponCreate($input: OwnVendorCouponInput!) {
+  createOwnVendorCoupon(input: $input) {
+    ...VendorCoupon
+  }
+}
+mutation VendorCouponEdit(
+  $id: ID!
+  $value: Int!
+  $minimum: Int!
+  $status: String!
+  $expectedVersion: Int
+  $eligibleVariantIds: [ID!]
+  $localEnd: String
+  $timezone: String
+  $clearEnd: Boolean
+) {
+  editOwnVendorCoupon(
+    id: $id
+    value: $value
+    minimum: $minimum
+    status: $status
+    expectedVersion: $expectedVersion
+    eligibleVariantIds: $eligibleVariantIds
+    localEnd: $localEnd
+    timezone: $timezone
+    clearEnd: $clearEnd
+  ) {
+    ...VendorCoupon
+  }
+}

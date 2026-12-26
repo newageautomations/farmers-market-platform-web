@@ -3444,6 +3444,7 @@ type Query {
   customerOrderTopology(orderId: ID!): CommerceTopology!
   availableOwnedPickup: [OwnedPickupOption!]!
   customerPaidPurchase(orderId: ID!): CustomerPaidPurchase!
+  cartCoupons: [CartCoupon!]!
   publicProductSalePrices(variantIds: [ID!]!, occurrenceId: ID): [StorefrontSalePrice!]!
   customerMarketDay(input: JSON!): JSON!
   myPurchases(options: PurchasePageOptions): CustomerPurchasePage!
@@ -4493,6 +4494,9 @@ type OwnVendorCoupon {
   eligibleVariantIds: [ID!]!
   status: String!
   version: Int!
+  endsAt: DateTime
+  timezone: String
+  state: String!
 }
 
 input OwnVendorCouponInput {
@@ -4501,6 +4505,18 @@ input OwnVendorCouponInput {
   value: Int!
   minimum: Int
   eligibleVariantIds: [ID!]
+  localEnd: String
+  timezone: String
+}
+
+type CartCoupon {
+  code: String!
+  vendorId: ID!
+  vendorName: String!
+  state: String!
+  minimum: Int!
+  eligibleSubtotal: Int!
+  discount: Int!
 }
 
 type StorefrontSalePrice {

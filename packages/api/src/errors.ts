@@ -56,8 +56,6 @@ const emailAutomationMessages: Record<string, string> = {
     'This segment changed. Reopen it and try again.',
   EMAIL_CAMPAIGN_DRAFT_INVALID:
     'Check the bulk email name, delivery time and recipient selection.',
-  EMAIL_CAMPAIGN_USE_COMPOSER:
-    'Use Bulk to review and confirm a marketing email.',
   EMAIL_CAMPAIGN_CONTENT_INVALID:
     'Enter a meaningful subject and a plain-text message. Check for unsupported formatting or links.',
   EMAIL_CAMPAIGN_SCHEDULE_INVALID:
@@ -188,6 +186,51 @@ export const assistantActionValidationCodes = Object.keys(
   assistantActionMessages,
 );
 
+/** Settings, Profile: refusals of business name and storefront display name changes (UserInputError message is the code). */
+const businessProfileMessages: Record<string, string> = {
+  BUSINESS_NAME_CHANGE_TOO_SOON: "You can't change your business name yet.",
+  BUSINESS_NAME_INVALID:
+    'Enter a business name of 2 to 200 characters, without line breaks or the characters < > @.',
+  BUSINESS_NAME_RESERVED:
+    "That name can't be used. Choose a different business name.",
+  BUSINESS_PROFILE_STALE:
+    'These details changed since you opened them. Reload and try again.',
+  STOREFRONT_DISPLAY_NAME_LOCKED:
+    'Change your business name in Settings › Profile.',
+};
+export const businessProfileValidationCodes = Object.keys(
+  businessProfileMessages,
+);
+
+/** Vendor coupon codes: refusals in the vendor editor and in both carts (UserInputError message is the code). */
+const couponMessages: Record<string, string> = {
+  // One answer for unknown, disabled, ended or not valid at this shop, so guessing reveals nothing.
+  UNSUPPORTED_COUPON: "This code isn't valid here.",
+  INVALID_COUPON_CODE:
+    'Use 4 to 30 letters, numbers, hyphens or underscores. Codes cannot start with LR_.',
+  NO_ELIGIBLE_OWNED_MERCHANDISE:
+    "This code doesn't apply to anything in your cart.",
+  ONE_COUPON_PER_VENDOR:
+    'Only one code or reward per vendor. Remove the current one first.',
+  LOYALTY_CANNOT_STACK_WITH_VENDOR_COUPON:
+    'Only one code or reward per vendor. Remove the coupon code first.',
+  COUPON_ATTEMPTS_LIMITED: 'Too many tries. Wait a few minutes.',
+  COUPON_NO_LONGER_AVAILABLE:
+    'A coupon code in your cart is no longer available. Remove it to continue.',
+  COUPON_CODE_TAKEN: 'That code is already in use. Choose a different code.',
+  COUPON_EDIT_CONFLICT:
+    'This coupon changed since you opened it. Close this window and open it again.',
+  COUPON_VALUE_INVALID:
+    'Enter a whole percentage from 1 to 99 or a positive fixed amount.',
+  COUPON_MINIMUM_INVALID: 'Enter a minimum purchase of $0 or more.',
+  COUPON_MINIMUM_TOO_LOW:
+    'For a fixed amount, the minimum purchase must be at least $1.00 more than the discount.',
+  COUPON_END_DATE_INVALID:
+    'Choose a valid end date, time and time zone. Check whether the time falls during a daylight-saving change.',
+  COUPON_END_DATE_PAST: 'Choose an end date in the future.',
+};
+export const couponValidationCodes = Object.keys(couponMessages);
+
 const catalogMessages: Record<string, string> = {
   ...marketGenerationMessages,
   ...emailAutomationMessages,
@@ -195,6 +238,8 @@ const catalogMessages: Record<string, string> = {
   ...assistantNoteMessages,
   ...assistantModeMessages,
   ...assistantActionMessages,
+  ...businessProfileMessages,
+  ...couponMessages,
   STOREFRONT_ADDRESS_IN_USE:
     'That storefront address is already in use. Choose a different address.',
   STOREFRONT_ADDRESS_INVALID:
@@ -562,6 +607,15 @@ const codes: Record<string, ErrorKind> = {
   ASSISTANT_MODE_UNAVAILABLE: 'validation',
   ASSISTANT_MODE_CONFIRMATION: 'validation',
   ASSISTANT_NO_INVERSE: 'validation',
+  ...Object.fromEntries(
+    businessProfileValidationCodes.map((code) => [code, 'validation']),
+  ),
+  BUSINESS_PROFILE_STALE: 'conflict',
+  ...Object.fromEntries(
+    couponValidationCodes.map((code) => [code, 'validation']),
+  ),
+  COUPON_EDIT_CONFLICT: 'conflict',
+  COUPON_NO_LONGER_AVAILABLE: 'conflict',
   AUTOMATIC_COLLECTION_PREVIEW_CHANGED: 'conflict',
   AUTOMATIC_COLLECTION_CONFIRM_REQUIRED: 'validation',
   // Phase G.4 per-unit collection.

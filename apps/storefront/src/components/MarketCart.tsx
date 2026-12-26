@@ -7,12 +7,14 @@ import { Card } from '@market/ui';
 import { useRef, useState } from 'react';
 import {
   cartMessage,
+  couponCheckoutIssue,
   type MarketCart as Cart,
   type MarketBootstrap,
 } from '@market/api';
 import { occurrenceLabel } from '@market/storefront-core/market';
 import { shopCall } from './shop-client';
 import CheckoutLoyalty from './CheckoutLoyalty';
+import { CouponEntry } from './CouponEntry';
 
 export function MarketCart({
   storefrontId,
@@ -87,6 +89,7 @@ export function MarketCart({
     }
   }
   const editable = cart?.state === 'AddingItems';
+  const couponIssue = editable ? couponCheckoutIssue(cart.coupons) : '';
   return (
     <div className="vendor-cart" aria-busy={pending}>
       {initialPreorder && (
@@ -213,6 +216,16 @@ export function MarketCart({
                 <br />
                 {occurrenceLabel(cart.occurrence, 'compact')}
               </p>
+              <CouponEntry
+                storefrontId={storefrontId}
+                cart={cart}
+                disabled={pending || !editable}
+                onChanged={refreshRewards}
+                onBusyChange={(value) => {
+                  lock.current = value;
+                  setPending(value);
+                }}
+              />
               <CheckoutLoyalty
                 earnedOnly
                 vendors={cart.groups.map((group) => group.vendorId)}
@@ -227,15 +240,26 @@ export function MarketCart({
               <p className="cart-boundary">
                 Adding items does not reserve them.
               </p>
+              {couponIssue && (
+                <p
+                  id="market-cart-blocked"
+                  className="ui-alert ui-alert-warning"
+                >
+                  {couponIssue}
+                </p>
+              )}
               <a
                 className={buttonClassName({
                   variant: 'primary',
                   className: 'button',
                 })}
                 href="/checkout"
-                aria-disabled={pending}
+                aria-disabled={pending || !!couponIssue}
+                aria-describedby={
+                  couponIssue ? 'market-cart-blocked' : undefined
+                }
                 onClick={(event) => {
-                  if (lock.current) event.preventDefault();
+                  if (lock.current || couponIssue) event.preventDefault();
                 }}
               >
                 Continue to checkout

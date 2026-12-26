@@ -83,7 +83,7 @@
   "roadmapId": "farmerlane-ai-assistant-roadmap",
   "schemaVersion": "1.0",
   "edition": "1.1",
-  "lastUpdated": "2026-12-13",
+  "lastUpdated": "2026-12-23",
   "title": "Farmerlane AI Assistant — Implementation Roadmap",
   "canonicalStorage": "Single version-controlled HTML file. Download an updated HTML after each browser editing session and replace/commit the canonical repository file. Browser edits are not auto-saved.",
   "recommendedRepoPath": "farmers-market-platform-web/docs/AI_ASSISTANT_ROADMAP.html",
@@ -332,7 +332,7 @@
       "status": "in-progress",
       "checkedExit": [],
       "checkedManual": [],
-      "notes": "Reconciliation complete for all 172 action rows: 46 implemented and verified, 10 explicitly excluded by product policy, 21 secure human-operated handoff, 54 implemented, awaiting specific owner qa, 22 partially implemented, 0 blocked by a documented prerequisite, 19 deferred by owner decision, 0 not implemented. P13-1 (vendor email segments and mailing address) was reported passed by the owner on 2026-12-04, P13-2 (market workspace email parity) on 2026-12-05, P13-3 (market layout management parity, owner decision D32) on 2026-12-05 and P13-4 (vendor QuickBooks read and payment-account readiness) on 2026-12-09. Owner decision D33 (2026-12-05) defers every POS-specific Assistant capability: the seven POS rows are deferred and the five vendor.pos.* tools are unavailable in every environment. P13-5 (2026-12-09) brought the team tools to market workspaces and added invitation resend and cancel behind the native delivery fence; owner QA pending. Nine product-policy exclusions require owner review. P09 is no longer deferred: P09-0 and P09-A were built on 2026-12-13 and await owner QA (see the P09 phase row); the counts above are the 2026-12-05 reconciliation snapshot and were not recomputed. P12 release gates remain open and full parity is not claimed.",
+      "notes": "Reconciliation complete for all 172 action rows: 46 implemented and verified, 10 explicitly excluded by product policy, 21 secure human-operated handoff, 54 implemented, awaiting specific owner qa, 22 partially implemented, 0 blocked by a documented prerequisite, 19 deferred by owner decision, 0 not implemented. P13-1 (vendor email segments and mailing address) was reported passed by the owner on 2026-12-04, P13-2 (market workspace email parity) on 2026-12-05, P13-3 (market layout management parity, owner decision D32) on 2026-12-05 and P13-4 (vendor QuickBooks read and payment-account readiness) on 2026-12-09. Owner decision D33 (2026-12-05) defers every POS-specific Assistant capability: the seven POS rows are deferred and the five vendor.pos.* tools are unavailable in every environment. P13-5 (2026-12-09) brought the team tools to market workspaces and added invitation resend and cancel behind the native delivery fence; owner QA pending. The nine product-policy exclusions that required owner review were decided by the owner on 2026-12-23 (D42 to D47). P09 is no longer deferred: P09-0 and P09-A were built on 2026-12-13 and await owner QA (see the P09 phase row); the counts above are the 2026-12-05 reconciliation snapshot and were not recomputed. P12 release gates remain open and full parity is not claimed.",
       "evidence": "Backend: npm run test:assistant-p13 (P13-1 and P13-2), npm run test:assistant-p13-layout (P13-3), npm run test:assistant-p13-integrations (P13-4, five disposable-database sections), npm run test:assistant-p13-team (P13-5, eight disposable-database sections including delivery-fence races), test:assistant-p07, test:assistant-p08, test:assistant-p10, test:assistant-runtime, test:assistant-security, npm run test:assistant-register, tsc --noEmit, npm run build. Per-row outcomes, evidence and gaps are in the action register and p13Reconciliation (batch, batch2, batch3, batch4, batch5). See P13 in the cumulative record."
     }
   },
@@ -344,7 +344,7 @@
       "actor": "Vendor",
       "targetPhase": "P07",
       "status": "not-mapped",
-      "notes": "Category parent. 8 action rows prefixed \"vendor-identity.\" (read 2, draft 3, consequential 3); 2 unresolved. Not fully mapped: business-profile-edit, configure-storefront-api.",
+      "notes": "Category parent. 8 action rows prefixed \"vendor-identity.\" (read 2, draft 3, consequential 3); 2 unresolved. Not fully mapped: business-profile-edit, configure-storefront-api. Both are excluded by owner decision (D46, D44; 2026-12-23).",
       "entry": "category"
     },
     {
@@ -362,7 +362,7 @@
       "actor": "Vendor",
       "targetPhase": "P07",
       "status": "not-mapped",
-      "notes": "Category parent. 15 action rows prefixed \"vendor-products.\" (read 2, draft 5, consequential 8); 1 unresolved. Not fully mapped: coupons-api.",
+      "notes": "Category parent. 15 action rows prefixed \"vendor-products.\" (read 2, draft 5, consequential 8); 1 unresolved. Not fully mapped: coupons-api. A native coupon flow is approved; Assistant tools are undecided (D47, 2026-12-23).",
       "entry": "category"
     },
     {
@@ -407,7 +407,7 @@
       "actor": "Vendor",
       "targetPhase": "P07",
       "status": "not-mapped",
-      "notes": "Category parent. 7 action rows prefixed \"vendor-reporting.\" (read 4, draft 2, consequential 1); 1 unresolved. Not fully mapped: analytics-unexposed.",
+      "notes": "Category parent. 8 action rows prefixed \"vendor-reporting.\" (read 4, draft 3, consequential 1); 1 unresolved. Not fully mapped: analytics-unexposed, excluded by owner decision (D45, 2026-12-23). current-inventory is approved and in implementation.",
       "entry": "category"
     },
     {
@@ -425,7 +425,7 @@
       "actor": "Manager",
       "targetPhase": "P08",
       "status": "not-mapped",
-      "notes": "Category parent. 5 action rows prefixed \"manager-markets.\" (read 1, draft 0, consequential 4); 2 unresolved. Not fully mapped: market-create, market-storefront-config.",
+      "notes": "Category parent. 5 action rows prefixed \"manager-markets.\" (read 1, draft 0, consequential 4); 2 unresolved. Not fully mapped: market-create, market-storefront-config. The second is excluded by owner decision (D44, 2026-12-23).",
       "entry": "category"
     },
     {
@@ -461,7 +461,7 @@
       "actor": "Manager",
       "targetPhase": "P08",
       "status": "mapped",
-      "notes": "Category parent. 8 action rows prefixed \"manager-vendors.\" (read 1, draft 1, consequential 6); 0 unresolved. All rows traced to route, operation and gate (static; no runtime verification).",
+      "notes": "Category parent. 9 action rows prefixed \"manager-vendors.\" (read 1, draft 2, consequential 6); 0 unresolved. All rows traced to route, operation and gate (static; no runtime verification). vendor-flags was added 2026-12-23 (D48), in implementation.",
       "entry": "category"
     },
     {
@@ -515,7 +515,7 @@
       "actor": "Shared",
       "targetPhase": "P07",
       "status": "not-mapped",
-      "notes": "Category parent. 20 action rows prefixed \"shared-account.\" (read 3, draft 2, consequential 15); 1 unresolved. Not fully mapped: campaign-legacy.",
+      "notes": "Category parent. 21 action rows prefixed \"shared-account.\" (read 3, draft 2, consequential 16); 1 unresolved. Not fully mapped: campaign-legacy, whose commands were removed by owner decision (D43, 2026-12-23).",
       "entry": "category"
     },
     {
@@ -524,7 +524,7 @@
       "actor": "Shared",
       "targetPhase": "P08",
       "status": "not-mapped",
-      "notes": "Category parent. 4 action rows prefixed \"shared-analytics.\" (read 4, draft 0, consequential 0); 1 unresolved. Not fully mapped: market-analytics-unexposed.",
+      "notes": "Category parent. 4 action rows prefixed \"shared-analytics.\" (read 4, draft 0, consequential 0); 1 unresolved. Not fully mapped: market-analytics-unexposed, excluded by owner decision (D45, 2026-12-23).",
       "entry": "category"
     },
     {
@@ -631,8 +631,33 @@
       "areaId": "vendor-identity",
       "entry": "action",
       "route": "/vendor/settings/profile",
+      "operations": [
+        {
+          "name": "ownBusinessProfile",
+          "kind": "Query",
+          "api": "admin",
+          "gate": "authenticated",
+          "owner": "BusinessProfileResolver plugins/platform-identity/business-profile.ts",
+          "clientRefs": []
+        },
+        {
+          "name": "renameOwnBusiness",
+          "kind": "Mutation",
+          "api": "admin",
+          "gate": "authenticated",
+          "owner": "BusinessProfileResolver plugins/platform-identity/business-profile.ts",
+          "clientRefs": []
+        },
+        {
+          "name": "saveOwnBusinessDetails",
+          "kind": "Mutation",
+          "api": "admin",
+          "gate": "authenticated",
+          "owner": "BusinessProfileResolver plugins/platform-identity/business-profile.ts",
+          "clientRefs": []
+        }
+      ],
       "detail": "No vendor-side mutation identified: the Settings profile tab exposes the profile image only (settings/ProfileImageSettings.tsx). Starting points: apps/admin/src/settings/SettingsWorkspace.tsx, the ownVendorIdentity projection, protected provisioning (platformProvisionVendor, SuperAdmin). Market names/timezone/venue are editable through configureOwnMarket.",
-      "operations": [],
       "effect": "draft-edit",
       "confirmation": "preview-confirm",
       "integrationClass": "unmapped",
@@ -644,19 +669,19 @@
       "p13Outcome": "Explicitly excluded by product policy",
       "p13Engineering": "None (no Assistant contract).",
       "p13OwnerQA": "None recorded.",
-      "p13Note": "Profile Settings exposes the image. No confirmed manual edit mutation for business name, description or contact details was found. Requires owner review: no owner decision records this exclusion.",
+      "p13Note": "Profile Settings exposes the image. No confirmed manual edit mutation for business name, description or contact details was found. Owner decision D46 (2026-12-23): excluded for the Assistant. Separately, the owner approved native Settings editing of business name, description and contact details for vendors and markets, with the business name changeable once every 30 days. That is a native feature, planned separately, not an Assistant capability.",
       "p13Gap": {
         "priority": "D",
-        "missing": "No manual UI workflow exists for this API-only or absent operation.",
-        "cause": "Excluded under existing scope without a recorded owner acceptance.",
+        "missing": "None: accepted exclusion.",
+        "cause": "Owner decision D46 (2026-12-23): excluded for the Assistant. Separately, the owner approved native Settings editing of business name, description and contact details for vendors and markets, with the business name changeable once every 30 days. That is a native feature, planned separately, not an Assistant capability.",
         "nativeService": "-",
         "risk": "-",
-        "prerequisite": "Owner acceptance as a listed exception.",
+        "prerequisite": "None: accepted.",
         "complexity": "n/a",
-        "batch": "Owner acceptance",
-        "ownerInput": true
-      },
-      "p13OwnerReview": "Requires owner review: excluded without a recorded owner decision."
+        "batch": "Accepted exclusion by owner decision D46",
+        "ownerInput": false,
+        "decision": "D46"
+      }
     },
     {
       "id": "vendor-identity.profile-image-read",
@@ -880,19 +905,19 @@
       "p13Outcome": "Explicitly excluded by product policy",
       "p13Engineering": "None (no Assistant contract).",
       "p13OwnerQA": "None recorded.",
-      "p13Note": "Raw configuration is API-only. The supported storefront address flow is available through the existing tool. Requires owner review: no owner decision records this exclusion.",
+      "p13Note": "Raw configuration is API-only. The supported storefront address flow is available through the existing tool. Owner decision D44 (2026-12-23): excluded. The raw storefront record command gets no Assistant tool; the supported storefront address flow keeps its tool.",
       "p13Gap": {
         "priority": "D",
-        "missing": "No manual UI workflow exists for this API-only or absent operation.",
-        "cause": "Excluded under existing scope without a recorded owner acceptance.",
+        "missing": "None: accepted exclusion.",
+        "cause": "Owner decision D44 (2026-12-23): excluded. The raw storefront record command gets no Assistant tool; the supported storefront address flow keeps its tool.",
         "nativeService": "-",
         "risk": "-",
-        "prerequisite": "Owner acceptance as a listed exception.",
+        "prerequisite": "None: accepted.",
         "complexity": "n/a",
-        "batch": "Owner acceptance",
-        "ownerInput": true
-      },
-      "p13OwnerReview": "Requires owner review: excluded without a recorded owner decision."
+        "batch": "Accepted exclusion by owner decision D44",
+        "ownerInput": false,
+        "decision": "D44"
+      }
     },
     {
       "id": "vendor-identity.revoke-membership-api",
@@ -926,19 +951,19 @@
       "p13Outcome": "Explicitly excluded by product policy",
       "p13Engineering": "None (no Assistant contract).",
       "p13OwnerQA": "None recorded.",
-      "p13Note": "Raw membership revocation is API-only. Employee access changes use the manual Team service. Requires owner review: no owner decision records this exclusion.",
+      "p13Note": "Raw membership revocation is API-only. Employee access changes use the manual Team service. Owner decision D44 (2026-12-23): excluded. The Team revoke tool already covers it.",
       "p13Gap": {
         "priority": "D",
-        "missing": "No manual UI workflow exists for this API-only or absent operation.",
-        "cause": "Excluded under existing scope without a recorded owner acceptance.",
+        "missing": "None: accepted exclusion.",
+        "cause": "Owner decision D44 (2026-12-23): excluded. The Team revoke tool already covers it.",
         "nativeService": "-",
         "risk": "-",
-        "prerequisite": "Owner acceptance as a listed exception.",
+        "prerequisite": "None: accepted.",
         "complexity": "n/a",
-        "batch": "Owner acceptance",
-        "ownerInput": true
-      },
-      "p13OwnerReview": "Requires owner review: excluded without a recorded owner decision."
+        "batch": "Accepted exclusion by owner decision D44",
+        "ownerInput": false,
+        "decision": "D44"
+      }
     },
     {
       "id": "vendor-settings.tax-read",
@@ -1307,8 +1332,8 @@
           ]
         },
         {
-          "name": "beginOwnStripeConnect",
-          "kind": "Mutation",
+          "name": "ownStripeShareOptions",
+          "kind": "Query",
           "api": "admin",
           "gate": "manageOwnPaymentAccount",
           "owner": "PaymentsAdminResolver plugins/payments/api.ts",
@@ -1317,12 +1342,14 @@
           ]
         },
         {
-          "name": "completeOwnStripeConnect",
+          "name": "shareOwnStripeAccount",
           "kind": "Mutation",
           "api": "admin",
           "gate": "manageOwnPaymentAccount",
           "owner": "PaymentsAdminResolver plugins/payments/api.ts",
-          "clientRefs": []
+          "clientRefs": [
+            "apps/admin/src/management/payments.tsx"
+          ]
         }
       ],
       "effect": "consequential",
@@ -1336,7 +1363,7 @@
       "p13Outcome": "Secure human-operated handoff",
       "p13Engineering": "None (no Assistant contract).",
       "p13OwnerQA": "None recorded.",
-      "p13Note": "The owner connects the account through the existing Stripe flow."
+      "p13Note": "The owner connects the account through the existing Stripe flow. Stripe account setup stays native (D41). Register corrected 2026-12-23: beginOwnStripeConnect and completeOwnStripeConnect no longer exist in the backend; ownStripeShareOptions and shareOwnStripeAccount were added."
     },
     {
       "id": "vendor-settings.payment-account-refresh",
@@ -2016,6 +2043,14 @@
       "detail": "ManageOwnCoupon. No client reference found by static search; UI exposure Unknown.",
       "operations": [
         {
+          "name": "ownVendorCoupons",
+          "kind": "Query",
+          "api": "admin",
+          "gate": "manageOwnCoupon",
+          "owner": "FinancialAdminResolver plugins/marketplace-commerce/financial/financial.api.ts",
+          "clientRefs": []
+        },
+        {
           "name": "ownVendorCoupon",
           "kind": "Query",
           "api": "admin",
@@ -2047,23 +2082,22 @@
       "confidence": "Low",
       "p07Outcome": "Explicit exclusion",
       "p07Note": "Legacy coupon methods lack vendor UI exposure. The separately supported product-sales workflow is available.",
-      "aiExecution": "excluded",
-      "p13Outcome": "Explicitly excluded by product policy",
+      "p13Outcome": "Blocked by a documented prerequisite",
       "p13Engineering": "None (no Assistant contract).",
       "p13OwnerQA": "None recorded.",
-      "p13Note": "Legacy coupon methods lack vendor UI exposure. The separately supported product-sales workflow is available. Requires owner review: no owner decision records this exclusion.",
+      "p13Note": "Legacy coupon methods lack vendor UI exposure. The separately supported product-sales workflow is available. Owner decision D47 (2026-12-23): build a native vendor coupon create and edit flow now; it is not part of POS, so D33 does not cover it. Whether the Assistant gets coupon tools is undecided; today the registry lists createOwnVendorCoupon and editOwnVendorCoupon among the operations no tool may name.",
       "p13Gap": {
         "priority": "D",
-        "missing": "No manual UI workflow exists for this API-only or absent operation.",
-        "cause": "Excluded under existing scope without a recorded owner acceptance.",
+        "missing": "A native coupon create and edit flow; Assistant coupon tools are undecided.",
+        "cause": "Owner decision D47 (2026-12-23): build the native flow now. No decision on Assistant tools; the registry lists the coupon mutations among the operations no tool may name.",
         "nativeService": "-",
         "risk": "-",
-        "prerequisite": "Owner acceptance as a listed exception.",
+        "prerequisite": "The native coupon flow, then an owner decision on Assistant tools.",
         "complexity": "n/a",
-        "batch": "Owner acceptance",
-        "ownerInput": true
-      },
-      "p13OwnerReview": "Requires owner review: excluded without a recorded owner decision."
+        "batch": "Native feature, planned separately (D47)",
+        "ownerInput": true,
+        "decision": "D47"
+      }
     },
     {
       "id": "vendor-products.listing-request",
@@ -2816,6 +2850,16 @@
           "kind": "Query",
           "api": "shop",
           "gate": "Authenticated",
+          "owner": "MarketOperationsShopResolver plugins/market-operations/api.ts",
+          "clientRefs": [
+            "packages/api/src/market-operations.ts"
+          ]
+        },
+        {
+          "name": "marketApplicationFinancialQuote",
+          "kind": "Query",
+          "api": "shop",
+          "gate": "Public",
           "owner": "MarketOperationsShopResolver plugins/market-operations/api.ts",
           "clientRefs": [
             "packages/api/src/market-operations.ts"
@@ -4613,7 +4657,7 @@
     },
     {
       "id": "vendor-reporting.analytics-unexposed",
-      "name": "Communication analytics and current inventory analytics (API only)",
+      "name": "Communication analytics (API only)",
       "actor": "Vendor",
       "targetPhase": "P07",
       "status": "not-mapped",
@@ -4625,14 +4669,6 @@
       "operations": [
         {
           "name": "ownVendorCommunicationAnalytics",
-          "kind": "Query",
-          "api": "admin",
-          "gate": "readOwnVendorAnalytics",
-          "owner": "AnalyticsAdminResolver plugins/analytics/api.ts",
-          "clientRefs": []
-        },
-        {
-          "name": "ownVendorCurrentInventory",
           "kind": "Query",
           "api": "admin",
           "gate": "readOwnVendorAnalytics",
@@ -4651,19 +4687,56 @@
       "p13Outcome": "Explicitly excluded by product policy",
       "p13Engineering": "None (no Assistant contract).",
       "p13OwnerQA": "None recorded.",
-      "p13Note": "Communication analytics and current inventory analytics API routes have no confirmed UI exposure. Requires owner review: no owner decision records this exclusion.",
+      "p13Note": "The communication analytics API route has no confirmed UI exposure. Owner decision D45 (2026-12-23): communication analytics is excluded. Current inventory was split into row vendor-reporting.current-inventory, which the owner approved as an Assistant read.",
       "p13Gap": {
         "priority": "D",
-        "missing": "No manual UI workflow exists for this API-only or absent operation.",
-        "cause": "Excluded under existing scope without a recorded owner acceptance.",
+        "missing": "None: accepted exclusion.",
+        "cause": "Owner decision D45 (2026-12-23): communication analytics is excluded. Current inventory was split into row vendor-reporting.current-inventory, which the owner approved as an Assistant read.",
         "nativeService": "-",
         "risk": "-",
-        "prerequisite": "Owner acceptance as a listed exception.",
+        "prerequisite": "None: accepted.",
         "complexity": "n/a",
-        "batch": "Owner acceptance",
-        "ownerInput": true
-      },
-      "p13OwnerReview": "Requires owner review: excluded without a recorded owner decision."
+        "batch": "Accepted exclusion by owner decision D45",
+        "ownerInput": false,
+        "decision": "D45"
+      }
+    },
+    {
+      "id": "vendor-reporting.current-inventory",
+      "name": "Read current inventory (API only)",
+      "actor": "Vendor",
+      "targetPhase": "P07",
+      "status": "mapped",
+      "notes": "Added 2026-12-23, split from vendor-reporting.analytics-unexposed (D45): approved by the owner as an Assistant read, in implementation. Read-only · confirm: none. Route: (no UI route found). Gate: readOwnVendorAnalytics.",
+      "areaId": "vendor-reporting",
+      "entry": "action",
+      "route": "(no UI route found)",
+      "detail": "Paged read of the vendor's current inventory. No client reference found by static search.",
+      "operations": [
+        {
+          "name": "ownVendorCurrentInventory",
+          "kind": "Query",
+          "api": "admin",
+          "gate": "readOwnVendorAnalytics",
+          "owner": "AnalyticsAdminResolver plugins/analytics/api.ts",
+          "clientRefs": []
+        }
+      ],
+      "effect": "read-only",
+      "confirmation": "none",
+      "integrationClass": "reusable-backend",
+      "aiComplexity": "Low",
+      "confidence": "Medium",
+      "aiExecution": "tool",
+      "toolNames": [
+        "vendor.currentInventory.read"
+      ],
+      "riskClass": "R0",
+      "toolStatus": "adapter-implemented",
+      "p13Outcome": "Implemented, awaiting specific owner QA",
+      "p13Engineering": "Tool vendor.currentInventory.read written 2026-12-23 (R0, needs ReadOwnVendorAnalytics and the analytics plan feature; names and SKU only with ReadOwnCatalog). Suite test:assistant-current-inventory passed 2026-12-24.",
+      "p13OwnerQA": "None recorded.",
+      "p13Note": "Owner decision D45 (2026-12-23): include current inventory in the Assistant as a read. The tool is built and its suite passes; owner QA is pending."
     },
     {
       "id": "vendor-reporting.finance-report",
@@ -5664,19 +5737,19 @@
       "p13Outcome": "Explicitly excluded by product policy",
       "p13Engineering": "None (no Assistant contract).",
       "p13OwnerQA": "None recorded.",
-      "p13Note": "The API-only configuration resolver has no equivalent manager page for the same fields. P09 covers the Website workspace. P08 Market Day controls have a separate row. Requires owner review: no owner decision records this exclusion.",
+      "p13Note": "The API-only configuration resolver has no equivalent manager page for the same fields. P09 covers the Website workspace. P08 Market Day controls have a separate row. Owner decision D44 (2026-12-23): excluded. The raw storefront record command gets no Assistant tool; the supported storefront address flow keeps its tool.",
       "p13Gap": {
         "priority": "D",
-        "missing": "No manual UI workflow exists for this API-only or absent operation.",
-        "cause": "Excluded under existing scope without a recorded owner acceptance.",
+        "missing": "None: accepted exclusion.",
+        "cause": "Owner decision D44 (2026-12-23): excluded. The raw storefront record command gets no Assistant tool; the supported storefront address flow keeps its tool.",
         "nativeService": "-",
         "risk": "-",
-        "prerequisite": "Owner acceptance as a listed exception.",
+        "prerequisite": "None: accepted.",
         "complexity": "n/a",
-        "batch": "Owner acceptance",
-        "ownerInput": true
-      },
-      "p13OwnerReview": "Requires owner review: excluded without a recorded owner decision."
+        "batch": "Accepted exclusion by owner decision D44",
+        "ownerInput": false,
+        "decision": "D44"
+      }
     },
     {
       "id": "manager-schedule.occurrences-read",
@@ -7183,6 +7256,56 @@
       "p13Note": "P13-12 (2026-12-12, D36): market.contactMessages.read v2 returns the sender name, email, phone, subject, order number, form answers and the message (bounded). P13-13 (2026-12-13): v3 also lists each message’s replies and their delivery state; the Assistant replies with approval through account.directEmail.send (shared-account.direct-email). No tool deletes a message; deletion stays native. The contact form carries a required third-party-tools notice checkbox, enforced by the API and stored as notice_version."
     },
     {
+      "id": "manager-vendors.vendor-flags",
+      "name": "Read and set vendor flags, match evidence and history",
+      "actor": "Manager",
+      "targetPhase": "P08",
+      "status": "mapped",
+      "notes": "Added 2026-12-23 (D48): approved by the owner for the Assistant (read, add and edit), in implementation. Draft/edit · confirm: preview then confirm. Route: /market/vendors, /market/application-submissions, attendance. Gate: readApplications (read); manageApplications and readApplications (write).",
+      "areaId": "manager-vendors",
+      "entry": "action",
+      "route": "/market/vendors, /market/application-submissions, attendance",
+      "detail": "The read lists the market's flags, or one vendor's flag with its history and match evidence. The command sets a status (GREEN, RED, BLACK or UNFLAGGED; the page labels RED as orange and BLACK as red) with a reason, required for RED and BLACK, or excludes or restores one piece of match evidence. It checks the expected revision. Flags belong to one market.",
+      "operations": [
+        {
+          "name": "ownMarketVendorFlags",
+          "kind": "Query",
+          "api": "admin",
+          "gate": "readApplications",
+          "owner": "MarketVendorFlagsResolver plugins/market-operations/api.ts",
+          "clientRefs": [
+            "packages/api/src/vendor-flags.ts"
+          ]
+        },
+        {
+          "name": "ownMarketVendorFlagCommand",
+          "kind": "Mutation",
+          "api": "admin",
+          "gate": "manageApplications (the service also requires readApplications)",
+          "owner": "MarketVendorFlagsResolver plugins/market-operations/api.ts",
+          "clientRefs": [
+            "packages/api/src/vendor-flags.ts"
+          ]
+        }
+      ],
+      "effect": "draft-edit",
+      "confirmation": "preview-confirm",
+      "integrationClass": "reusable-backend",
+      "aiComplexity": "Medium",
+      "confidence": "High",
+      "aiExecution": "tool",
+      "toolNames": [
+        "market.vendorFlags.read",
+        "market.vendorFlag.set"
+      ],
+      "riskClass": "R1",
+      "toolStatus": "adapter-implemented",
+      "p13Outcome": "Implemented, awaiting specific owner QA",
+      "p13Engineering": "Tools market.vendorFlags.read (R0) and market.vendorFlag.set (R1, always asks in every permission mode) written 2026-12-23. Suite test:assistant-vendor-flags passed 2026-12-24.",
+      "p13OwnerQA": "None recorded.",
+      "p13Note": "Owner decision D48 (2026-12-23): the Assistant may read, add and edit vendor flags. The tools are built and their suite passes; owner QA is pending. Matched email, phone and name values are withheld from the Assistant (D36). Excluding or restoring a possible match stays on the page. Native UI: apps/admin/src/market/VendorFlags.tsx."
+    },
+    {
       "id": "manager-invoices.invoices-read",
       "name": "Read booth invoices, payments and billing status",
       "actor": "Manager",
@@ -7644,19 +7767,19 @@
       "p13Outcome": "Explicitly excluded by product policy",
       "p13Engineering": "None (no Assistant contract).",
       "p13OwnerQA": "None recorded.",
-      "p13Note": "The market Operations UI and resolver read market orders. Existing order lifecycle and refund actions are vendor-portion gated. A future manager mutation requires an explicit market permission and UI workflow. Requires owner review: no owner decision records this exclusion.",
+      "p13Note": "The market Operations UI and resolver read market orders. Existing order lifecycle and refund actions are vendor-portion gated. Owner decision D42 (2026-12-23): definite no. Refunds stay vendor-only; market managers do not control refunds. Closed, not a gap.",
       "p13Gap": {
         "priority": "D",
-        "missing": "No manual UI workflow exists for this API-only or absent operation.",
-        "cause": "Excluded under existing scope without a recorded owner acceptance.",
+        "missing": "None: closed, not a gap.",
+        "cause": "Owner decision D42 (2026-12-23): definite no. Refunds stay vendor-only; market managers do not control refunds. Closed, not a gap.",
         "nativeService": "-",
         "risk": "-",
-        "prerequisite": "Owner acceptance as a listed exception.",
+        "prerequisite": "None: accepted.",
         "complexity": "n/a",
-        "batch": "Owner acceptance",
-        "ownerInput": true
-      },
-      "p13OwnerReview": "Requires owner review: excluded without a recorded owner decision."
+        "batch": "Closed by owner decision D42",
+        "ownerInput": false,
+        "decision": "D42"
+      }
     },
     {
       "id": "manager-day.market-day",
@@ -9938,7 +10061,7 @@
     },
     {
       "id": "shared-account.campaign-legacy",
-      "name": "Legacy create/cancel communication campaign and counts (API only)",
+      "name": "Legacy create/cancel communication campaign and counts (API only, removed 2026-12-23)",
       "actor": "Shared",
       "targetPhase": "P07",
       "status": "not-mapped",
@@ -9946,33 +10069,8 @@
       "areaId": "shared-account",
       "entry": "action",
       "route": "(no UI route found)",
-      "detail": "No client reference found by static search. Do not tool until UI use is confirmed.",
-      "operations": [
-        {
-          "name": "ownCommunicationCounts",
-          "kind": "Query",
-          "api": "admin",
-          "gate": "readOwnCommunications",
-          "owner": "CommunicationAdminResolver plugins/communications/api.ts",
-          "clientRefs": []
-        },
-        {
-          "name": "createOwnCommunicationCampaign",
-          "kind": "Mutation",
-          "api": "admin",
-          "gate": "manageOwnMarketing",
-          "owner": "CommunicationAdminResolver plugins/communications/api.ts",
-          "clientRefs": []
-        },
-        {
-          "name": "cancelOwnCommunicationCampaign",
-          "kind": "Mutation",
-          "api": "admin",
-          "gate": "manageOwnMarketing",
-          "owner": "CommunicationAdminResolver plugins/communications/api.ts",
-          "clientRefs": []
-        }
-      ],
+      "detail": "Removed from the API by owner decision D43 (2026-12-23). Before that: no client reference found by static search.",
+      "operations": [],
       "effect": "consequential",
       "confirmation": "explicit-approval",
       "integrationClass": "unmapped",
@@ -9984,19 +10082,19 @@
       "p13Outcome": "Explicitly excluded by product policy",
       "p13Engineering": "None (no Assistant contract).",
       "p13OwnerQA": "None recorded.",
-      "p13Note": "Legacy campaign mutations have no confirmed manual route. Composed email campaign tools are available. Requires owner review: no owner decision records this exclusion.",
+      "p13Note": "Legacy campaign mutations have no confirmed manual route. Composed email campaign tools are available. Owner decision D43 (2026-12-23): remove the three legacy backend commands. Removed from the API on 2026-12-23 (ownCommunicationCounts, createOwnCommunicationCampaign, cancelOwnCommunicationCampaign); the row is kept as a record and has no operations.",
       "p13Gap": {
         "priority": "D",
-        "missing": "No manual UI workflow exists for this API-only or absent operation.",
-        "cause": "Excluded under existing scope without a recorded owner acceptance.",
+        "missing": "None: the commands were removed.",
+        "cause": "Owner decision D43 (2026-12-23): remove the three legacy backend commands. Removed from the API on 2026-12-23 (ownCommunicationCounts, createOwnCommunicationCampaign, cancelOwnCommunicationCampaign); the row is kept as a record and has no operations.",
         "nativeService": "-",
         "risk": "-",
-        "prerequisite": "Owner acceptance as a listed exception.",
+        "prerequisite": "None: accepted.",
         "complexity": "n/a",
-        "batch": "Owner acceptance",
-        "ownerInput": true
-      },
-      "p13OwnerReview": "Requires owner review: excluded without a recorded owner decision."
+        "batch": "Removed by owner decision D43",
+        "ownerInput": false,
+        "decision": "D43"
+      }
     },
     {
       "id": "shared-analytics.market-analytics",
@@ -10081,19 +10179,19 @@
       "p13Outcome": "Explicitly excluded by product policy",
       "p13Engineering": "None (no Assistant contract).",
       "p13OwnerQA": "None recorded.",
-      "p13Note": "Market communication analytics has no manager page or native user workflow for the API-only operation. Requires owner review: no owner decision records this exclusion.",
+      "p13Note": "Market communication analytics has no manager page or native user workflow for the API-only operation. Owner decision D45 (2026-12-23): excluded. Communication analytics gets no Assistant tool.",
       "p13Gap": {
         "priority": "D",
-        "missing": "No manual UI workflow exists for this API-only or absent operation.",
-        "cause": "Excluded under existing scope without a recorded owner acceptance.",
+        "missing": "None: accepted exclusion.",
+        "cause": "Owner decision D45 (2026-12-23): excluded. Communication analytics gets no Assistant tool.",
         "nativeService": "-",
         "risk": "-",
-        "prerequisite": "Owner acceptance as a listed exception.",
+        "prerequisite": "None: accepted.",
         "complexity": "n/a",
-        "batch": "Owner acceptance",
-        "ownerInput": true
-      },
-      "p13OwnerReview": "Requires owner review: excluded without a recorded owner decision."
+        "batch": "Accepted exclusion by owner decision D45",
+        "ownerInput": false,
+        "decision": "D45"
+      }
     },
     {
       "id": "shared-analytics.finance-exports",
@@ -11409,7 +11507,42 @@
     {
       "id": "D41",
       "status": "fixed",
-      "statement": "Owner decision 2026-12-11 on handoffs. Stay with the person on the native page: QuickBooks connect, mapping and sync; Stripe connected-account setup; billing and payment configuration; time zone and palette preferences; unified search. To be built: finance CSV export download; rental image upload, with every upload sanitized and defended against prompt injection; dashboard layout for vendor and market manager; Market Day preparation and recap checklists. The nine exclusions labelled Requires owner review stay undecided: the owner deferred them because they need work outside the Assistant first."
+      "statement": "Owner decision 2026-12-11 on handoffs. Stay with the person on the native page: QuickBooks connect, mapping and sync; Stripe connected-account setup; billing and payment configuration; time zone and palette preferences; unified search. To be built: finance CSV export download; rental image upload, with every upload sanitized and defended against prompt injection; dashboard layout for vendor and market manager; Market Day preparation and recap checklists. The nine exclusions labelled Requires owner review stay undecided: the owner deferred them because they need work outside the Assistant first. Update 2026-12-23: the owner decided all nine; see D42 to D47."
+    },
+    {
+      "id": "D42",
+      "status": "fixed",
+      "statement": "Owner decision 2026-12-23 (manager-orders.orders-adjust): definite no. Refunds stay vendor-only; market managers do not control refunds. Market-level refunds or adjustments of customer orders are closed, not a gap."
+    },
+    {
+      "id": "D43",
+      "status": "fixed",
+      "statement": "Owner decision 2026-12-23 (shared-account.campaign-legacy): remove the three legacy backend commands ownCommunicationCounts, createOwnCommunicationCampaign and cancelOwnCommunicationCampaign. The composed email campaign tools are unchanged."
+    },
+    {
+      "id": "D44",
+      "status": "fixed",
+      "statement": "Owner decision 2026-12-23: raw API-only commands are excluded from the Assistant where a supported tool exists. manager-markets.market-storefront-config and vendor-identity.configure-storefront-api (raw storefront records): the supported storefront address flow keeps its tool. vendor-identity.revoke-membership-api: the Team revoke tool already covers it."
+    },
+    {
+      "id": "D45",
+      "status": "fixed",
+      "statement": "Owner decision 2026-12-23 on unexposed analytics: communication analytics (ownMarketCommunicationAnalytics, ownVendorCommunicationAnalytics) is excluded from the Assistant. Current inventory (ownVendorCurrentInventory, row vendor-reporting.current-inventory) is approved as an Assistant read."
+    },
+    {
+      "id": "D46",
+      "status": "fixed",
+      "statement": "Owner decision 2026-12-23 (vendor-identity.business-profile-edit): editing the business profile is excluded for the Assistant. Separately, build native Settings editing of business name, description and contact details for vendors and markets; the business name can be changed once every 30 days. This is a native feature, planned separately, not an Assistant capability."
+    },
+    {
+      "id": "D47",
+      "status": "fixed",
+      "statement": "Owner decision 2026-12-23 (vendor-products.coupons-api): build a native vendor coupon create and edit flow now. It is not part of POS, so D33 does not cover it. Whether the Assistant gets coupon tools is undecided; until then no tool may name the coupon mutations."
+    },
+    {
+      "id": "D48",
+      "status": "fixed",
+      "statement": "Owner decision 2026-12-23 (manager-vendors.vendor-flags): the Assistant may read, add and edit vendor flags, under the native permissions."
     }
   ],
   "risks": [
@@ -12449,6 +12582,18 @@
     {
       "date": "2026-12-14",
       "change": "P09-0 and P09-A passed owner QA and were merged (API PR 19, web PR 20); vendor-stores.website-read, vendor-stores.website-save and manager-stores.website-read are now implemented and verified. P09-C (theme-specific content for Modern Farmhouse Premium and Editorial Market) was built with pictures folded in from P09-B by owner decision (web docs/AI_ASSISTANT_P09C_THEME_CONTENT_PLAN.md, section 10.10) and passed owner QA on 2026-12-14, including every retest. New mutations attachAssistantWebsiteImage and uploadAssistantImage; uploadAssistantRentalImage and assistantRentalImage removed. Request cap 328,000 B. No migration."
+    },
+    {
+      "date": "2026-12-23",
+      "change": "Owner decisions D42 to D48 recorded. The nine exclusions that required owner review are decided: market-level refunds closed (D42); three legacy campaign commands removed from the API and from row shared-account.campaign-legacy (D43); raw storefront and membership commands excluded (D44); communication analytics excluded and current inventory approved as a read, split into new row vendor-reporting.current-inventory (D45); business profile editing excluded for the Assistant, with a native Settings feature approved (D46); a native vendor coupon flow approved, Assistant coupon tools undecided (D47). New row manager-vendors.vendor-flags: the Assistant may read, add and edit vendor flags (D48). The current-inventory and vendor-flags tools are in implementation."
+    },
+    {
+      "date": "2026-12-23",
+      "change": "Register mismatches fixed: beginOwnStripeConnect and completeOwnStripeConnect removed, ownStripeShareOptions and shareOwnStripeAccount added (vendor-settings.payment-account-connect, still a human-operated handoff); marketApplicationFinancialQuote added (vendor-apps.application-public-submit); ownMarketVendorFlags and ownMarketVendorFlagCommand added (manager-vendors.vendor-flags). Counts corrected in the manager-vendors, vendor-reporting and shared-account category notes."
+    },
+    {
+      "date": "2026-12-23",
+      "change": "The owner confirmed that the three fixes of 2026-12-22 passed manual QA: the follow-up turn after a card decision, Sunday schedules, and yourContact in vendor.application.formRead. The standing business context migration 1803800000000-AssistantBusinessNote is applied to vendure_demo_market_ops (checked 2026-12-23: no pending migrations); its owner QA is still pending."
     }
   ],
   "implementationLogPath": "farmers-market-platform-web/docs/AI_ASSISTANT_IMPLEMENTATION.md",
@@ -12574,6 +12719,7 @@
         "platformIntegrationReadiness(a)",
         "platformBillingCatalog(a)",
         "platformProvisionVendor(a)",
+        "platformRenameBusiness(a)",
         "platformProvisionMarket(a)",
         "provisionVendorIdentity(a)",
         "setVendorMembership(a)",
@@ -12605,6 +12751,7 @@
         "beginLocalCheckout(s)",
         "finalizeLocalCheckout(s)",
         "releaseLocalCheckout(s)",
+        "cartCoupons(s)",
         "customerOrderTopology(s)",
         "availableOwnedPickup(s)",
         "customerDashboard(s)",
@@ -12656,24 +12803,20 @@
     },
     "operationsWithoutClientReference": [
       "beginSubscriptionCheckout",
-      "cancelOwnCommunicationCampaign",
       "cancelSubscription",
       "completeOwnPosAuthorization",
-      "completeOwnStripeConnect",
       "configureOwnMarketStorefront",
       "configureOwnPosPolicies",
       "configureOwnVendorStorefront",
       "confirmOwnPosMapping",
       "connectOwnPosPartner",
       "createBillingPortalSession",
-      "createOwnCommunicationCampaign",
       "createOwnVendorCoupon",
       "disconnectOwnPaymentAccount",
       "editOwnVendorCoupon",
       "importOwnPosCatalog",
       "importOwnPosCatalogItem",
       "marketOfferingDomainTimeEligible",
-      "ownCommunicationCounts",
       "ownMarketCommunicationAnalytics",
       "ownMarketMembership",
       "ownMarketMembershipListings",
@@ -13147,6 +13290,7 @@
       "P09 storefront editing (D40, its own phase): P09-0 (refusal with a Websites link outside the editor) and P09-A (website editor drawer; read, readPage and propose for vendor and market) implemented 2026-12-13, owner QA passed 2026-12-14, merged (API PR 19, web PR 20).",
       "P09-C theme-specific content (Modern Farmhouse Premium and Editorial Market settings) with pictures: built 2026-12-14, owner QA passed 2026-12-14 including every retest, opened as paired PRs to main. P09-B images were folded into P09-C by owner decision.",
       "Owner acceptance (D): explicit exclusions, borderline handoffs, vendor-authority limits, the P09-B image rows (vendor image upload, market media) and the legacy appearance row, which awaits an owner decision. Website create, rename, delete, publish and the editor preview are native by decision (D40).",
+      "After the owner decisions of 2026-12-23 (D42 to D48): in implementation, a current-inventory read (vendor-reporting.current-inventory) and vendor flag tools (manager-vendors.vendor-flags). Native features to plan separately: business profile editing in Settings (D46) and a vendor coupon create and edit flow (D47).",
       "Assistant permission slider (owner request 2026-12-14, not planned in detail; needs its own plan and owner decisions): a per-account setting for how much permission the Assistant has, mapped to the existing risk levels (R0 to R4). The lowest setting is today's behaviour with every approval gate; the highest lets the Assistant act, payments included, without asking for confirmation. Owner's words: \"I'd like to implement a slider for how much permission the assistant has. It should reflect our risk levels. You can give the assistant full permissions and it can implement payments without asking you for confirmation. Lower the risk to the lowest level, and everything is how it is right now with all the approval gates.\" Open decisions: who may change the setting, per person or per business, limits on amounts, audit, and what stays gated at every level. Not designed or built."
     ],
     "releaseRestrictions": "P09 storefront editing is no longer deferred: P09-0 and P09-A are merged and P09-C (with P09-B images folded in) passed owner QA on 2026-12-14; publishing stays a native human step. P12 release gates remain open. No production AI billing, live provider deployment or external pilot. POS AI capabilities are deferred by owner decision D33. Full parity is not claimed.",

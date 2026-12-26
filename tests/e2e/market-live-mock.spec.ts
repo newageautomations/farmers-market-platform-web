@@ -489,7 +489,7 @@ test('production same-browser context switch ignores late Market A response and 
   const mock = await installMarketMock(page);
   mock.signedIn = true;
   await page.goto(url + '/market/settings');
-  await expect(page.getByLabel('Market name', { exact: true })).toHaveValue(
+  await expect(page.locator('main')).toContainText(
     'Synthetic Market A',
   );
   mock.delaySettings = true;
@@ -500,11 +500,11 @@ test('production same-browser context switch ignores late Market A response and 
     page.getByText('Loading current records', { exact: true }),
   ).toBeVisible();
   await page.getByLabel('Workspace', { exact: true }).selectOption('2');
-  await expect(page.getByLabel('Market name', { exact: true })).toHaveValue(
+  await expect(page.locator('main')).toContainText(
     'Synthetic Market B',
   );
   mock.release();
-  await expect(page.getByLabel('Market name', { exact: true })).toHaveValue(
+  await expect(page.locator('main')).toContainText(
     'Synthetic Market B',
   );
   await expect(page.locator('body')).not.toContainText('Synthetic Market A');

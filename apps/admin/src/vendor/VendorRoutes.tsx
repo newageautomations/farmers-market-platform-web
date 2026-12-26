@@ -23,6 +23,7 @@ import type { VendorService } from './service';
 import { Products } from './catalog';
 import { CatalogWorkspace } from './CatalogWorkspace';
 import { ProductSales } from './ProductSales';
+import { VendorCoupons } from './VendorCoupons';
 import { Orders } from './orders';
 import { VendorPickup } from './pickup';
 import { Customers } from './customers';
@@ -156,7 +157,11 @@ export function VendorRoutes({
       </RouteLink>
     );
   if (module === 'products' && id === 'sales')
-    return <ProductSales key={service.vendorId} service={service} />;
+    return child === 'coupons' ? (
+      <VendorCoupons key={service.vendorId} service={service} />
+    ) : (
+      <ProductSales key={service.vendorId} service={service} />
+    );
   if (module === 'products')
     return (
       <Products

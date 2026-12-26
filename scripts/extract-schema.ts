@@ -244,6 +244,10 @@ for (const api of ['shop', 'admin'] as const) {
       extract('src/plugins/market-operations/packing.api.ts', 'packingSchema'),
       extract('src/plugins/platform-identity/api.ts', 'identityAdminSchema'),
       extract(
+        'src/plugins/platform-identity/business-profile.ts',
+        'businessProfileSchema',
+      ),
+      extract(
         'src/plugins/marketplace-commerce/vendor-categories.ts',
         'vendorCategorySchema',
       ),

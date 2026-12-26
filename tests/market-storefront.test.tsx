@@ -3,6 +3,8 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
 import {
   createMarketStorefrontApi,
+  createStorefrontApi,
+  type CartCoupon,
   type MarketCart,
   cartMessage,
 } from '@market/api';
@@ -174,6 +176,167 @@ describe('Market public contract boundaries', () => {
       );
   });
 });
+const coupon: CartCoupon = {
+  code: 'A',
+  vendorId: '10',
+  vendorName: 'Vendor A',
+  state: 'APPLIED',
+  minimum: 0,
+  eligibleSubtotal: 1000,
+  discount: 200,
+};
+describe('Cart coupons in both storefront clients', () => {
+  const order = {
+    __typename: 'Order',
+    id: '5',
+    couponCodes: ['A'],
+    lines: [],
+  };
+  const clients = [
+    {
+      kind: 'MARKET',
+      create: (fetcher: typeof fetch) =>
+        createMarketStorefrontApi({
+          endpoint: 'http://127.0.0.1/shop-api',
+          channelToken: 'approved-a',
+          marketId: '1',
+          fetch: fetcher,
+        }),
+    },
+    {
+      kind: 'VENDOR',
+      create: (fetcher: typeof fetch) =>
+        createStorefrontApi({
+          endpoint: 'http://127.0.0.1/shop-api',
+          channelToken: 'vendor-a',
+          vendorId: '10',
+          fetch: fetcher,
+        }),
+    },
+  ];
+  /** Answers the Shop operations a coupon command needs. */
+  const shop = (codes: string[], answers: Record<string, () => unknown> = {}) =>
+    vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+      const { query } = JSON.parse(String(init?.body)) as { query: string };
+      const name = /(?:query|mutation) (\w+)/.exec(query)![1]!;
+      if (answers[name]) return answers[name]() as Response;
+      return wire({
+        me: null,
+        applyCouponCode: order,
+        removeCouponCode: { id: '5' },
+        activeOrder: { ...order, couponCodes: codes },
+        marketActiveCart: { ...cart, couponCodes: codes },
+        cartCoupons: [coupon],
+      });
+    });
+  const names = (fetcher: ReturnType<typeof shop>) =>
+    fetcher.mock.calls.map(
+      ([, init]) =>
+        /(?:query|mutation) (\w+)/.exec(
+          (JSON.parse(String(init?.body)) as { query: string }).query,
+        )![1],
+    );
+  it.each(clients)(
+    'applies a code and reads its state after the $kind cart',
+    async ({ create }) => {
+      const fetcher = shop(['A']);
+      const result = await create(fetcher).applyCoupon('A');
+      expect(result?.coupons).toEqual([coupon]);
+      expect(names(fetcher)[0]).toBe('MarketApplyCoupon');
+      expect(names(fetcher).at(-1)).toBe('CartCoupons');
+    },
+  );
+  it.each(clients)(
+    'skips the coupon read for a $kind cart without entered codes',
+    async ({ create }) => {
+      const fetcher = shop(['LR_reward']);
+      const result = await create(fetcher).removeCoupon('A');
+      expect(result?.couponCodes).toEqual(['LR_reward']);
+      expect(names(fetcher)).not.toContain('CartCoupons');
+    },
+  );
+  it.each(clients)(
+    'still returns the $kind cart when coupon details fail',
+    async ({ create }) => {
+      const fetcher = shop(['A'], {
+        CartCoupons: () =>
+          new Response(JSON.stringify({ errors: [{ message: 'FAILED' }] })),
+      });
+      const { cart: current } = await create(fetcher).bootstrap();
+      expect(current).toMatchObject({ couponCodes: ['A'], coupons: null });
+    },
+  );
+  it.each(clients)(
+    'gives one $kind answer for every code that is not valid',
+    async ({ create }) => {
+      for (const errorCode of [
+        'COUPON_CODE_INVALID_ERROR',
+        'COUPON_CODE_EXPIRED_ERROR',
+        'COUPON_CODE_LIMIT_ERROR',
+      ])
+        await expect(
+          create(
+            shop([], {
+              MarketApplyCoupon: () =>
+                wire({
+                  applyCouponCode: {
+                    __typename: 'CouponCodeInvalidError',
+                    errorCode,
+                  },
+                }),
+            }),
+          ).applyCoupon('A'),
+        ).rejects.toMatchObject({
+          kind: 'validation',
+          code: 'UNSUPPORTED_COUPON',
+        });
+    },
+  );
+  it.each(['MARKET', 'VENDOR'])(
+    'serves coupon commands for a %s storefront through /api/shop',
+    async (kind) => {
+      const origin = 'https://shop.localhost';
+      const url = new URL('/api/shop', origin);
+      const fetcher = shop(['A']);
+      vi.spyOn(globalThis, 'fetch').mockImplementation(fetcher);
+      const post = (action: string, code: unknown) =>
+        shopPost({
+          url,
+          request: new Request(url, {
+            method: 'POST',
+            headers: { origin, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ storefrontId: '26', action, code }),
+          }),
+          cookies: { set: vi.fn() },
+          locals: {
+            shopApiUrl: 'http://localhost/shop-api',
+            storefront: {
+              kind,
+              source: 'backend',
+              canonicalOrigin: origin,
+              storefrontId: '26',
+              subjectId: '1',
+              channelToken: 'shop',
+            },
+          },
+        } as unknown as Parameters<typeof shopPost>[0]);
+      for (const action of ['apply-coupon', 'remove-coupon']) {
+        const response = await post(action, ' A ');
+        expect(response.status).toBe(200);
+        expect(await response.json()).toMatchObject({
+          result: { cart: { couponCodes: ['A'], coupons: [coupon] } },
+        });
+      }
+      const sent = fetcher.mock.calls.length;
+      const refused = await post('apply-coupon', 'TEN PERCENT!');
+      expect(refused.status).toBe(400);
+      expect(await refused.json()).toEqual({
+        error: { kind: 'validation', code: 'UNSUPPORTED_COUPON' },
+      });
+      expect(fetcher).toHaveBeenCalledTimes(sent);
+    },
+  );
+});
 describe('Market date selection through /api/shop', () => {
   it.each([
     { name: 'no cart', marketCart: null, date: '2', status: 200 },
@@ -267,8 +430,30 @@ describe('Market cart controls', () => {
     expect(container.querySelector('[data-cart-total]')).toHaveTextContent(
       '$18.00',
     );
-    expect(screen.getByText('A', { selector: 'li' })).toBeVisible();
+    // The code stays visible and removable when its details are missing.
+    expect(
+      screen.getByRole('button', { name: 'Remove coupon A' }),
+    ).toBeEnabled();
     expect(screen.queryByRole('button', { name: /checkout/i })).toBeNull();
+  });
+  it('blocks checkout while a code is no longer available', () => {
+    render(
+      <MarketCartView
+        storefrontId="1"
+        marketName="Market A"
+        initialCart={{
+          ...cart,
+          coupons: [{ ...coupon, state: 'UNAVAILABLE', discount: 0 }],
+        }}
+      />,
+    );
+    expect(
+      screen.getByText('No longer available. Remove it to continue.'),
+    ).toBeVisible();
+    const checkout = screen.getByRole('link', { name: 'Continue to checkout' });
+    expect(checkout).toHaveAttribute('aria-disabled', 'true');
+    expect(checkout).toHaveAccessibleDescription(/Remove it to continue/);
+    expect(fireEvent.click(checkout)).toBe(false);
   });
   it('explains occurrence mismatch and leaves the cart intact', () => {
     render(

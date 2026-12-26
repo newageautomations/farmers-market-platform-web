@@ -363,13 +363,12 @@ export const POST: APIRoute = async (context) => {
           typeof input.code !== 'string' ||
           !/^[A-Za-z0-9_-]{1,80}$/.test(input.code.trim())
         )
-          throw new AppError('validation');
-        const marketApi = requestMarketShop(context, headers);
+          throw new AppError('validation', 'UNSUPPORTED_COUPON');
+        const code = input.code.trim();
         result = {
-          cart:
-            input.action === 'apply-coupon'
-              ? await marketApi.applyCoupon(input.code.trim())
-              : await marketApi.removeCoupon(input.code.trim()),
+          cart: await (input.action === 'apply-coupon'
+            ? api.applyCoupon(code)
+            : api.removeCoupon(code)),
         };
         break;
       }

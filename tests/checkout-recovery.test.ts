@@ -23,6 +23,7 @@ const mocks = vi.hoisted(() => ({
     remove: vi.fn(),
     add: vi.fn(),
     adjust: vi.fn(),
+    applyCoupon: vi.fn(),
   },
   market: {
     bootstrap: vi.fn(),
@@ -94,6 +95,7 @@ beforeEach(() => {
     remove: vi.fn(async () => {}),
     add: vi.fn(async () => {}),
     adjust: vi.fn(async () => {}),
+    applyCoupon: vi.fn(async () => {}),
   };
   mocks.market = { ...mocks.vendor, applyCoupon: vi.fn() };
 });
@@ -231,5 +233,41 @@ describe('canceled checkout recovery', () => {
     await restartCheckout(context('MARKET'), new Headers(), '9');
     expect(mocks.market.add).toHaveBeenCalledWith('7', '11', 2);
     expect(mocks.market.applyCoupon).toHaveBeenCalledWith('SAVE');
+  });
+  const vendorCart = (...couponCodes: string[]) => {
+    const original = {
+      id: '9',
+      lines: [{ id: '10', productVariant: { id: '11' }, quantity: 2 }],
+      couponCodes,
+    };
+    mocks.vendor.bootstrap
+      .mockReset()
+      .mockResolvedValueOnce({ cart: original })
+      .mockResolvedValueOnce({ cart: original })
+      .mockResolvedValue({ cart: { id: '12', lines: [] } });
+  };
+  it('restores a vendor cart with its coupons', async () => {
+    // A loyalty reward's code belongs to the original order only.
+    vendorCart('SAVE', 'LR_REWARD');
+    await restartCheckout(context(), new Headers(), '9');
+    expect(mocks.vendor.applyCoupon).toHaveBeenCalledExactlyOnceWith('SAVE');
+  });
+  it('finishes the restore without a coupon the backend no longer accepts', async () => {
+    vendorCart('ENDED', 'SAVE');
+    mocks.vendor.applyCoupon.mockRejectedValueOnce(
+      new AppError('validation', 'UNSUPPORTED_COUPON'),
+    );
+    await restartCheckout(context(), new Headers(), '9');
+    expect(mocks.vendor.applyCoupon.mock.calls).toEqual([['ENDED'], ['SAVE']]);
+    expect(mocks.checkout.selectPickup).toHaveBeenCalled();
+    expect(cookies.has('checkout-recovery')).toBe(false);
+  });
+  it('keeps the recovery draft when a coupon result is unknown', async () => {
+    vendorCart('SAVE');
+    mocks.vendor.applyCoupon.mockRejectedValueOnce(new AppError('network'));
+    await expect(
+      restartCheckout(context(), new Headers(), '9'),
+    ).rejects.toMatchObject({ kind: 'network' });
+    expect(cookies.has('checkout-recovery')).toBe(true);
   });
 });

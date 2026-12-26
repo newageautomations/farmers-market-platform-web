@@ -218,3 +218,46 @@
 .vendor-site .vendor-cart-summary .button.ui-button:not(.secondary) {
   min-height: 54px;
 }
+
+/* Coupon codes in the order summary. */
+.cart-coupons {
+  margin-block: 1.25rem;
+}
+.cart-coupon-list,
+.checkout-summary .checkout-coupons,
+.checkout-coupons {
+  list-style: none;
+  margin: 0 0 1rem;
+  padding: 0;
+}
+.cart-coupon-list > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  padding-block: 0.6rem;
+}
+.cart-coupon-list > li > .ui-alert {
+  flex-basis: 100%;
+  margin: 0;
+  padding: 0.6rem 0.75rem;
+}
+.cart-coupon-name {
+  display: grid;
+  flex: 1 1 7rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.cart-coupon-name > span {
+  color: var(--brand-muted);
+  font-size: 0.875rem;
+}
+.cart-coupon-amount {
+  font-variant-numeric: tabular-nums;
+}
+.cart-coupon-input {
+  text-transform: uppercase;
+}
+.checkout-coupons {
+  overflow-wrap: anywhere;
+}

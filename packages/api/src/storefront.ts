@@ -1,3 +1,4 @@
+import { cartCouponCommands, type CartCouponDetails } from './cart-coupons';
 import { createStorefrontTaxonomyApi } from './storefront-taxonomy';
 import * as shop from './generated/shop';
 import { transport, type TransportOptions } from './transport';
@@ -25,9 +26,11 @@ type NativeCart = NonNullable<shop.CartSnapshotQuery['activeOrder']>;
 export type WithProductSaleDiscount<
   T extends { productSaleDiscount: number | null },
 > = Omit<T, 'productSaleDiscount'> & Partial<Pick<T, 'productSaleDiscount'>>;
-export type PublicCart = Omit<NativeCart, 'lines'> & {
-  lines: readonly WithProductSaleDiscount<NativeCart['lines'][number]>[];
-};
+export type PublicCart = Omit<NativeCart, 'lines' | 'couponCodes'> &
+  Partial<Pick<NativeCart, 'couponCodes'>> &
+  CartCouponDetails & {
+    lines: readonly WithProductSaleDiscount<NativeCart['lines'][number]>[];
+  };
 export type StorefrontAction =
   | 'checkout-restart'
   | 'communication-settings'
@@ -76,6 +79,10 @@ export function createStorefrontApi(
   const execute = transport('shop', options);
   const snapshot = () =>
     execute({ api: 'shop', document: shop.CartSnapshotDocument }, {});
+  const coupons = cartCouponCommands(execute);
+  /** The cart to show, with the state of its coupon codes. */
+  const currentCart = async (): Promise<PublicCart | null> =>
+    coupons.withCoupons((await snapshot()).activeOrder);
   const session = () =>
     execute({ api: 'shop', document: shop.ShopCustomerSessionDocument }, {});
   const occurrences = async () =>
@@ -181,13 +188,11 @@ export function createStorefrontApi(
           error instanceof AppError &&
           (error.kind === 'forbidden' || error.kind === 'authentication')
         )
-          return { signedIn: false, cart: (await snapshot()).activeOrder };
+          return { signedIn: false, cart: await currentCart() };
         throw error;
       }
-      if (!user.me)
-        return { signedIn: false, cart: (await snapshot()).activeOrder };
-      const order = await snapshot();
-      return { signedIn: !!user.me, cart: order.activeOrder };
+      if (!user.me) return { signedIn: false, cart: await currentCart() };
+      return { signedIn: true, cart: await currentCart() };
     },
     async add(variantId: string, quantity: number, occurrenceId?: string) {
       if (!occurrenceId)
@@ -202,7 +207,7 @@ export function createStorefrontApi(
         { occurrenceId, variantId, quantity },
       );
       accepted(result.addVendorPreorderItem);
-      return (await snapshot()).activeOrder;
+      return currentCart();
     },
     async adjust(lineId: string, quantity: number) {
       const result = await execute(
@@ -210,7 +215,7 @@ export function createStorefrontApi(
         { lineId, quantity },
       );
       accepted(result.adjustOrderLine);
-      return (await snapshot()).activeOrder;
+      return currentCart();
     },
     async remove(lineId: string) {
       const result = await execute(
@@ -218,7 +223,15 @@ export function createStorefrontApi(
         { lineId },
       );
       accepted(result.removeOrderLine);
-      return (await snapshot()).activeOrder;
+      return currentCart();
+    },
+    async applyCoupon(code: string) {
+      await coupons.apply(code);
+      return currentCart();
+    },
+    async removeCoupon(code: string) {
+      await coupons.remove(code);
+      return currentCart();
     },
   };
 }

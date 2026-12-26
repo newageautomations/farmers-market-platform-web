@@ -10,6 +10,7 @@ import { cartLineIssue } from '../../lib/vendor-cart';
 import { VendorPreorderBanner } from '../VendorPreorderBanner';
 import { CartTotals } from '../CartTotals';
 import CheckoutLoyalty from '../CheckoutLoyalty';
+import { CouponEntry } from '../CouponEntry';
 export function Cart(props: {
   storefrontId: string;
   initialCart: PublicCart | null;
@@ -207,6 +208,20 @@ function CartView(props: Parameters<typeof Cart>[0]) {
               pickup
             </p>
             <CartTotals cart={cart} />
+            <CouponEntry
+              storefrontId={props.storefrontId}
+              cart={cart}
+              disabled={pending || cart.state !== 'AddingItems'}
+              onChanged={async () => {
+                try {
+                  await state.read();
+                } catch (error) {
+                  state.setUncertain(true);
+                  throw error;
+                }
+              }}
+              onBusyChange={state.setExternalBusy}
+            />
             <CheckoutLoyalty
               disabled={pending || !!state.issue}
               revision={JSON.stringify(cart)}

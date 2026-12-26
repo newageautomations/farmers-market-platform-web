@@ -9,6 +9,7 @@ import { VendorPreorderBanner } from './VendorPreorderBanner';
 import type { VendorPreorderState } from '../lib/vendor-preorder';
 import { cartLineIssue } from '../lib/vendor-cart';
 import CheckoutLoyalty from './CheckoutLoyalty';
+import { CouponEntry } from './CouponEntry';
 
 export function VendorCart({
   storefrontId,
@@ -151,6 +152,20 @@ export function VendorCart({
                 {occurrenceLabel(preorder.selected, 'compact')}
               </p>
             )}
+            <CouponEntry
+              storefrontId={storefrontId}
+              cart={cart}
+              disabled={pending || cart.state !== 'AddingItems'}
+              onChanged={async () => {
+                try {
+                  await read();
+                } catch (error) {
+                  setUncertain(true);
+                  throw error;
+                }
+              }}
+              onBusyChange={setExternalBusy}
+            />
             <CheckoutLoyalty
               disabled={pending || !!issue}
               revision={JSON.stringify(cart)}

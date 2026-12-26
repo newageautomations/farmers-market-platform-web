@@ -16,6 +16,7 @@ import { formatMoney } from '@market/config';
 import type { VendorPreorderState } from '../lib/vendor-preorder';
 import { VendorPreorderBanner } from './VendorPreorderBanner';
 import { CartTotals } from './CartTotals';
+import { CheckoutCoupons } from './CouponEntry';
 import { Checkout, CheckoutSummary } from './Checkout';
 import { CheckoutPickup } from './CheckoutPickup';
 import { CheckoutPaymentPlaceholder } from './CheckoutPaymentPlaceholder';
@@ -105,7 +106,10 @@ export function VendorCheckout({
             {legacy || view.preorderFee ? (
               <CheckoutSummary view={view} totalsOnly />
             ) : (
-              <CartTotals cart={cart} />
+              <>
+                <CheckoutCoupons view={view} />
+                <CartTotals cart={cart} />
+              </>
             )}
           </>
         ) : (

@@ -1,5 +1,5 @@
 import type { APIContext } from 'astro';
-import { AppError, type CheckoutView } from '@market/api';
+import { AppError, enteredCouponCodes, type CheckoutView } from '@market/api';
 import { requestCheckout, requestShop, requestMarketShop } from './shop';
 import { openCheckoutData, sealCheckoutData } from './private-checkout-data';
 
@@ -75,7 +75,7 @@ export async function restartCheckout(
         ),
       ),
       lines,
-      coupons: 'couponCodes' in cart ? cart.couponCodes : [],
+      coupons: enteredCouponCodes(cart.couponCodes),
     };
     const token = sealCheckoutData(draft, 'cart-recovery');
     if (token.length > 3500) throw new AppError('validation');
@@ -125,7 +125,16 @@ export async function restartCheckout(
       await market.add(draft.occurrenceId, line.variantId, line.quantity);
     else await vendor!.add(line.variantId, line.quantity, draft.occurrenceId);
   }
-  if (market) for (const code of draft.coupons) await market.applyCoupon(code);
+  // Loyalty reward codes belong to the original order and are left out above.
+  for (const code of draft.coupons)
+    try {
+      await api.applyCoupon(code);
+    } catch (error) {
+      // A code can expire or be turned off while the payment is open. The
+      // backend refused it, so the cart is restored without that discount.
+      if (!(error instanceof AppError) || error.kind !== 'validation')
+        throw error;
+    }
   if (draft.contact)
     await checkout.contact({
       ...draft.contact,

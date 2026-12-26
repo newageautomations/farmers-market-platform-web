@@ -162,7 +162,10 @@ export function useCheckout({
     } catch (cause) {
       setError(
         cause instanceof AppError &&
-          cause.code === 'CHECKOUT_CONTACT_UNAVAILABLE'
+          [
+            'CHECKOUT_CONTACT_UNAVAILABLE',
+            'COUPON_NO_LONGER_AVAILABLE',
+          ].includes(cause.code ?? '')
           ? cause.message
           : 'The Shop could not complete this step. Refresh to check the current checkout status before trying again.',
       );

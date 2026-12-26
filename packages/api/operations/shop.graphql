@@ -185,6 +185,17 @@ mutation MarketSelectContext($occurrenceId: ID!) {
     occurrenceId
   }
 }
+query CartCoupons {
+  cartCoupons {
+    code
+    vendorId
+    vendorName
+    state
+    minimum
+    eligibleSubtotal
+    discount
+  }
+}
 mutation MarketApplyCoupon($code: String!) {
   applyCouponCode(couponCode: $code) {
     __typename
@@ -274,6 +285,7 @@ fragment StorefrontCart on Order {
   code
   state
   currencyCode
+  couponCodes
   subTotalWithTax
   shippingWithTax
   totalWithTax
