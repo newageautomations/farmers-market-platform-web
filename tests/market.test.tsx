@@ -59,6 +59,13 @@ const user: AdminUser = {
     permissions: [...marketGrantPresets.full],
   })),
 };
+const marketWorkspace = {
+  mode: 'MARKET_MANAGER',
+  id: 1,
+  name: 'Synthetic Market A',
+  channelId: '1',
+  canApply: false,
+};
 function identity(id = '1', changes: Record<string, unknown> = {}) {
   return {
     id,
@@ -170,7 +177,7 @@ describe('Market authority and named contracts', () => {
     ],
     [
       'wrong membership role',
-      { membership: { ...identity().membership, role: 'owner' } },
+      { membership: { ...identity().membership, role: 'customer' } },
     ],
   ])('rejects bootstrap with %s', async (_label, changes) => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(
@@ -263,7 +270,8 @@ describe('Market authority and named contracts', () => {
     expect(screen.getByRole('status')).toHaveTextContent(
       'Checking your session',
     );
-    await screen.findByRole('heading', { name: 'Sign in' });
+    // Sign-in lives on the central account site; the dashboard itself only reports the signed-out state.
+    await screen.findByRole('heading', { name: 'You are signed out' });
     expect(screen.queryByText('Synthetic Market A')).toBeNull();
   });
   it('shows safe backend unavailable bootstrap', async () => {
@@ -281,11 +289,21 @@ describe('Market authority and named contracts', () => {
       const body = JSON.parse(String(init?.body)) as { query: string };
       if (body.query.includes('query AdminSession'))
         return response({ me: user });
+      // The account still lists the workspace; only its protected reads are refused.
+      if (body.query.includes('query OwnPlatformAccountContexts'))
+        return response({
+          ownPlatformAccountContexts: { affiliations: [marketWorkspace] },
+        });
       return denied();
     });
+    window.history.replaceState(null, '', '/market');
     render(<AdminApp endpoint={endpoint} />);
     await screen.findByRole('heading', { name: 'Workspace unavailable' });
-    expect(screen.getByLabelText('Workspace')).toBeInTheDocument();
+    // Choosing another workspace now happens on the account site; here the user can retry or sign out.
+    expect(
+      screen.getByRole('button', { name: 'Refresh workspace' }),
+    ).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Sign out' })).toBeEnabled();
     expect(document.body).not.toHaveTextContent('irrelevant-infrastructure');
   });
 });
@@ -670,8 +688,12 @@ describe('Vendor relationships, listings, participation and offerings', () => {
       name: 'Market businesses',
     });
     await within(table).findByText('Synthetic Market A Vendor 1');
-    expect(within(table).getAllByText('Membership pending').length).toBeGreaterThan(0);
-    expect(within(table).getAllByText('Membership suspended').length).toBeGreaterThan(0);
+    expect(
+      within(table).getAllByText('Membership pending').length,
+    ).toBeGreaterThan(0);
+    expect(
+      within(table).getAllByText('Membership suspended').length,
+    ).toBeGreaterThan(0);
     expect(document.body.textContent).not.toMatch(
       /Seller|credentials|Stripe|private money/,
     );
@@ -1159,7 +1181,11 @@ describe('Market tenant switching and authority loss', () => {
               : user,
           });
         if (query.includes('query OwnPlatformAccountContexts'))
-          return response({ ownPlatformAccountContexts: { affiliations: [] } });
+          return response({
+            ownPlatformAccountContexts: {
+              affiliations: revoked ? [] : [marketWorkspace],
+            },
+          });
         if (revoked) return denied();
         if (query.includes('query MarketIdentity'))
           return response({ ownMarketIdentity: identity() });
@@ -1175,15 +1201,20 @@ describe('Market tenant switching and authority loss', () => {
     await screen.findByLabelText('Default venue');
     revoked = true;
     fireEvent.submit(screen.getByLabelText('Default venue').closest('form')!);
-    await screen.findByRole('heading', { name: 'Your account' });
+    // The refused write closes the workspace; the way back to personal access is the
+    // account site's workspace list, plus sign-out.
+    await screen.findByRole('heading', { name: 'Workspace unavailable' });
     expect(
       fetcher.mock.calls.some(([, init]) =>
         String(init?.body).includes('mutation MarketConfigure'),
       ),
     ).toBe(true);
     expect(
-      screen.getByRole('link', { name: 'Open your customer dashboard' }),
-    ).toHaveAttribute('href', `${accountOrigin}/account/login`);
+      screen.getByRole('link', { name: 'Choose an available workspace' }),
+    ).toHaveAttribute(
+      'href',
+      `${accountOrigin}/account/workspaces?unavailable=1`,
+    );
     expect(screen.getByRole('button', { name: 'Sign out' })).toBeEnabled();
     expect(screen.queryByLabelText('Default venue')).toBeNull();
     expect(document.body).not.toHaveTextContent('Synthetic Market A');
@@ -1196,7 +1227,16 @@ describe('Market tenant switching and authority loss', () => {
     ).length;
     window.history.replaceState(null, '', '/market/settings?channel=1');
     render(<AdminApp endpoint={endpoint} accountOrigin={accountOrigin} />);
-    await screen.findByRole('heading', { name: 'Your account' });
+    // A fresh load of a workspace the account no longer lists is refused before any
+    // Market read, with a way back to the account's own workspaces.
+    expect(
+      await screen.findByRole('link', {
+        name: 'Choose an available workspace',
+      }),
+    ).toHaveAttribute(
+      'href',
+      `${accountOrigin}/account/workspaces?unavailable=1`,
+    );
     expect(screen.queryByLabelText('Default venue')).toBeNull();
     expect(screen.queryByRole('combobox', { name: 'Account mode' })).toBeNull();
     expect(document.body).not.toHaveTextContent('Synthetic Market A');
