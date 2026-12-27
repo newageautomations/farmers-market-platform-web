@@ -1061,7 +1061,13 @@ const platformSections: NavigationSection[] = [
   { title: null, pages: ['platform', 'notifications'] },
   {
     title: 'Administration',
-    pages: ['tenants', 'test-accounts', 'stripe-connections', 'billing'],
+    pages: [
+      'tenants',
+      'test-accounts',
+      'stripe-connections',
+      'assistant-access',
+      'billing',
+    ],
   },
   { title: 'Workspace', pages: ['settings'] },
 ];

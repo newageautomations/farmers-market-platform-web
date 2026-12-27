@@ -17,6 +17,8 @@ export interface AdminContext {
   membershipRole?: 'owner' | 'administrator' | 'lead' | 'staff';
   marketStatus?: 'active' | 'suspended';
   testAccountsAvailable?: boolean;
+  /** True only on hosted staging, where a SuperAdmin grants the sandbox AI plan per business. */
+  assistantStagingAccessAvailable?: boolean;
   /**
    * Set from the backend `assistantAvailability` gate for the active workspace. The assistant link and
    * route stay hidden unless it is exactly true; the backend re-authorises every assistant operation.
@@ -238,6 +240,12 @@ export const navigation: readonly NavItem[] = [
     permission: 'SuperAdmin',
   },
   {
+    label: 'AI Access',
+    path: '/platform/assistant-access',
+    scopes: ['PLATFORM'],
+    permission: 'SuperAdmin',
+  },
+  {
     label: 'Billing catalog',
     path: '/platform/billing',
     scopes: ['PLATFORM'],
@@ -359,6 +367,8 @@ export function visibleNavigation(context: AdminContext) {
           context.permissions.includes('ManageOwnMarketParticipation')) &&
         (item.path !== '/platform/test-accounts' ||
           context.testAccountsAvailable === true) &&
+        (item.path !== '/platform/assistant-access' ||
+          context.assistantStagingAccessAvailable === true) &&
         (item.label !== 'Assistant' || context.assistantAvailable === true) &&
         // Same rule as routeAllowed, so the link never opens Access restricted.
         (item.path !== '/vendor/products/sales' ||
@@ -983,6 +993,7 @@ export async function resolveAdminContext(
       scope: 'PLATFORM',
       name: 'Platform administration',
       testAccountsAvailable: scope.testAccountsAvailable,
+      assistantStagingAccessAvailable: scope.assistantStagingAccessAvailable,
       permissions,
       source: 'backend',
     };

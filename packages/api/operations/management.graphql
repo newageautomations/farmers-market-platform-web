@@ -2,6 +2,7 @@ query PlatformScope {
   platformAdminScope {
     permissions
     testAccountsAvailable
+    assistantStagingAccessAvailable
   }
 }
 

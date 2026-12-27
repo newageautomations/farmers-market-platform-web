@@ -10452,6 +10452,11 @@ input PlatformTenantOptions {
 type PlatformAdminScope {
   permissions: [String!]!
   testAccountsAvailable: Boolean!
+
+  """
+  True only on the hosted staging Assistant pilot, where a SuperAdmin grants the sandbox AI plan per business.
+  """
+  assistantStagingAccessAvailable: Boolean!
 }
 
 enum PlatformTestAccountType {

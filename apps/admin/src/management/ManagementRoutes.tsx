@@ -6,6 +6,7 @@ import { Billing } from './billing';
 import { AccountOnboardingReview } from './AccountOnboardingReview';
 import { PlatformTestAccounts } from './PlatformTestAccounts';
 import { StripeConnections } from './StripeConnections';
+import { AssistantStagingAccess } from './AssistantStagingAccess';
 import type { ReactNode } from 'react';
 import type { FarmstandIconName } from '@market/ui/farmstand';
 import { WorkspaceFrame } from '../WorkspaceFrame';
@@ -57,6 +58,19 @@ export function ManagementRoutes({
           description="Create test logins for customers, vendor owners, and market managers."
         >
           <PlatformTestAccounts service={service} />
+        </PlatformFrame>
+      );
+    if (
+      path === '/platform/assistant-access' &&
+      service.context.assistantStagingAccessAvailable
+    )
+      return (
+        <PlatformFrame
+          icon="user-round"
+          title="AI Access"
+          description="Choose which businesses can use the AI assistant on staging."
+        >
+          <AssistantStagingAccess service={service} />
         </PlatformFrame>
       );
     if (path === '/platform/stripe-connections')
