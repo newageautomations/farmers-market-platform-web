@@ -105,7 +105,7 @@ function dayName(date: Date) {
   return mediumDate.format(date);
 }
 /** The dashboard this chat is shown in, for its name and composer prompt. */
-function workspaceKind(): 'market' | 'vendor' | null {
+export function workspaceKind(): 'market' | 'vendor' | null {
   const path = window.location.pathname;
   if (path.startsWith('/market')) return 'market';
   if (path.startsWith('/vendor')) return 'vendor';
@@ -170,9 +170,15 @@ export type PageAllowed = (path: string) => boolean;
 export function ConversationList({
   chat,
   onPick,
+  head = true,
 }: {
   chat: AssistantChatState;
   onPick?: () => void;
+  /**
+   * The "Conversations" heading and its New conversation button. The Assistant page's side panel
+   * turns it off: the panel has its own title and New chat button.
+   */
+  head?: boolean;
 }) {
   const { conversations, listError, activeId, sending, nextCursor } = chat;
   const pick = (id: string | null) => {
@@ -181,17 +187,19 @@ export function ConversationList({
   };
   return (
     <>
-      <div className="assistant-history-head">
-        <h2>Conversations</h2>
-        <FarmstandButton
-          variant="secondary"
-          size="compact"
-          disabled={sending}
-          onClick={() => pick(null)}
-        >
-          New conversation
-        </FarmstandButton>
-      </div>
+      {head && (
+        <div className="assistant-history-head">
+          <h2>Conversations</h2>
+          <FarmstandButton
+            variant="secondary"
+            size="compact"
+            disabled={sending}
+            onClick={() => pick(null)}
+          >
+            New conversation
+          </FarmstandButton>
+        </div>
+      )}
       {conversations === null ? (
         <LoadingSkeleton
           variant="detail"
@@ -249,8 +257,15 @@ export function ConversationView({
   sendOptions,
   onSent,
   financeConnection,
+  layout = 'classic',
 }: {
   chat: AssistantChatState;
+  /**
+   * `focus` is the Assistant page (owner review, December 2026): no AI credit or pricing
+   * disclosures, and one composer whose Model, Effort and Permissions controls show only while
+   * the composer is in use. The floating dock and the editor drawers keep `classic`.
+   */
+  layout?: 'classic' | 'focus';
   /**
    * The workspace connection for the finance report's Download CSV control (P13-11a), the
    * Permissions control beside Effort and, on cards that ran on their own, Change it back and
@@ -299,6 +314,52 @@ export function ConversationView({
   }, [loadBalance]);
   const canBuy = offers.data?.canPurchase && offers.data.packages.length > 0;
   const transcriptRef = useRef<HTMLOListElement>(null);
+  const focusLayout = layout === 'focus';
+  // Focus layout: the composer is one line at rest and opens while it is in use.
+  const formRef = useRef<HTMLFormElement>(null);
+  const pressedInside = useRef(false);
+  const [engaged, setEngaged] = useState(false);
+  /** Closes the composer once focus has left it. An open dialog inside it keeps it open. */
+  const settleComposer = useCallback(() => {
+    const form = formRef.current;
+    if (!form || form.contains(document.activeElement)) return;
+    if (form.querySelector('dialog[open]')) return;
+    setEngaged(false);
+  }, []);
+  useEffect(() => {
+    if (!focusLayout) return;
+    const pressed = (event: PointerEvent) => {
+      const form = formRef.current;
+      if (!form) return;
+      if (event.target instanceof Node && form.contains(event.target)) {
+        pressedInside.current = true;
+        setEngaged(true);
+      } else if (!form.querySelector('dialog[open]')) setEngaged(false);
+    };
+    // After the press's own blur, so a tap on the composer's padding does not close it.
+    const released = () =>
+      window.setTimeout(() => {
+        pressedInside.current = false;
+      }, 0);
+    // A tap on the card's own padding goes to the message box.
+    const tapped = (event: MouseEvent) => {
+      if (
+        event.target instanceof Element &&
+        event.target.classList.contains('assistant-composer-box')
+      )
+        formRef.current?.querySelector('textarea')?.focus();
+    };
+    document.addEventListener('click', tapped);
+    document.addEventListener('pointerdown', pressed, true);
+    window.addEventListener('pointerup', released);
+    window.addEventListener('pointercancel', released);
+    return () => {
+      document.removeEventListener('click', tapped);
+      document.removeEventListener('pointerdown', pressed, true);
+      window.removeEventListener('pointerup', released);
+      window.removeEventListener('pointercancel', released);
+    };
+  }, [focusLayout]);
   const composerId = useId();
   const effortHelp = useId();
   const { catalog, model, effort, selected, settingsLocked } = chat;
@@ -641,9 +702,15 @@ export function ConversationView({
   }));
   const placeholder = kind ? composerPrompts[kind] : 'Ask the assistant…';
 
+  const sendDraft = () =>
+    void chat.send(sendOptions).then((accepted) => {
+      onSent?.(!!accepted);
+      // The textarea is disabled while sending, so focus has usually left the composer.
+      settleComposer();
+    });
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    void chat.send(sendOptions).then((accepted) => onSent?.(!!accepted));
+    sendDraft();
   };
   const onComposerKey = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (
@@ -652,9 +719,74 @@ export function ConversationView({
       !event.nativeEvent.isComposing
     ) {
       event.preventDefault();
-      void chat.send(sendOptions).then((accepted) => onSent?.(!!accepted));
+      sendDraft();
     }
   };
+  const composerOpen = !focusLayout || engaged || draft.length > 0;
+  const modelControls = (
+    <div className="assistant-model-controls">
+      <SelectField
+        label="Model"
+        value={model?.id ?? ''}
+        disabled={settingsLocked}
+        onChange={(event) => chat.chooseModel(event.target.value)}
+      >
+        {!model && (
+          <option value="" disabled>
+            Choose a model
+          </option>
+        )}
+        {availableModels.map((entry) => (
+          <option key={entry.id} value={entry.id}>
+            {shortModelLabel(entry.label)}
+          </option>
+        ))}
+      </SelectField>
+      <EffortDropdown
+        prefix="Effort"
+        label="Reasoning effort"
+        levels={effortLevels}
+        value={selected?.effort}
+        recommended={withoutMax(model, model?.defaultEffort)}
+        showcaseLast
+        disabled={settingsLocked || !model}
+        describedBy={effortHelp}
+        onChange={(value) => chat.chooseEffort(value as AssistantEffort)}
+      />
+      {financeConnection && (
+        <PermissionDropdown
+          key={`${financeConnection.endpoint}:${financeConnection.channelToken}`}
+          connection={financeConnection}
+        />
+      )}
+    </div>
+  );
+  const modelsUnavailable = (chat.catalogError ||
+    (catalog && availableModels.length === 0)) && (
+    <Alert severity="warning">
+      Model settings are unavailable.
+      <FarmstandButton
+        variant="tertiary"
+        size="compact"
+        onClick={() => void chat.loadModels()}
+      >
+        Retry
+      </FarmstandButton>
+    </Alert>
+  );
+  const stopButton = sending && (
+    <FarmstandButton
+      variant="secondary"
+      size="compact"
+      onClick={() => {
+        finishReveal();
+        void chat.cancel();
+      }}
+    >
+      Stop
+    </FarmstandButton>
+  );
+  const sendDisabled = !draft.trim() || !effort || !selected || settingsLocked;
 
   return (
     <>
@@ -676,7 +808,7 @@ export function ConversationView({
           onPurchase={refreshPurchase}
         />
       )}
-      {balance?.config ? (
+      {focusLayout ? null : balance?.config ? (
         <details
           className="assistant-records assistant-credits"
           onToggle={(event) => setCreditDetails(event.currentTarget.open)}
@@ -820,9 +952,13 @@ export function ConversationView({
           label="Loading conversation"
         />
       ) : messages.length === 0 && !status ? (
-        <EmptyState title="Start a conversation" level={3}>
-          {empty}
-        </EmptyState>
+        focusLayout ? (
+          <div className="assistant-welcome">{empty}</div>
+        ) : (
+          <EmptyState title="Start a conversation" level={3}>
+            {empty}
+          </EmptyState>
+        )
       ) : (
         <ol
           className="assistant-transcript"
@@ -850,139 +986,167 @@ export function ConversationView({
         </FarmstandButton>
       )}
       {sendError !== null && <ErrorState error={sendError} />}
-      <form className="assistant-composer" onSubmit={submit}>
-        <div className="assistant-composer-box">
-          <Field id={composerId} label="Message">
-            <Textarea
-              id={composerId}
-              name="message"
-              rows={rows}
-              maxLength={maxChars}
-              value={draft}
-              disabled={sending}
-              onChange={(event) => chat.setDraft(event.target.value)}
-              onKeyDown={onComposerKey}
-              placeholder={placeholder}
-            />
-          </Field>
-          <div className="assistant-composer-actions">
-            <span className="assistant-muted">
-              {draft.length}/{maxChars}
-            </span>
-            {sending && (
-              <FarmstandButton
-                variant="secondary"
-                size="compact"
-                onClick={() => {
-                  finishReveal();
-                  void chat.cancel();
-                }}
-              >
-                Stop
-              </FarmstandButton>
-            )}
-            <FarmstandButton
-              type="submit"
-              variant="primary"
-              size="compact"
-              className="assistant-send"
-              loading={sending}
-              disabled={!draft.trim() || !effort || !selected || settingsLocked}
-            >
-              Send
-              <span aria-hidden="true">→</span>
-            </FarmstandButton>
-          </div>
-        </div>
-        {availableModels.length > 0 && (
-          <div className="assistant-settings">
-            <div className="assistant-model-controls">
-              <SelectField
-                label="Model"
-                value={model?.id ?? ''}
-                disabled={settingsLocked}
-                onChange={(event) => chat.chooseModel(event.target.value)}
-              >
-                {!model && (
-                  <option value="" disabled>
-                    Choose a model
-                  </option>
-                )}
-                {availableModels.map((entry) => (
-                  <option key={entry.id} value={entry.id}>
-                    {shortModelLabel(entry.label)}
-                  </option>
-                ))}
-              </SelectField>
-              <EffortDropdown
-                prefix="Effort"
-                label="Reasoning effort"
-                levels={effortLevels}
-                value={selected?.effort}
-                recommended={withoutMax(model, model?.defaultEffort)}
-                showcaseLast
-                disabled={settingsLocked || !model}
-                describedBy={effortHelp}
-                onChange={(value) =>
-                  chat.chooseEffort(value as AssistantEffort)
-                }
+      {focusLayout ? (
+        <form
+          ref={formRef}
+          className={`assistant-composer assistant-composer--focus${composerOpen ? ' is-open' : ''}`}
+          onSubmit={submit}
+          onFocus={() => setEngaged(true)}
+          onBlur={(event) => {
+            const next = event.relatedTarget;
+            if (pressedInside.current) return;
+            if (next instanceof Node && event.currentTarget.contains(next))
+              return;
+            window.setTimeout(settleComposer, 0);
+          }}
+        >
+          <div className="assistant-composer-box">
+            <Field id={composerId} label="Message">
+              <Textarea
+                id={composerId}
+                name="message"
+                rows={composerOpen ? rows : 1}
+                maxLength={maxChars}
+                value={draft}
+                disabled={sending}
+                onChange={(event) => chat.setDraft(event.target.value)}
+                onKeyDown={onComposerKey}
+                placeholder={placeholder}
               />
-              {financeConnection && (
-                <PermissionDropdown
-                  key={`${financeConnection.endpoint}:${financeConnection.channelToken}`}
-                  connection={financeConnection}
-                />
+            </Field>
+            {/* Kept mounted while closed (hidden by CSS), so the controls keep their state. */}
+            {availableModels.length > 0 && (
+              <div className="assistant-settings assistant-composer-tools">
+                {modelControls}
+                <p className="sr-only" id={effortHelp}>
+                  Higher effort may use more credits.
+                </p>
+              </div>
+            )}
+            <div className="assistant-composer-actions">
+              {draft.length > maxChars * 0.8 && (
+                <span className="assistant-muted">
+                  {draft.length}/{maxChars}
+                </span>
+              )}
+              {stopButton}
+              <FarmstandButton
+                type="submit"
+                variant="primary"
+                size="compact"
+                iconOnly
+                className="assistant-send"
+                loading={sending}
+                disabled={sendDisabled}
+              >
+                <span className="sr-only">Send</span>
+                <SendGlyph />
+              </FarmstandButton>
+            </div>
+          </div>
+          {modelsUnavailable}
+          <p className="assistant-muted assistant-disclaimer">
+            <InfoGlyph />
+            AI can make mistakes. Double-check important details.
+          </p>
+        </form>
+      ) : (
+        <form className="assistant-composer" onSubmit={submit}>
+          <div className="assistant-composer-box">
+            <Field id={composerId} label="Message">
+              <Textarea
+                id={composerId}
+                name="message"
+                rows={rows}
+                maxLength={maxChars}
+                value={draft}
+                disabled={sending}
+                onChange={(event) => chat.setDraft(event.target.value)}
+                onKeyDown={onComposerKey}
+                placeholder={placeholder}
+              />
+            </Field>
+            <div className="assistant-composer-actions">
+              <span className="assistant-muted">
+                {draft.length}/{maxChars}
+              </span>
+              {stopButton}
+              <FarmstandButton
+                type="submit"
+                variant="primary"
+                size="compact"
+                className="assistant-send"
+                loading={sending}
+                disabled={sendDisabled}
+              >
+                Send
+                <span aria-hidden="true">→</span>
+              </FarmstandButton>
+            </div>
+          </div>
+          {availableModels.length > 0 && (
+            <div className="assistant-settings">
+              {modelControls}
+              <p
+                className="assistant-muted assistant-effort-help"
+                id={effortHelp}
+              >
+                {model && `${model.description}. `}
+                Higher effort may use more credits. Charges depend on usage.
+              </p>
+              {model?.pricing && (
+                <details className="assistant-records">
+                  <summary>
+                    {catalog?.synthetic ? 'Test pricing' : 'Usage pricing'} ·
+                    rate {model.rateId}
+                  </summary>
+                  <p>
+                    Farmerlane charges {model.multiplier}× the applicable
+                    Anthropic API cost.
+                    {catalog?.synthetic && ' Local test usage is simulated.'}
+                  </p>
+                  <p>Anthropic rates in USD per million tokens</p>
+                  <p>{rateLine(model.pricing.standard)}</p>
+                  {model.pricing.longContext && (
+                    <p>
+                      Above {credits.format(model.pricing.longContext.above)}{' '}
+                      prompt tokens ·{' '}
+                      {rateLine(model.pricing.longContext.rates)}
+                    </p>
+                  )}
+                  <p>Verified {model.pricing.verifiedOn}</p>
+                </details>
               )}
             </div>
-            <p
-              className="assistant-muted assistant-effort-help"
-              id={effortHelp}
-            >
-              {model && `${model.description}. `}
-              Higher effort may use more credits. Charges depend on usage.
-            </p>
-            {model?.pricing && (
-              <details className="assistant-records">
-                <summary>
-                  {catalog?.synthetic ? 'Test pricing' : 'Usage pricing'} · rate{' '}
-                  {model.rateId}
-                </summary>
-                <p>
-                  Farmerlane charges {model.multiplier}× the applicable
-                  Anthropic API cost.
-                  {catalog?.synthetic && ' Local test usage is simulated.'}
-                </p>
-                <p>Anthropic rates in USD per million tokens</p>
-                <p>{rateLine(model.pricing.standard)}</p>
-                {model.pricing.longContext && (
-                  <p>
-                    Above {credits.format(model.pricing.longContext.above)}{' '}
-                    prompt tokens · {rateLine(model.pricing.longContext.rates)}
-                  </p>
-                )}
-                <p>Verified {model.pricing.verifiedOn}</p>
-              </details>
-            )}
-          </div>
-        )}
-        {(chat.catalogError || (catalog && availableModels.length === 0)) && (
-          <Alert severity="warning">
-            Model settings are unavailable.
-            <FarmstandButton
-              variant="tertiary"
-              size="compact"
-              onClick={() => void chat.loadModels()}
-            >
-              Retry
-            </FarmstandButton>
-          </Alert>
-        )}
-        <p className="assistant-muted assistant-disclaimer">
-          <InfoGlyph />
-          AI can make mistakes. Double-check important details.
-        </p>
-      </form>
+          )}
+          {modelsUnavailable}
+          <p className="assistant-muted assistant-disclaimer">
+            <InfoGlyph />
+            AI can make mistakes. Double-check important details.
+          </p>
+        </form>
+      )}
     </>
+  );
+}
+
+function SendGlyph() {
+  return (
+    <svg
+      className="assistant-send-glyph"
+      viewBox="0 0 16 16"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <path
+        d="M8 13V3.5M3.75 7.5 8 3.25l4.25 4.25"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.75"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
   );
 }
 

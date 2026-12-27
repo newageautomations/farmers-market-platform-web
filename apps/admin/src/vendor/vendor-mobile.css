@@ -523,7 +523,10 @@
   .vendor-admin .order-detail .order-heading-title h1 + p {
     display: none;
   }
-  .vendor-admin .order-detail .order-page-heading > :not(.order-heading-title) {
+  .vendor-admin
+    .order-detail
+    .order-page-heading
+    > :not(.order-heading-title, dialog) {
     display: grid;
     grid-auto-flow: column;
     grid-auto-columns: minmax(0, 1fr);

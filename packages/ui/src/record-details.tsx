@@ -14,7 +14,7 @@ import { Button, Card, DataTable, Dialog } from './index';
 function activateRecord(event: MouseEvent<HTMLElement>) {
   if (
     !(event.target instanceof Element) ||
-    event.target.closest('button, a, input, select, textarea, label')
+    event.target.closest('button, a, input, select, textarea, label, summary')
   )
     return;
   const trigger =

@@ -1,0 +1,114 @@
+/* Phone presentation: markets. Loaded after market-mobile.css and vendor-mobile.css
+   (see market/mobile.tsx). Rules are scoped to .market-dashboard and/or
+   .vendor-admin; phone-only rules sit under (max-width: 767px). */
+
+@media (max-width: 767px) {
+  /* ---- Markets and Applications lists ----------------------------------- */
+  /* A row is the market's name (and its status) with a chevron; everything
+     else, the buttons included, is in the sheet the row opens. */
+  .vendor-admin .vendor-markets .ui-record-row.ui-record-row.ui-record-row {
+    flex-wrap: nowrap;
+    min-height: 52px;
+  }
+  .vendor-admin
+    .vendor-markets
+    .ui-record-row.ui-record-row.ui-record-row
+    > th {
+    flex: 1 1 0;
+  }
+
+  /* The sheet: the title already names the market, so its own row goes. */
+  .vendor-admin
+    .ui-record-sheet
+    .ui-record-facts
+    > div:has(> dd > .markets-identity) {
+    display: none;
+  }
+  .vendor-admin
+    .ui-record-sheet
+    .ui-record-facts
+    > div:has(> dd > .markets-identity)
+    + div {
+    border-top: 0;
+  }
+  .vendor-admin .ui-record-sheet .ui-record-facts dd .markets-date {
+    justify-items: end;
+    text-align: right;
+  }
+  /* Actions close the sheet as full-width buttons, without a label. */
+  .vendor-admin
+    .ui-record-sheet
+    .ui-record-facts
+    > div:has(> dd > :is(.markets-row-actions, .market-discovery-actions)) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .vendor-admin
+    .ui-record-sheet
+    .ui-record-facts
+    > div:has(> dd > :is(.markets-row-actions, .market-discovery-actions))
+    > dt {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .vendor-admin
+    .ui-record-sheet
+    .ui-record-facts
+    dd
+    > :is(.markets-row-actions, .market-discovery-actions) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    width: 100%;
+    text-align: center;
+  }
+  .vendor-admin
+    .ui-record-sheet
+    .ui-record-facts
+    dd
+    > :is(.markets-row-actions, .market-discovery-actions)
+    > :is(a, button) {
+    justify-content: center;
+    width: 100%;
+    min-height: 44px;
+    margin: 0;
+  }
+
+  /* ---- Configure market -------------------------------------------------- */
+  /* No back arrow: the navigation menu and the browser lead back. */
+  .vendor-admin .market-detail > .application-detail-back {
+    display: none;
+  }
+  .vendor-admin .market-detail > .application-detail-back + * {
+    grid-column: 1 / -1;
+    min-height: 0;
+  }
+  /* "Email the market" and "Visit market" share one row, equal widths. */
+  .vendor-admin .market-detail .application-detail-heading {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 8px;
+  }
+  .vendor-admin
+    .market-detail
+    .application-detail-heading
+    > .market-detail-title {
+    flex: 1 1 100%;
+  }
+  .vendor-admin
+    .market-detail
+    .application-detail-heading
+    > :is(a, button):not(.market-detail-title) {
+    flex: 1 1 0;
+    justify-content: center;
+    width: auto;
+    min-width: 0;
+    min-height: 44px;
+    margin: 0;
+    padding-inline: 8px;
+    font-size: 13px;
+    white-space: nowrap;
+  }
+}

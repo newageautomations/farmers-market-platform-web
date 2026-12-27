@@ -1,0 +1,424 @@
+/* Phone presentation: overview. Loaded after market-mobile.css and vendor-mobile.css
+   (see market/mobile.tsx). Rules are scoped to .market-dashboard and/or
+   .vendor-admin; phone-only rules sit under (max-width: 767px). */
+
+/* The Vendor dashboard (/vendor) and the Market Manager overview (/market)
+   have their own phone layout: `DashboardPhoneCells` (DashboardWidgets.tsx)
+   renders `.overview-phone`, a two-column grid of tiles in a fixed order.
+   Single numbers are small tiles two to a row, the next market and charts
+   are wide tiles, lists are compact tiles, and the two sales rings share a
+   row as squares. The sections themselves are the desktop ones. */
+@media (max-width: 767px) {
+  :is(.market-dashboard, .vendor-admin) .overview-phone {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  :is(.market-dashboard, .vendor-admin) .overview-phone > .overview-phone-tile {
+    grid-column: 1 / -1;
+    grid-row: auto;
+    min-height: 0;
+    container-type: inline-size;
+  }
+  :is(.market-dashboard, .vendor-admin)
+    .overview-phone
+    > .overview-phone-tile[data-shape='half'] {
+    grid-column: span 1;
+  }
+  :is(.market-dashboard, .vendor-admin)
+    .overview-phone
+    > .overview-phone-tile
+    > :is(.farmstand-panel.card.ui-card, section) {
+    height: auto;
+  }
+  :is(.market-dashboard, .vendor-admin)
+    .overview-phone
+    > .overview-phone-tile
+    > .farmstand-panel.card.ui-card:not(.markets-next) {
+    padding: 14px;
+    border-radius: 14px;
+  }
+  :is(.market-dashboard, .vendor-admin)
+    .overview-phone
+    .vendor-dashboard-panel-header {
+    margin-bottom: 10px;
+  }
+  :is(.market-dashboard, .vendor-admin)
+    .overview-phone
+    .vendor-dashboard-panel-header
+    h2 {
+    font-size: 15.5px;
+  }
+  /* "View all" and its neighbours: a comfortable tap target. */
+  :is(.market-dashboard, .vendor-admin)
+    .overview-phone
+    .vendor-dashboard-panel-header
+    .farmstand-text-action {
+    min-height: 40px;
+    margin-block: -10px;
+    padding-inline: 4px;
+  }
+
+  /* ---- Heading: the period select sits on the title row ----------------- */
+  .vendor-admin
+    .vendor-dashboard
+    > .finance-heading:has(.vendor-dashboard-actions) {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .vendor-admin
+    .vendor-dashboard
+    > .finance-heading
+    > .vendor-dashboard-actions {
+    display: block;
+    flex: 0 0 176px;
+    width: 176px;
+    min-width: 0;
+    margin: 0;
+  }
+
+  /* ---- Key metrics: small tiles two to a row ---------------------------- */
+  :is(.market-dashboard, .vendor-admin)
+    .markets-summary.ui-kpi-grid.overview-phone-kpis {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-flow: row;
+    gap: 10px;
+    height: auto;
+    overflow: visible;
+  }
+  :is(.market-dashboard, .vendor-admin)
+    .overview-phone-kpis
+    > .markets-stat.farmstand-panel.card.ui-card {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr auto;
+    align-content: start;
+    align-items: start;
+    gap: 8px;
+    min-height: 124px;
+    padding: 12px 14px;
+    border-radius: 14px;
+  }
+  :is(.market-dashboard, .vendor-admin)
+    .overview-phone-kpis
+    > .markets-stat
+    > .markets-stat-icon {
+    display: grid;
+    width: 32px;
+    height: 32px;
+    border-radius: 10px;
+  }
+  :is(.market-dashboard, .vendor-admin)
+    .overview-phone-kpis
+    > .markets-stat
+    > .markets-stat-icon
+    .farmstand-icon {
+    width: 17px;
+    height: 17px;
+  }
+  :is(.market-dashboard, .vendor-admin)
+    .overview-phone-kpis
+    > .markets-stat
+    > dl {
+    display: grid;
+    gap: 2px;
+    min-width: 0;
+    margin: 0;
+  }
+  :is(.market-dashboard, .vendor-admin)
+    .overview-phone-kpis
+    > .markets-stat
+    > dl
+    > dt {
+    display: block;
+    overflow: hidden;
+    color: var(--brand-muted);
+    font-size: 12.5px;
+    font-weight: 600;
+    line-height: 1.3;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  :is(.market-dashboard, .vendor-admin)
+    .overview-phone-kpis
+    > .markets-stat
+    > dl
+    > dd {
+    overflow: hidden;
+    margin: 0;
+    font-size: 23px;
+    line-height: 1.2;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  /* The hint line stays on the tile (two lines at most). */
+  :is(.market-dashboard, .vendor-admin)
+    .overview-phone-kpis
+    > .markets-stat
+    > p {
+    display: -webkit-box;
+    grid-column: 1;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    margin: 0;
+    font-size: 11.5px;
+    line-height: 1.35;
+  }
+  :is(.market-dashboard, .vendor-admin)
+    .overview-phone-kpis
+    > .markets-stat
+    > p:empty {
+    display: none;
+  }
+  /* An odd one out closes the group as a wide, short tile: icon, label over
+     hint, and the number at the end. */
+  :is(.market-dashboard, .vendor-admin)
+    .overview-phone-kpis
+    > .markets-stat.farmstand-panel.card.ui-card:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-rows: auto auto;
+    align-content: center;
+    align-items: center;
+    gap: 2px 12px;
+    min-height: 64px;
+  }
+  :is(.market-dashboard, .vendor-admin)
+    .overview-phone-kpis
+    > .markets-stat:last-child:nth-child(odd)
+    > .markets-stat-icon {
+    grid-row: 1 / -1;
+  }
+  :is(.market-dashboard, .vendor-admin)
+    .overview-phone-kpis
+    > .markets-stat:last-child:nth-child(odd)
+    > dl {
+    display: contents;
+  }
+  :is(.market-dashboard, .vendor-admin)
+    .overview-phone-kpis
+    > .markets-stat:last-child:nth-child(odd)
+    > dl
+    > dt {
+    grid-column: 2;
+    grid-row: 1;
+    color: var(--brand-foreground);
+  }
+  :is(.market-dashboard, .vendor-admin)
+    .overview-phone-kpis
+    > .markets-stat:last-child:nth-child(odd)
+    > dl
+    > dd {
+    grid-column: 3;
+    grid-row: 1 / -1;
+    align-self: center;
+    font-size: 25px;
+  }
+  :is(.market-dashboard, .vendor-admin)
+    .overview-phone-kpis
+    > .markets-stat:last-child:nth-child(odd)
+    > p {
+    grid-column: 2;
+    grid-row: 2;
+    -webkit-line-clamp: 1;
+  }
+  :is(.market-dashboard, .vendor-admin)
+    .overview-phone-kpis
+    > .markets-stat:last-child:nth-child(odd):has(> p:empty)
+    > dl
+    > dt {
+    grid-row: 1 / -1;
+  }
+
+  /* ---- Needs attention: one compact row per item ------------------------ */
+  :is(.market-dashboard, .vendor-admin)
+    .overview-phone
+    .vendor-dashboard-urgent-list {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  :is(.market-dashboard, .vendor-admin)
+    .overview-phone
+    .vendor-dashboard-urgent-card {
+    gap: 10px;
+    min-height: 56px;
+    padding: 10px 12px;
+  }
+
+  /* ---- Next market: a wide tile ----------------------------------------- */
+  :is(.market-dashboard, .vendor-admin)
+    .overview-phone
+    .vendor-dashboard-next-body {
+    grid-template-columns: 84px minmax(0, 1fr);
+    gap: 8px 4px;
+    overflow: visible;
+  }
+  :is(.market-dashboard, .vendor-admin)
+    .overview-phone
+    .vendor-dashboard-date-tile.markets-next-art {
+    min-height: 96px;
+  }
+  :is(.market-dashboard, .vendor-admin)
+    .overview-phone
+    .vendor-dashboard-date-tile
+    strong {
+    font-size: 34px;
+    letter-spacing: -1px;
+  }
+  :is(.market-dashboard, .vendor-admin)
+    .overview-phone
+    .vendor-dashboard-date-tile
+    span {
+    font-size: 10.5px;
+  }
+  :is(.market-dashboard, .vendor-admin)
+    .overview-phone
+    .vendor-dashboard-next
+    .markets-next-content
+    h3 {
+    margin: 0;
+    font-size: 17px;
+    line-height: 1.25;
+  }
+  :is(.market-dashboard, .vendor-admin)
+    .overview-phone
+    .vendor-dashboard-next-actions {
+    flex-wrap: nowrap;
+    gap: 8px;
+  }
+  :is(.market-dashboard, .vendor-admin)
+    .overview-phone
+    .vendor-dashboard-next-actions
+    .farmstand-button {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 44px;
+    padding-inline: 10px;
+    white-space: nowrap;
+  }
+  /* "Also coming up" is part of the tile on a phone. */
+  :is(.market-dashboard, .vendor-admin)
+    .overview-phone
+    .vendor-dashboard-later {
+    display: block;
+    margin-top: 4px;
+  }
+  :is(.market-dashboard, .vendor-admin)
+    .overview-phone
+    .vendor-dashboard-later
+    ul {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  :is(.market-dashboard, .vendor-admin)
+    .overview-phone
+    .vendor-dashboard-later
+    a {
+    min-height: 44px;
+  }
+
+  /* ---- List tiles -------------------------------------------------------- */
+  :is(.market-dashboard, .vendor-admin)
+    .overview-phone
+    :is(
+      .vendor-dashboard-tasks,
+      .vendor-dashboard-products-list,
+      .vendor-dashboard-orders-scroll
+    ) {
+    max-height: none;
+    overflow: visible;
+  }
+  :is(.market-dashboard, .vendor-admin)
+    .overview-phone
+    .vendor-dashboard-products-list {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+  :is(.market-dashboard, .vendor-admin)
+    .overview-phone
+    .vendor-dashboard-tasks
+    li {
+    align-items: center;
+    padding: 0;
+  }
+  :is(.market-dashboard, .vendor-admin)
+    .overview-phone
+    .vendor-dashboard-tasks
+    a {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-height: 44px;
+    padding-block: 6px;
+  }
+  :is(.market-dashboard, .vendor-admin)
+    .overview-phone
+    .vendor-dashboard-orders-table
+    tbody
+    :is(th, td) {
+    height: 44px;
+    padding-block: 6px;
+  }
+
+  /* ---- Charts ------------------------------------------------------------ */
+  :is(.market-dashboard, .vendor-admin)
+    .overview-phone
+    .vendor-dashboard-trend
+    .vendor-dashboard-fill {
+    flex: none;
+    height: 190px;
+    min-height: 0;
+    overflow: hidden;
+  }
+  /* A ring on its own row: ring beside its key. */
+  :is(.market-dashboard, .vendor-admin)
+    .overview-phone
+    .vendor-dashboard-donut
+    .finance-donut {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    column-gap: 18px;
+  }
+  :is(.market-dashboard, .vendor-admin)
+    .overview-phone
+    .vendor-dashboard-donut
+    .finance-donut-plot {
+    width: 124px;
+    margin: 0;
+  }
+  /* Two rings sharing a row: square tiles, ring above its key. */
+  :is(.market-dashboard, .vendor-admin)
+    .overview-phone
+    > [data-shape='half']
+    .vendor-dashboard-donut
+    .finance-donut {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 10px;
+  }
+  :is(.market-dashboard, .vendor-admin)
+    .overview-phone
+    > [data-shape='half']
+    .vendor-dashboard-donut
+    .finance-donut-plot {
+    width: min(100%, 112px);
+    margin: 0 auto;
+  }
+  :is(.market-dashboard, .vendor-admin)
+    .overview-phone
+    > [data-shape='half']
+    .vendor-dashboard-donut
+    .finance-donut-legend {
+    font-size: 12px;
+    gap: 6px;
+  }
+  :is(.market-dashboard, .vendor-admin)
+    .overview-phone
+    > [data-shape='half']
+    .vendor-dashboard-panel-header
+    h2 {
+    font-size: 14px;
+  }
+}

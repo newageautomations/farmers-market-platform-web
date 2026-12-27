@@ -30,31 +30,37 @@ import '@market/ui/workspace.css';
 import { MarketApplications } from './MarketApplications';
 import { MarketsPagination } from './MarketsPagination';
 import { MarketsSummary } from './MarketsSummary';
-import { usePhoneRecords } from '../market/mobile';
+import { usePhoneRecords, usePhoneSheet } from '../market/mobile';
 
-type View = 'overview' | 'applications' | 'upcoming-dates';
+type View = 'overview' | 'upcoming-dates';
 const hashView = (): View =>
-  window.location.hash === '#applications'
-    ? 'applications'
-    : window.location.hash === '#upcoming-dates'
-      ? 'upcoming-dates'
-      : 'overview';
+  window.location.hash === '#upcoming-dates' ? 'upcoming-dates' : 'overview';
 
-export function MarketsWorkspace({
-  service,
-  relationshipTools,
-  initialView,
-}: {
-  service: VendorService;
-  relationshipTools: ReactNode;
-  initialView?: View;
-}) {
+/**
+ * Applications used to be a tab here. Links saved from then
+ * (`/vendor/markets#applications`) continue to the standalone page, keeping
+ * any query such as `?linkRequest=`.
+ */
+function leaveForApplications() {
+  if (window.location.hash !== '#applications') return false;
+  window.history.replaceState(
+    null,
+    '',
+    '/vendor/applications' + window.location.search,
+  );
+  // Deferred: on first render the router's own listener is attached after
+  // this component's effect runs.
+  window.setTimeout(() => window.dispatchEvent(new PopStateEvent('popstate')));
+  return true;
+}
+
+export function MarketsWorkspace({ service }: { service: VendorService }) {
   const [revision, setRevision] = useState(0);
-  const [view, setView] = useState<View>(() => initialView ?? hashView());
+  const [view, setView] = useState<View>(hashView);
   useEffect(() => {
-    if (initialView)
-      window.history.replaceState(null, '', '/vendor/markets#' + initialView);
-    const sync = () => setView(hashView());
+    const sync = () => {
+      if (!leaveForApplications()) setView(hashView());
+    };
     sync();
     window.addEventListener('hashchange', sync);
     window.addEventListener('popstate', sync);
@@ -62,7 +68,7 @@ export function MarketsWorkspace({
       window.removeEventListener('hashchange', sync);
       window.removeEventListener('popstate', sync);
     };
-  }, [initialView]);
+  }, []);
   function changeView(next: View) {
     if (next === view) return;
     window.history.pushState(null, '', '/vendor/markets#' + next);
@@ -73,7 +79,7 @@ export function MarketsWorkspace({
       icon="store"
       className="vendor-markets farmstand-controls"
       title="Markets"
-      description="Your markets, applications and upcoming dates, all in one place."
+      description="Your markets and upcoming dates, all in one place."
       actions={
         mayCommand(service.context, 'ManageOwnMarketParticipation') && (
           <VendorManagedMarkets
@@ -92,12 +98,6 @@ export function MarketsWorkspace({
           icon: 'store',
         },
         {
-          value: 'applications',
-          label: 'Applications',
-          href: '/vendor/markets#applications',
-          icon: 'receipt-text',
-        },
-        {
           value: 'upcoming-dates',
           label: 'Upcoming Dates',
           href: '/vendor/markets#upcoming-dates',
@@ -112,20 +112,43 @@ export function MarketsWorkspace({
             onDates={() => changeView('upcoming-dates')}
           />
         )}
-        {view === 'applications' && (
-          <>
-            {service.applications &&
-            mayCommand(service.context, 'ManageOwnMarketParticipation') ? (
-              <MarketApplications service={service} />
-            ) : (
-              <EmptyState title="Applications unavailable">
-                <p>Your account does not have access to applications here.</p>
-              </EmptyState>
-            )}
-            {relationshipTools}
-          </>
-        )}
         {view === 'upcoming-dates' && <UpcomingMarketDates service={service} />}
+      </div>
+    </WorkspaceFrame>
+  );
+}
+
+/**
+ * The standalone Applications page (`/vendor/applications`): the Markets
+ * heading presentation without the Markets menu or its date-creation actions.
+ */
+export function ApplicationsWorkspace({
+  service,
+  relationshipTools,
+}: {
+  service: VendorService;
+  relationshipTools: ReactNode;
+}) {
+  return (
+    <WorkspaceFrame
+      icon="receipt-text"
+      className="vendor-markets vendor-applications farmstand-controls"
+      title="Applications"
+      description="Find markets to apply to and keep track of your applications."
+      value="applications"
+      onChange={() => undefined}
+      tabs={[]}
+    >
+      <div className="markets-view">
+        {service.applications &&
+        mayCommand(service.context, 'ManageOwnMarketParticipation') ? (
+          <MarketApplications service={service} />
+        ) : (
+          <EmptyState title="Applications unavailable">
+            <p>Your account does not have access to applications here.</p>
+          </EmptyState>
+        )}
+        {relationshipTools}
       </div>
     </WorkspaceFrame>
   );
@@ -197,6 +220,8 @@ function MarketsOverview({
   onDates: () => void;
 }) {
   const records = usePhoneRecords();
+  // Phones open with the list itself; the counts stay on wider screens.
+  const phone = usePhoneSheet();
   const read = useCallback(() => readMarketsOverview(service), [service]);
   const query = useRead(`markets-overview:${service.vendorId}`, read);
   const [search, setSearch] = useState(''),
@@ -244,29 +269,31 @@ function MarketsOverview({
       <ReadState skeleton="stats" {...query} retry={query.refresh} />
       {query.data && (
         <>
-          <MarketsSummary
-            items={[
-              {
-                label: 'Active markets',
-                value: active.length,
-                hint: 'Approved market memberships',
-                icon: 'store' as const,
-              },
-              {
-                label: 'Pending memberships',
-                value: rows.filter((r) => r.membership.status === 'pending')
-                  .length,
-                hint: 'Awaiting market approval',
-                icon: 'receipt-text' as const,
-              },
-              {
-                label: 'Upcoming market dates',
-                value: upcoming.length,
-                hint: 'Across active markets in the next 30 days',
-                icon: 'calendar-days' as const,
-              },
-            ]}
-          />
+          {!phone && (
+            <MarketsSummary
+              items={[
+                {
+                  label: 'Active markets',
+                  value: active.length,
+                  hint: 'Approved market memberships',
+                  icon: 'store' as const,
+                },
+                {
+                  label: 'Pending memberships',
+                  value: rows.filter((r) => r.membership.status === 'pending')
+                    .length,
+                  hint: 'Awaiting market approval',
+                  icon: 'receipt-text' as const,
+                },
+                {
+                  label: 'Upcoming market dates',
+                  value: upcoming.length,
+                  hint: 'Across active markets in the next 30 days',
+                  icon: 'calendar-days' as const,
+                },
+              ]}
+            />
+          )}
           <div className="markets-columns">
             <FarmstandPanel
               as="section"
@@ -319,7 +346,7 @@ function MarketsOverview({
               {visible.length ? (
                 <FarmstandTable
                   label="Your markets"
-                  recordDetails={records({ status: 2, action: 3 })}
+                  recordDetails={records({ status: 2 })}
                   wide
                   headings={[
                     'Market',

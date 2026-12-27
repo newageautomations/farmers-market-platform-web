@@ -1,0 +1,115 @@
+/* Phone presentation: products. Loaded after market-mobile.css and vendor-mobile.css
+   (see market/mobile.tsx). Rules are scoped to .market-dashboard and/or
+   .vendor-admin; phone-only rules sit under (max-width: 767px). */
+
+@media (max-width: 767px) {
+  /* Products list: search on its own line, then Categories and Stock as one
+     evenly divided row that never wraps. */
+  .vendor-admin .catalog-workspace .catalog-controls {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .vendor-admin .catalog-workspace .catalog-controls > .farmstand-search {
+    grid-column: 1 / -1;
+  }
+  .vendor-admin .catalog-workspace .catalog-controls > .farmstand-select-wrap,
+  .vendor-admin
+    .catalog-workspace
+    .catalog-controls
+    .farmstand-select.ui-select.ui-select {
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+  }
+  .vendor-admin
+    .catalog-workspace
+    .catalog-controls
+    .farmstand-select.ui-select.ui-select {
+    min-height: 42px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* Product cards carry their stock status as a soft tint instead of a badge.
+     In stock keeps the normal surface. The badge text stays for screen readers. */
+  .vendor-admin
+    .catalog-table
+    .ui-record-row
+    .catalog-on-hand
+    > .farmstand-stock-badge {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .vendor-admin
+    .catalog-table
+    .ui-record-row.ui-record-row.ui-record-row:has(.farmstand-stock-low) {
+    border-color: color-mix(
+      in srgb,
+      var(--status-warning-fg) 30%,
+      var(--status-warning-bg)
+    );
+    background: var(--status-warning-bg);
+  }
+  .vendor-admin
+    .catalog-table
+    .ui-record-row.ui-record-row.ui-record-row:has(.farmstand-stock-out) {
+    border-color: color-mix(
+      in srgb,
+      var(--status-danger-fg) 30%,
+      var(--status-danger-bg)
+    );
+    background: var(--status-danger-bg);
+  }
+  .vendor-admin
+    .catalog-table
+    .ui-record-row.ui-record-row.ui-record-row:has(.farmstand-stock-unknown) {
+    border-color: color-mix(
+      in srgb,
+      var(--status-neutral-fg) 25%,
+      var(--status-neutral-bg)
+    );
+    background: var(--status-neutral-bg);
+  }
+  .vendor-admin
+    .catalog-table
+    .ui-record-row:has(.farmstand-stock-low)
+    .catalog-on-hand
+    > strong {
+    color: var(--status-warning-fg);
+  }
+  .vendor-admin
+    .catalog-table
+    .ui-record-row:has(.farmstand-stock-out)
+    .catalog-on-hand
+    > strong {
+    color: var(--status-danger-fg);
+  }
+
+  /* Product and variant editors: thinner collapsed cards. No subtitle blurb on
+     Product details or Additional information, no icon on Product details. */
+  .vendor-admin
+    .product-editor
+    :is(.product-details, .product-information)
+    > summary
+    .product-information-description,
+  .vendor-admin .product-editor .product-details-heading > svg {
+    display: none;
+  }
+  .vendor-admin .product-editor :is(.product-details, .product-information) {
+    --ui-disclosure-summary-padding: 12px 22px;
+  }
+  .vendor-admin
+    .product-editor
+    :is(.product-details, .product-information)
+    > summary {
+    min-height: 52px;
+  }
+}

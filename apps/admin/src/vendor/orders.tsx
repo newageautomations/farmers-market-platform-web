@@ -1,6 +1,6 @@
 import { scrollToPaginatedTable } from '@market/ui';
 import { useCallback, useState, type MouseEvent, type ReactNode } from 'react';
-import { Badge, EmptyState, Field, UtilityIcon } from '@market/ui';
+import { Badge, Dialog, EmptyState, Field, UtilityIcon } from '@market/ui';
 import {
   FarmstandButton,
   FarmstandIcon,
@@ -30,7 +30,7 @@ import type { VendorService } from './service';
 import '@market/ui/farmstand.css';
 import './order-detail.css';
 import './orders.css';
-import { usePhoneRecords } from '../market/mobile';
+import { PhoneFilters, usePhoneRecords, usePhoneSheet } from '../market/mobile';
 
 function navigate(event: MouseEvent<HTMLAnchorElement>) {
   if (
@@ -64,6 +64,73 @@ function created(value: string | null) {
     : 'Unavailable';
 }
 
+function orderHref(order: OrdersRow) {
+  return `/vendor/orders/${encodeURIComponent(order.portion.operationalOrderId)}`;
+}
+function PaymentBadge({ order }: { order: OrdersRow }) {
+  const payment = orderPayment(order);
+  return (
+    <Badge tone={payment.tone} className="orders-status">
+      {payment.value === 'PAID' ? (
+        <UtilityIcon name="check" />
+      ) : payment.tone === 'warning' ? (
+        <UtilityIcon name="clock" />
+      ) : payment.value.includes('REFUND') ? (
+        <UtilityIcon name="refresh" />
+      ) : (
+        <span aria-hidden="true">−</span>
+      )}
+      {payment.label}
+    </Badge>
+  );
+}
+function PickupBadge({ order }: { order: OrdersRow }) {
+  const pickup = orderPickup(order);
+  const pickupTone =
+    pickup === 'Ready for Pickup'
+      ? 'success'
+      : ['Awaiting Fulfillment', 'Partially fulfilled'].includes(pickup)
+        ? 'warning'
+        : pickup === 'Cancelled'
+          ? 'danger'
+          : 'neutral';
+  return (
+    <Badge tone={pickupTone} className="orders-status">
+      {pickup === 'Ready for Pickup' ? (
+        <span className="orders-status-dot" aria-hidden="true" />
+      ) : pickup === 'Picked up' ? (
+        <UtilityIcon name="check" />
+      ) : pickupTone === 'warning' ? (
+        <UtilityIcon name="clock" />
+      ) : (
+        <span aria-hidden="true">−</span>
+      )}
+      {pickup}
+    </Badge>
+  );
+}
+function MarketFact({ order }: { order: OrdersRow }) {
+  const market =
+    order.portion.marketName ??
+    (order.sale?.context.marketId ? order.sale.context.label : null);
+  return market ? (
+    <>
+      <span className="orders-market-fact">
+        <FarmstandIcon name="map-pin" />
+        {market}
+      </span>
+      <small className="orders-market-fact">
+        <FarmstandIcon name="calendar-days" />
+        {marketDate(order.portion.occurrenceStartsAt)}
+      </small>
+    </>
+  ) : (
+    <span className="orders-no-market">
+      <FarmstandIcon name="layers" /> Independent sale
+    </span>
+  );
+}
+
 export function Orders({
   service,
   id,
@@ -90,6 +157,9 @@ export function OrdersWorkspace({
   header?: (orders: OrdersRow[] | undefined) => ReactNode;
 }) {
   const records = usePhoneRecords();
+  // Vendor phone: stats first, filters behind one button, rows open a sheet.
+  const phone = usePhoneSheet();
+  const [opened, setOpened] = useState<OrdersRow>();
   const read = useCallback(
     () => readOrdersWorkspace(service, customerScope),
     [service, customerScope],
@@ -202,6 +272,44 @@ export function OrdersWorkspace({
     anchor.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
+  const activeFilters =
+    Number(!!filters.search.trim()) +
+    [
+      filters.market,
+      filters.occurrence,
+      filters.range,
+      filters.saleType,
+      filters.payment,
+      filters.pickup,
+    ].filter((value) => value !== 'all').length +
+    Number(filters.sort !== 'newest');
+  const summaryPanel = query.data && !customerScope && (
+    <FarmstandPanel className="orders-summary">
+      <div aria-label="Order summary" className="orders-summary-items">
+        {summary.map((item) => (
+          <div
+            key={item.label}
+            className={`orders-summary-item orders-summary-${item.tone}`}
+            title={
+              item.label === 'completed today'
+                ? 'Confirmed sale completion dates. Pickup completion dates are unavailable in the current order projection.'
+                : undefined
+            }
+          >
+            {item.icon ? (
+              <FarmstandIcon name={item.icon} />
+            ) : (
+              <UtilityIcon name="clock" />
+            )}
+            <span>
+              <strong>{item.count}</strong>{' '}
+              <span className="orders-summary-label">{item.label}</span>
+            </span>
+          </div>
+        ))}
+      </div>
+    </FarmstandPanel>
+  );
   return (
     <div className="order-detail orders-page">
       {header ? (
@@ -219,208 +327,188 @@ export function OrdersWorkspace({
               </p>
             </div>
           </div>
-          <div className="orders-heading-actions">
-            <FarmstandButton
-              variant="secondary"
-              disabled={!query.data || !visible.length || query.loading}
-              onClick={exportOrders}
-            >
-              <UtilityIcon name="arrow-down" />
-              Export Orders
-            </FarmstandButton>
-            {service.pos &&
-              service.context.permissions.includes('OperateOwnPos') && (
-                <FarmstandLink
-                  href="/vendor/pos"
-                  onClick={navigate}
-                  variant="primary"
-                >
-                  <FarmstandIcon name="plus" />
-                  Create Sale
-                </FarmstandLink>
-              )}
-          </div>
+          {!phone && (
+            <div className="orders-heading-actions">
+              <FarmstandButton
+                variant="secondary"
+                disabled={!query.data || !visible.length || query.loading}
+                onClick={exportOrders}
+              >
+                <UtilityIcon name="arrow-down" />
+                Export Orders
+              </FarmstandButton>
+              {service.pos &&
+                service.context.permissions.includes('OperateOwnPos') && (
+                  <FarmstandLink
+                    href="/vendor/pos"
+                    onClick={navigate}
+                    variant="primary"
+                  >
+                    <FarmstandIcon name="plus" />
+                    Create Sale
+                  </FarmstandLink>
+                )}
+            </div>
+          )}
         </header>
       )}
-      <FarmstandPanel className="orders-toolbar">
-        <div className="orders-filters-top">
-          <div className="orders-search field">
-            <label htmlFor="orders-search">Search</label>
-            <FarmstandSearch
-              id="orders-search"
-              placeholder="Customer, order number, or cashier reference"
-              value={filters.search}
-              onChange={(event) => change({ search: event.target.value })}
-            />
-          </div>
-          <Field id="orders-market" label="Market">
-            <FarmstandSelect
-              id="orders-market"
-              icon="store"
-              value={filters.market}
-              onChange={(event) =>
-                change({ market: event.target.value, occurrence: 'all' })
-              }
-            >
-              <option value="all">All Markets</option>
-              {[...markets].map(([id, name]) => (
-                <option key={id} value={id}>
-                  {name}
-                </option>
-              ))}
-            </FarmstandSelect>
-          </Field>
-          <Field id="orders-market-date" label="Market Date">
-            <FarmstandSelect
-              id="orders-market-date"
-              icon="calendar-days"
-              value={filters.occurrence}
-              onChange={(event) => change({ occurrence: event.target.value })}
-            >
-              <option value="all">All Market Dates</option>
-              {[...occurrences]
-                .sort((a, b) => (a[1] ?? '').localeCompare(b[1] ?? ''))
-                .map(([id, date]) => (
+      {phone && summaryPanel}
+      <PhoneFilters active={activeFilters}>
+        <FarmstandPanel className="orders-toolbar">
+          <div className="orders-filters-top">
+            <div className="orders-search field">
+              <label htmlFor="orders-search">Search</label>
+              <FarmstandSearch
+                id="orders-search"
+                placeholder="Customer, order number, or cashier reference"
+                value={filters.search}
+                onChange={(event) => change({ search: event.target.value })}
+              />
+            </div>
+            <Field id="orders-market" label="Market">
+              <FarmstandSelect
+                id="orders-market"
+                icon="store"
+                value={filters.market}
+                onChange={(event) =>
+                  change({ market: event.target.value, occurrence: 'all' })
+                }
+              >
+                <option value="all">All Markets</option>
+                {[...markets].map(([id, name]) => (
                   <option key={id} value={id}>
-                    {marketDate(date)}
+                    {name}
                   </option>
                 ))}
-            </FarmstandSelect>
-          </Field>
-          <Field id="orders-date-range" label="Date Range">
-            <FarmstandSelect
-              id="orders-date-range"
-              icon="calendar-days"
-              value={filters.range}
-              onChange={(event) =>
-                event.target.value === 'custom'
-                  ? setCalendar(true)
-                  : change({ range: event.target.value })
-              }
-            >
-              <option value="all">All Dates</option>
-              {[7, 14, 30, 60].map((days) => (
-                <option key={days} value={days}>
-                  Last {days} days
-                </option>
-              ))}
-              <option value="custom">
-                Custom
-                {filters.range === 'custom'
-                  ? `: ${filters.custom.from} to ${filters.custom.to}`
-                  : ''}
-              </option>
-            </FarmstandSelect>
-          </Field>
-        </div>
-        <div className="orders-filters-bottom">
-          <Field id="orders-sale-type" label="Sale Type">
-            <FarmstandSelect
-              id="orders-sale-type"
-              icon="layers"
-              value={filters.saleType}
-              onChange={(event) => change({ saleType: event.target.value })}
-            >
-              <option value="all">All Sale Types</option>
-              {[
-                'Market Pickup',
-                'Independent Sale',
-                'Online Order',
-                'Market Sale',
-                'In-person Sale',
-              ].map((type) => (
-                <option key={type}>{type}</option>
-              ))}
-            </FarmstandSelect>
-          </Field>
-          <Field id="orders-payment" label="Payment Status">
-            <FarmstandSelect
-              id="orders-payment"
-              icon="credit-card"
-              value={filters.payment}
-              onChange={(event) => change({ payment: event.target.value })}
-            >
-              <option value="all">All Payment Statuses</option>
-              {payments.map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </FarmstandSelect>
-          </Field>
-          <Field id="orders-pickup" label="Pickup Status">
-            <FarmstandSelect
-              id="orders-pickup"
-              icon="package"
-              value={filters.pickup}
-              onChange={(event) => change({ pickup: event.target.value })}
-            >
-              <option value="all">All Pickup Statuses</option>
-              {[
-                'Ready for Pickup',
-                'Awaiting Fulfillment',
-                'Partially fulfilled',
-                'Picked up',
-                'Not Applicable',
-                'Cancelled',
-              ].map((status) => (
-                <option key={status}>{status}</option>
-              ))}
-            </FarmstandSelect>
-          </Field>
-          <div className="orders-sort">
-            <Field id="orders-sort" label="Sort By">
+              </FarmstandSelect>
+            </Field>
+            <Field id="orders-market-date" label="Market Date">
               <FarmstandSelect
-                id="orders-sort"
-                icon="arrow-right"
-                value={filters.sort}
-                onChange={(event) => change({ sort: event.target.value })}
+                id="orders-market-date"
+                icon="calendar-days"
+                value={filters.occurrence}
+                onChange={(event) => change({ occurrence: event.target.value })}
               >
-                <option value="newest">Newest first</option>
-                <option value="oldest">Oldest first</option>
+                <option value="all">All Market Dates</option>
+                {[...occurrences]
+                  .sort((a, b) => (a[1] ?? '').localeCompare(b[1] ?? ''))
+                  .map(([id, date]) => (
+                    <option key={id} value={id}>
+                      {marketDate(date)}
+                    </option>
+                  ))}
+              </FarmstandSelect>
+            </Field>
+            <Field id="orders-date-range" label="Date Range">
+              <FarmstandSelect
+                id="orders-date-range"
+                icon="calendar-days"
+                value={filters.range}
+                onChange={(event) =>
+                  event.target.value === 'custom'
+                    ? setCalendar(true)
+                    : change({ range: event.target.value })
+                }
+              >
+                <option value="all">All Dates</option>
+                {[7, 14, 30, 60].map((days) => (
+                  <option key={days} value={days}>
+                    Last {days} days
+                  </option>
+                ))}
+                <option value="custom">
+                  Custom
+                  {filters.range === 'custom'
+                    ? `: ${filters.custom.from} to ${filters.custom.to}`
+                    : ''}
+                </option>
               </FarmstandSelect>
             </Field>
           </div>
-        </div>
-        {filters.range === 'custom' && (
-          <FarmstandButton
-            variant="tertiary"
-            size="compact"
-            onClick={() => setCalendar(true)}
-          >
-            Edit custom date range
-          </FarmstandButton>
-        )}
-      </FarmstandPanel>
+          <div className="orders-filters-bottom">
+            <Field id="orders-sale-type" label="Sale Type">
+              <FarmstandSelect
+                id="orders-sale-type"
+                icon="layers"
+                value={filters.saleType}
+                onChange={(event) => change({ saleType: event.target.value })}
+              >
+                <option value="all">All Sale Types</option>
+                {[
+                  'Market Pickup',
+                  'Independent Sale',
+                  'Online Order',
+                  'Market Sale',
+                  'In-person Sale',
+                ].map((type) => (
+                  <option key={type}>{type}</option>
+                ))}
+              </FarmstandSelect>
+            </Field>
+            <Field id="orders-payment" label="Payment Status">
+              <FarmstandSelect
+                id="orders-payment"
+                icon="credit-card"
+                value={filters.payment}
+                onChange={(event) => change({ payment: event.target.value })}
+              >
+                <option value="all">All Payment Statuses</option>
+                {payments.map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </FarmstandSelect>
+            </Field>
+            <Field id="orders-pickup" label="Pickup Status">
+              <FarmstandSelect
+                id="orders-pickup"
+                icon="package"
+                value={filters.pickup}
+                onChange={(event) => change({ pickup: event.target.value })}
+              >
+                <option value="all">All Pickup Statuses</option>
+                {[
+                  'Ready for Pickup',
+                  'Awaiting Fulfillment',
+                  'Partially fulfilled',
+                  'Picked up',
+                  'Not Applicable',
+                  'Cancelled',
+                ].map((status) => (
+                  <option key={status}>{status}</option>
+                ))}
+              </FarmstandSelect>
+            </Field>
+            <div className="orders-sort">
+              <Field id="orders-sort" label="Sort By">
+                <FarmstandSelect
+                  id="orders-sort"
+                  icon="arrow-right"
+                  value={filters.sort}
+                  onChange={(event) => change({ sort: event.target.value })}
+                >
+                  <option value="newest">Newest first</option>
+                  <option value="oldest">Oldest first</option>
+                </FarmstandSelect>
+              </Field>
+            </div>
+          </div>
+          {filters.range === 'custom' && (
+            <FarmstandButton
+              variant="tertiary"
+              size="compact"
+              onClick={() => setCalendar(true)}
+            >
+              Edit custom date range
+            </FarmstandButton>
+          )}
+        </FarmstandPanel>
+      </PhoneFilters>
       <ReadState {...query} retry={query.refresh} />
       {query.data && (
         <>
-          {!customerScope && (
-            <FarmstandPanel className="orders-summary">
-              <div aria-label="Order summary" className="orders-summary-items">
-                {summary.map((item) => (
-                  <div
-                    key={item.label}
-                    className={`orders-summary-item orders-summary-${item.tone}`}
-                    title={
-                      item.label === 'completed today'
-                        ? 'Confirmed sale completion dates. Pickup completion dates are unavailable in the current order projection.'
-                        : undefined
-                    }
-                  >
-                    {item.icon ? (
-                      <FarmstandIcon name={item.icon} />
-                    ) : (
-                      <UtilityIcon name="clock" />
-                    )}
-                    <span>
-                      <strong>{item.count}</strong> {item.label}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </FarmstandPanel>
-          )}
+          {!phone && summaryPanel}
           <div className="orders-table-panel">
             <FarmstandTable
               label="Vendor orders"
@@ -429,6 +517,8 @@ export function OrdersWorkspace({
                 labels: shown.map(
                   (order) => `#${order.orderCode} · ${order.customer}`,
                 ),
+                // Phone: the order sheet below, with one "Open" action.
+                onOpen: (index) => setOpened(shown[index]),
               })}
               headings={[
                 'Order',
@@ -447,23 +537,6 @@ export function OrdersWorkspace({
               }}
             >
               {shown.map((order) => {
-                const payment = orderPayment(order),
-                  pickup = orderPickup(order);
-                const pickupTone =
-                  pickup === 'Ready for Pickup'
-                    ? 'success'
-                    : ['Awaiting Fulfillment', 'Partially fulfilled'].includes(
-                          pickup,
-                        )
-                      ? 'warning'
-                      : pickup === 'Cancelled'
-                        ? 'danger'
-                        : 'neutral';
-                const market =
-                  order.portion.marketName ??
-                  (order.sale?.context.marketId
-                    ? order.sale.context.label
-                    : null);
                 return (
                   // Native links provide keyboard and modified-click navigation.
                   <tr
@@ -483,15 +556,13 @@ export function OrdersWorkspace({
                         event.altKey
                       )
                         return;
-                      go(
-                        `/vendor/orders/${encodeURIComponent(order.portion.operationalOrderId)}`,
-                      );
+                      go(orderHref(order));
                     }}
                   >
                     <th scope="row">
                       <FarmstandLink
                         appearance="text"
-                        href={`/vendor/orders/${encodeURIComponent(order.portion.operationalOrderId)}`}
+                        href={orderHref(order)}
                         onClick={navigate}
                       >
                         #{order.orderCode}
@@ -507,53 +578,13 @@ export function OrdersWorkspace({
                       </small>
                     </td>
                     <td>
-                      {market ? (
-                        <>
-                          <span className="orders-market-fact">
-                            <FarmstandIcon name="map-pin" />
-                            {market}
-                          </span>
-                          <small className="orders-market-fact">
-                            <FarmstandIcon name="calendar-days" />
-                            {marketDate(order.portion.occurrenceStartsAt)}
-                          </small>
-                        </>
-                      ) : (
-                        <span className="orders-no-market">
-                          <FarmstandIcon name="layers" /> Independent sale
-                        </span>
-                      )}
+                      <MarketFact order={order} />
                     </td>
                     <td>
-                      <Badge tone={payment.tone} className="orders-status">
-                        {payment.value === 'PAID' ? (
-                          <UtilityIcon name="check" />
-                        ) : payment.tone === 'warning' ? (
-                          <UtilityIcon name="clock" />
-                        ) : payment.value.includes('REFUND') ? (
-                          <UtilityIcon name="refresh" />
-                        ) : (
-                          <span aria-hidden="true">−</span>
-                        )}
-                        {payment.label}
-                      </Badge>
+                      <PaymentBadge order={order} />
                     </td>
                     <td>
-                      <Badge tone={pickupTone} className="orders-status">
-                        {pickup === 'Ready for Pickup' ? (
-                          <span
-                            className="orders-status-dot"
-                            aria-hidden="true"
-                          />
-                        ) : pickup === 'Picked up' ? (
-                          <UtilityIcon name="check" />
-                        ) : pickupTone === 'warning' ? (
-                          <UtilityIcon name="clock" />
-                        ) : (
-                          <span aria-hidden="true">−</span>
-                        )}
-                        {pickup}
-                      </Badge>
+                      <PickupBadge order={order} />
                     </td>
                     <td>
                       <strong className="orders-total">
@@ -569,7 +600,7 @@ export function OrdersWorkspace({
                       <FarmstandLink
                         variant="secondary"
                         size="compact"
-                        href={`/vendor/orders/${encodeURIComponent(order.portion.operationalOrderId)}`}
+                        href={orderHref(order)}
                         onClick={navigate}
                         aria-label={`Open order ${order.orderCode}`}
                       >
@@ -627,6 +658,64 @@ export function OrdersWorkspace({
             )}
           </div>
         </>
+      )}
+      {opened && (
+        <Dialog
+          open
+          title={`#${opened.orderCode} · ${opened.customer}`}
+          onClose={() => setOpened(undefined)}
+          drawer
+          dismissOnBackdrop
+          className="ui-record-sheet orders-open-sheet"
+          actions={
+            <FarmstandLink
+              href={orderHref(opened)}
+              onClick={navigate}
+              variant="primary"
+            >
+              Open
+            </FarmstandLink>
+          }
+        >
+          <dl className="ui-record-facts">
+            <div>
+              <dt>Customer</dt>
+              <dd>{opened.customer}</dd>
+            </div>
+            <div>
+              <dt>Market / Date</dt>
+              <dd>
+                <MarketFact order={opened} />
+              </dd>
+            </div>
+            <div>
+              <dt>Payment</dt>
+              <dd>
+                <PaymentBadge order={opened} />
+              </dd>
+            </div>
+            <div>
+              <dt>Pickup</dt>
+              <dd>
+                <PickupBadge order={opened} />
+              </dd>
+            </div>
+            <div>
+              <dt>Total</dt>
+              <dd>
+                <strong className="orders-total">{orderTotal(opened)}</strong>
+              </dd>
+            </div>
+            <div>
+              <dt>Created</dt>
+              <dd>
+                <time dateTime={opened.portion.placedAt ?? undefined}>
+                  {created(opened.portion.placedAt)}
+                </time>
+              </dd>
+            </div>
+          </dl>
+        </Dialog>
       )}
       {calendar && (
         <OrdersDateRange

@@ -1,0 +1,323 @@
+/* Phone presentation: customers-discounts. Loaded after market-mobile.css and vendor-mobile.css
+   (see market/mobile.tsx). Rules are scoped to .market-dashboard and/or
+   .vendor-admin; phone-only rules sit under (max-width: 767px). */
+
+/* === Pickup, Customers, Team === */
+@media (max-width: 767px) {
+  /* ---- Pickup ---------------------------------------------------------- */
+  /* The quick status buttons stay on the page; every other control is behind
+     the Filters button (PhoneFilters in pickup.tsx). */
+  .vendor-admin .pickup-page .pickup-toolbar.farmstand-panel {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+    margin-bottom: 14px !important;
+    padding: 12px;
+  }
+  .vendor-admin .pickup-page .pickup-toolbar .phone-filters-button {
+    justify-self: start;
+  }
+  .vendor-admin .pickup-page .pickup-toolbar-bottom {
+    gap: 10px;
+    padding: 0;
+  }
+  .vendor-admin .pickup-page .pickup-status-filters {
+    gap: 8px;
+  }
+  .vendor-admin .pickup-page .pickup-status-filters .button {
+    min-height: 40px;
+  }
+  .vendor-admin .phone-filters-sheet .pickup-filters {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+    padding: 0;
+  }
+  /* The queue reads as a table: flat rows parted by hairlines, no card
+     outline around each one. */
+  .vendor-admin .pickup-queue table:has(> tbody > .ui-record-row) > tbody {
+    gap: 0;
+  }
+  .vendor-admin .pickup-queue .ui-record-row.ui-record-row.ui-record-row {
+    min-height: 52px;
+    padding: 10px 36px 10px 16px;
+    border: 0;
+    border-bottom: 1px solid
+      var(--markets-border, var(--farmstand-border, var(--brand-border)));
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+  }
+  .vendor-admin
+    .pickup-queue
+    .ui-record-row.ui-record-row.ui-record-row:last-child {
+    border-bottom: 0;
+  }
+  .vendor-admin
+    .pickup-queue
+    .ui-record-row.ui-record-row.ui-record-row.pickup-selected {
+    background: none;
+  }
+  .vendor-admin
+    .pickup-queue
+    .ui-record-row.ui-record-row.ui-record-row::after {
+    right: 18px;
+  }
+
+  /* ---- Customers ------------------------------------------------------- */
+  /* Quick stats lead the page, as on Orders; then the Filters button, then
+     the list. Only the button is left of the toolbar, so its panel drops
+     away. */
+  .vendor-admin .customers-page .customers-workspace {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .vendor-admin .customers-page .customers-workspace > * {
+    min-width: 0;
+  }
+  .vendor-admin .customers-page .customers-workspace > .summary-carousel-dots {
+    margin-bottom: 12px;
+  }
+  .vendor-admin .customers-page .customers-workspace > .customers-columns {
+    order: 2;
+  }
+  .vendor-admin
+    .customers-page
+    .customers-toolbar.farmstand-panel.card.ui-card {
+    order: 1;
+    margin: 0 0 12px !important;
+    padding: 0 !important;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+  }
+  .vendor-admin .customers-page .customers-toolbar > .phone-filters-button {
+    width: 100%;
+  }
+  .vendor-admin .phone-filters-sheet .customers-search-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+    padding: 0;
+  }
+
+  /* ---- Team (both roles) ------------------------------------------------ */
+  /* Tighter rows and sections: the desktop spacing leaves a phone mostly
+     empty. */
+  :is(.market-dashboard, .vendor-admin) .team-workspace {
+    gap: 10px;
+  }
+  :is(.market-dashboard, .vendor-admin) .team-workspace .team-columns,
+  :is(.market-dashboard, .vendor-admin) .team-workspace .team-directory {
+    gap: 10px;
+  }
+  :is(.market-dashboard, .vendor-admin) .team-workspace .team-directory-header {
+    padding: 12px 14px;
+  }
+  :is(.market-dashboard, .vendor-admin) .team-workspace .team-member {
+    gap: 6px 12px;
+    padding: 8px 14px;
+  }
+  :is(.market-dashboard, .vendor-admin) .team-workspace .team-member-top {
+    gap: 10px;
+  }
+  :is(.market-dashboard, .vendor-admin) .team-workspace .team-member-bottom {
+    margin-top: 6px;
+  }
+  :is(.market-dashboard, .vendor-admin) .team-workspace .team-actions {
+    gap: 8px;
+  }
+  :is(.market-dashboard, .vendor-admin)
+    .team-workspace
+    :is(.team-pending, .team-invite).farmstand-panel.card.ui-card {
+    padding: 14px;
+  }
+  :is(.market-dashboard, .vendor-admin) .team-workspace .team-invitations li {
+    gap: 6px 12px;
+    padding-block: 10px;
+  }
+  :is(.market-dashboard, .vendor-admin)
+    .team-workspace
+    .team-invitations
+    li:last-child {
+    padding-bottom: 0;
+  }
+  :is(.market-dashboard, .vendor-admin) .team-workspace .team-invite-heading {
+    margin-bottom: 12px;
+  }
+  :is(.market-dashboard, .vendor-admin) .team-workspace .team-access-form {
+    gap: 12px;
+  }
+  :is(.market-dashboard, .vendor-admin)
+    .team-workspace
+    .team-access-form
+    legend {
+    margin-bottom: 8px;
+  }
+  :is(.market-dashboard, .vendor-admin) .team-workspace .team-roles label {
+    gap: 4px;
+    padding: 10px 12px;
+  }
+  :is(.market-dashboard, .vendor-admin) .team-workspace .team-permissions {
+    gap: 6px;
+  }
+  :is(.market-dashboard, .vendor-admin) .team-workspace .team-form-footer {
+    padding-top: 12px;
+  }
+  /* Fields bring their own block margins; the grids already space them. */
+  :is(.market-dashboard, .vendor-admin)
+    .team-workspace
+    :is(.team-filters, .team-access-form)
+    :is(.field, .ui-field) {
+    margin-block: 0;
+  }
+  :is(.market-dashboard, .vendor-admin) .team-workspace .team-filters {
+    gap: 8px;
+    margin-top: 8px;
+  }
+  :is(.market-dashboard, .vendor-admin)
+    .team-workspace
+    .team-access-form
+    > fieldset {
+    margin: 0;
+    padding: 0;
+  }
+}
+
+/* === Discounts === */
+@media (max-width: 767px) {
+  /* ---- Discounts list --------------------------------------------------- */
+  /* Search on its own line, then Type and Status side by side. Every action
+     refreshes the list, so the Refresh button is left out on a phone. */
+  .vendor-admin .product-sales .catalog-controls {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 10px;
+    padding: 12px;
+  }
+  .vendor-admin .product-sales .catalog-controls > .farmstand-search {
+    grid-column: 1 / -1;
+  }
+  .vendor-admin .product-sales .catalog-controls > :is(select, .select) {
+    width: 100%;
+    min-width: 0;
+  }
+  /* With one filter (a single kind available) it takes the whole line. */
+  .vendor-admin
+    .product-sales
+    .catalog-controls
+    > :is(select, .select):nth-last-child(2):nth-child(2) {
+    grid-column: 1 / -1;
+  }
+  .vendor-admin .product-sales .catalog-controls > .discounts-refresh {
+    display: none;
+  }
+  /* The cards sit inside the panel with room on each side. */
+  .vendor-admin .product-sales .farmstand-panel .table-scroll {
+    margin: 0 12px 12px;
+  }
+  /* One card per discount: name over kind and status, Actions at the end. */
+  .vendor-admin
+    .product-sales
+    .ui-record-row.ui-record-row.ui-record-row:has(> .ui-record-action) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px 12px;
+    padding: 12px;
+  }
+  .vendor-admin .product-sales .ui-record-row.ui-record-row.ui-record-row > th {
+    grid-column: 1;
+    overflow-wrap: anywhere;
+  }
+  .vendor-admin
+    .product-sales
+    .ui-record-row.ui-record-row.ui-record-row
+    > td:not(.ui-record-action) {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  .vendor-admin
+    .product-sales
+    .ui-record-row.ui-record-row.ui-record-row
+    > td.ui-record-action {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    align-self: center;
+  }
+  /* A comfortable tap target for the row menu and its items. */
+  .vendor-admin .product-sales .reward-actions .dropdown {
+    width: 100px;
+  }
+  .vendor-admin .product-sales .reward-actions summary {
+    min-height: 40px;
+  }
+  .vendor-admin .reward-actions .ui-disclosure-content .farmstand-button {
+    min-height: 44px;
+    font-size: 15px;
+  }
+
+  /* In the record sheet the row menu lines up with the other values. */
+  .vendor-admin .ui-record-sheet .ui-record-facts dd .reward-actions {
+    width: fit-content;
+    margin-left: auto;
+  }
+
+  /* ---- New discount: choose the kind ------------------------------------ */
+  .vendor-admin .discount-kind-choices .farmstand-button {
+    min-height: 72px;
+  }
+
+  /* ---- Discount and coupon forms ---------------------------------------- */
+  /* iOS gives date and time inputs an intrinsic minimum width that pushed
+     them past the screen edge. Let them shrink to their grid column, and
+     stack every field in one column. Text stays 16px (iOS zoom rule). */
+  .vendor-admin :is(.sale-wizard, .coupon-form) .reward-details-grid,
+  .vendor-admin :is(.sale-wizard, .coupon-form) .reward-rules-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .vendor-admin :is(.sale-wizard, .coupon-form) .field {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .vendor-admin
+    :is(.sale-wizard, .coupon-form)
+    input:is([type='datetime-local'], [type='date'], [type='time']) {
+    display: block;
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    font-size: 16px;
+    text-align: left;
+    -webkit-appearance: none;
+    appearance: none;
+  }
+  .vendor-admin
+    :is(.sale-wizard, .coupon-form)
+    input:is(
+      [type='datetime-local'],
+      [type='date'],
+      [type='time']
+    )::-webkit-date-and-time-value {
+    min-width: 0;
+    text-align: left;
+  }
+  /* Review step: Back, Save and Publish share one line; the two final
+     actions are equally wide. */
+  .vendor-admin .sale-wizard .sale-final-actions {
+    align-items: stretch;
+    flex-wrap: nowrap;
+  }
+  .vendor-admin .sale-wizard .sale-final-actions > div {
+    flex: 1 1 0;
+    flex-wrap: nowrap;
+    min-width: 0;
+  }
+  .vendor-admin .sale-wizard .sale-final-actions > div > .farmstand-button {
+    flex: 1 1 0;
+    min-width: 0;
+    padding-inline: 10px;
+    white-space: nowrap;
+  }
+}

@@ -162,7 +162,7 @@ export function VendorDraftPreview({
                         cancelInformationRequests: true,
                       })
                       .then(() => {
-                        go('/vendor/markets#applications');
+                        go('/vendor/applications');
                       })
                       .catch(() => {
                         setConfirmation(false);

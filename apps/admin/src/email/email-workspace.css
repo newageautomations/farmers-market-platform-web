@@ -572,3 +572,52 @@
     animation: none;
   }
 }
+
+/* Vendor phone: the composer is the shared bottom sheet (`market-detail-sheet`). Fields and
+   the recipient list take the sheet's width, and the actions stack with Send first. */
+@media (max-width: 767px) {
+  .vendor-admin .direct-email-sheet .direct-email-composer,
+  .vendor-admin .direct-email-sheet .direct-email-stage,
+  .vendor-admin .direct-email-sheet .direct-email-stage > * {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .vendor-admin
+    .direct-email-sheet
+    :is(
+      .field,
+      .ui-field,
+      .ui-input,
+      .ui-textarea,
+      textarea,
+      select,
+      .farmstand-select-wrap,
+      .farmstand-search
+    ) {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+  }
+  .vendor-admin .direct-email-sheet .direct-email-stage {
+    gap: 12px;
+  }
+  .vendor-admin .direct-email-sheet .direct-email-stage :is(.field, .ui-field) {
+    margin-block: 0;
+  }
+  .vendor-admin .direct-email-sheet .direct-email-text,
+  .vendor-admin .direct-email-sheet dd {
+    overflow-wrap: anywhere;
+  }
+  .vendor-admin .direct-email-sheet .ui-actions.ui-modal-actions {
+    display: flex;
+    flex-direction: column-reverse;
+    align-items: stretch;
+    gap: 8px;
+  }
+  .vendor-admin .direct-email-sheet .ui-actions.ui-modal-actions > .button {
+    width: 100%;
+    min-height: 44px;
+    margin: 0;
+  }
+}

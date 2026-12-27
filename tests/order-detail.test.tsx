@@ -108,7 +108,7 @@ describe('individual order workspace', () => {
       'ui-status-warning',
     );
     expect(screen.getByRole('region', { name: 'Payment' })).toHaveTextContent(
-      'Settled refund$8.00',
+      'Refunded$8.00',
     );
     expect(screen.queryByText('Total paid')).not.toBeInTheDocument();
     expect(
@@ -146,7 +146,7 @@ describe('individual order workspace', () => {
       expect(screen.getByRole('progressbar')).toHaveValue(20),
     );
     expect(screen.getByRole('region', { name: 'Payment' })).toHaveTextContent(
-      'Settled refund$8.00',
+      'Refunded$8.00',
     );
   });
 

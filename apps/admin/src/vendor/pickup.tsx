@@ -30,7 +30,20 @@ import { vendorOrderStatus } from './order-presentation';
 import '@market/ui/farmstand.css';
 import './order-detail.css';
 import './pickup.css';
-import { DetailSheet, usePhoneRecords } from '../market/mobile';
+import {
+  DetailSheet,
+  PhoneFilters,
+  usePhoneRecords,
+  usePhoneSheet,
+} from '../market/mobile';
+
+/** The statuses offered as quick buttons above the queue. */
+const QUICK_STATUSES = [
+  'all',
+  'Ready for Pickup',
+  'Awaiting Fulfillment',
+  'Picked up',
+];
 
 function PickupStatusIcon({
   status,
@@ -116,6 +129,7 @@ export function VendorPickup({ service }: { service: VendorService }) {
   // Phones and tablets show the details in a sheet once a row is chosen.
   const [detailOpen, setDetailOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  const phone = usePhoneSheet();
   const orders = query.data ?? [];
   const markets = new Map(
     orders
@@ -156,6 +170,14 @@ export function VendorPickup({ service }: { service: VendorService }) {
   const refresh = () => {
     query.refresh();
   };
+  // Phones keep the quick status buttons on the page; everything else sits
+  // behind Filters. A status only the dropdown offers counts as a filter.
+  const activeFilters =
+    (search.trim() ? 1 : 0) +
+    (market !== 'all' ? 1 : 0) +
+    (occurrence !== 'all' ? 1 : 0) +
+    (payment !== 'all' ? 1 : 0) +
+    (QUICK_STATUSES.includes(status) ? 0 : 1);
   return (
     <div className="order-detail pickup-page" aria-busy={busy}>
       <header className="order-page-heading">
@@ -165,118 +187,117 @@ export function VendorPickup({ service }: { service: VendorService }) {
           </span>
           <h1>Pickup</h1>
         </div>
-        <FarmstandButton
-          variant="secondary"
-          disabled={busy || query.loading}
-          onClick={refresh}
-        >
-          Refresh orders
-        </FarmstandButton>
+        {!phone && (
+          <FarmstandButton
+            variant="secondary"
+            disabled={busy || query.loading}
+            onClick={refresh}
+          >
+            Refresh orders
+          </FarmstandButton>
+        )}
       </header>
       <FarmstandPanel className="pickup-toolbar">
-        <fieldset disabled={busy} className="pickup-filters">
-          <Field id="pickup-search" label="Search">
-            <FarmstandSearch
-              id="pickup-search"
-              placeholder="Customer name or order number"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-          </Field>
-          <Field id="pickup-market" label="Market">
-            <FarmstandSelect
-              id="pickup-market"
-              value={market}
-              onChange={(e) => {
-                setMarket(e.target.value);
-                setOccurrence('all');
-                setSelected(null);
-              }}
-            >
-              <option value="all">All markets</option>
-              {[...markets].map(([id, name]) => (
-                <option key={id} value={id}>
-                  {name}
-                </option>
-              ))}
-            </FarmstandSelect>
-          </Field>
-          <Field id="pickup-date" label="Pickup date">
-            <FarmstandSelect
-              id="pickup-date"
-              value={occurrence}
-              onChange={(e) => {
-                setOccurrence(e.target.value);
-                setSelected(null);
-              }}
-            >
-              <option value="all">All dates</option>
-              {[...dates]
-                .sort((a, b) => (a[1] ?? '').localeCompare(b[1] ?? ''))
-                .map(([id, startsAt]) => (
+        <PhoneFilters active={activeFilters} title="Pickup filters">
+          <fieldset disabled={busy} className="pickup-filters">
+            <Field id="pickup-search" label="Search">
+              <FarmstandSearch
+                id="pickup-search"
+                placeholder="Customer name or order number"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+            </Field>
+            <Field id="pickup-market" label="Market">
+              <FarmstandSelect
+                id="pickup-market"
+                value={market}
+                onChange={(e) => {
+                  setMarket(e.target.value);
+                  setOccurrence('all');
+                  setSelected(null);
+                }}
+              >
+                <option value="all">All markets</option>
+                {[...markets].map(([id, name]) => (
                   <option key={id} value={id}>
-                    {time(startsAt)}
+                    {name}
                   </option>
                 ))}
-            </FarmstandSelect>
-          </Field>
-          <Field id="pickup-status" label="Fulfillment status">
-            <FarmstandSelect
-              id="pickup-status"
-              value={status}
-              onChange={(e) => setStatus(e.target.value)}
-            >
-              {[
-                'all',
-                'Ready for Pickup',
-                'Awaiting Fulfillment',
-                'Partially fulfilled',
-                'Picked up',
-                'Cancelled',
-              ].map((s) => (
-                <option key={s} value={s}>
-                  {s === 'all' ? 'All statuses' : s}
-                </option>
-              ))}
-            </FarmstandSelect>
-          </Field>
-          <Field id="pickup-payment" label="Payment status">
-            <FarmstandSelect
-              id="pickup-payment"
-              value={payment}
-              onChange={(e) => setPayment(e.target.value)}
-            >
-              {[
-                'all',
-                'PAID',
-                'PARTIALLY_REFUNDED',
-                'REFUNDED',
-                'REFUND_REQUIRED',
-                'REFUND_FAILED',
-                'unknown',
-              ].map((s) => (
-                <option key={s} value={s}>
-                  {s === 'all'
-                    ? 'All statuses'
-                    : s === 'unknown'
-                      ? 'Unavailable'
-                      : vendorOrderStatus('payment', s).label}
-                </option>
-              ))}
-            </FarmstandSelect>
-          </Field>
-        </fieldset>
+              </FarmstandSelect>
+            </Field>
+            <Field id="pickup-date" label="Pickup date">
+              <FarmstandSelect
+                id="pickup-date"
+                value={occurrence}
+                onChange={(e) => {
+                  setOccurrence(e.target.value);
+                  setSelected(null);
+                }}
+              >
+                <option value="all">All dates</option>
+                {[...dates]
+                  .sort((a, b) => (a[1] ?? '').localeCompare(b[1] ?? ''))
+                  .map(([id, startsAt]) => (
+                    <option key={id} value={id}>
+                      {time(startsAt)}
+                    </option>
+                  ))}
+              </FarmstandSelect>
+            </Field>
+            <Field id="pickup-status" label="Fulfillment status">
+              <FarmstandSelect
+                id="pickup-status"
+                value={status}
+                onChange={(e) => setStatus(e.target.value)}
+              >
+                {[
+                  'all',
+                  'Ready for Pickup',
+                  'Awaiting Fulfillment',
+                  'Partially fulfilled',
+                  'Picked up',
+                  'Cancelled',
+                ].map((s) => (
+                  <option key={s} value={s}>
+                    {s === 'all' ? 'All statuses' : s}
+                  </option>
+                ))}
+              </FarmstandSelect>
+            </Field>
+            <Field id="pickup-payment" label="Payment status">
+              <FarmstandSelect
+                id="pickup-payment"
+                value={payment}
+                onChange={(e) => setPayment(e.target.value)}
+              >
+                {[
+                  'all',
+                  'PAID',
+                  'PARTIALLY_REFUNDED',
+                  'REFUNDED',
+                  'REFUND_REQUIRED',
+                  'REFUND_FAILED',
+                  'unknown',
+                ].map((s) => (
+                  <option key={s} value={s}>
+                    {s === 'all'
+                      ? 'All statuses'
+                      : s === 'unknown'
+                        ? 'Unavailable'
+                        : vendorOrderStatus('payment', s).label}
+                  </option>
+                ))}
+              </FarmstandSelect>
+            </Field>
+          </fieldset>
+        </PhoneFilters>
         <div className="pickup-toolbar-bottom">
           <div
             className="pickup-status-filters"
             aria-label="Pickup queue filters"
           >
-            {[
-              'all',
-              'Ready for Pickup',
-              'Awaiting Fulfillment',
-              'Picked up',
-            ].map((s) => (
+            {QUICK_STATUSES.map((s) => (
               <FarmstandButton
                 key={s}
                 size="compact"

@@ -200,7 +200,7 @@ describe('Phase F vendor original-unit refunds', () => {
     ).toBeDisabled();
     expect(
       screen.getByText(
-        'Customer refund: confirmed. Platform fee return: pending.',
+        'Money back to customer: confirmed. Platform fee back to you: pending.',
       ),
     ).toBeInTheDocument();
     expect(screen.getByText('Online payment fee: $1.69')).toBeInTheDocument();

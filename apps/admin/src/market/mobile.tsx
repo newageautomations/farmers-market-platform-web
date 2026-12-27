@@ -8,9 +8,20 @@ import {
   type ComponentProps,
   type ReactNode,
 } from 'react';
-import { DataTable, Dialog, UtilityIcon } from '@market/ui';
+import { Button, DataTable, Dialog, UtilityIcon } from '@market/ui';
+import { FarmstandIcon } from '@market/ui/farmstand';
 import './market-mobile.css';
 import '../vendor/vendor-mobile.css';
+// December 2026 phone review. One file per area, loaded last so they refine
+// the two stylesheets above without editing them.
+import '../mobile/shell.css';
+import '../mobile/products.css';
+import '../mobile/orders.css';
+import '../mobile/markets.css';
+import '../mobile/customers-discounts.css';
+import '../mobile/settings.css';
+import '../mobile/assistant.css';
+import '../mobile/overview.css';
 
 /**
  * Market Manager and Vendor phone and tablet presentation (`/market` and
@@ -123,6 +134,75 @@ export function usePhoneRecords() {
   const phone = usePhone();
   return (columns: RecordDetailsColumns = {}) =>
     vendor && phone ? { ...columns, sheet: true } : undefined;
+}
+
+/** True on a phone (767px or less) in the Market Manager or Vendor dashboard. */
+export function useDashboardPhone() {
+  return usePhone();
+}
+
+/**
+ * A page's filter controls. Everywhere except a Vendor phone the children
+ * render in place, unchanged. On a Vendor phone they sit behind one
+ * "Filters" button and open in the shared bottom sheet, so the list is the
+ * first thing on the page. The children stay mounted by the caller's own
+ * state: closing the sheet keeps every chosen filter.
+ *
+ * `active` is the number of filters that differ from their defaults; it is
+ * shown on the button so a hidden filter is never a surprise.
+ *
+ * No existing component fits: `DetailSheet` shows a selected record, and
+ * `Dialog` alone cannot render its content inline on desktop.
+ */
+export function PhoneFilters({
+  active = 0,
+  label = 'Filters',
+  title = 'Filters',
+  className = '',
+  children,
+}: {
+  active?: number;
+  label?: string;
+  title?: string;
+  className?: string;
+  children: ReactNode;
+}) {
+  const sheet = usePhoneSheet();
+  const [open, setOpen] = useState(false);
+  if (!sheet) return <>{children}</>;
+  return (
+    <>
+      <Button
+        variant="secondary"
+        className={`phone-filters-button ${className}`.trim()}
+        aria-haspopup="dialog"
+        onClick={() => setOpen(true)}
+      >
+        <FarmstandIcon name="sliders-horizontal" />
+        {label}
+        {active > 0 && (
+          <span className="phone-filters-count" aria-label={`${active} active`}>
+            {active}
+          </span>
+        )}
+      </Button>
+      <Dialog
+        open={open}
+        onClose={() => setOpen(false)}
+        title={title}
+        drawer
+        dismissOnBackdrop
+        className="market-detail-sheet phone-filters-sheet farmstand-controls"
+        actions={
+          <Button variant="primary" onClick={() => setOpen(false)}>
+            Show results
+          </Button>
+        }
+      >
+        <div className="phone-filters-body">{children}</div>
+      </Dialog>
+    </>
+  );
 }
 
 /**

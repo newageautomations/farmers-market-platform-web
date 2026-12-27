@@ -1,48 +1,6 @@
 /* Assistant page. Existing brand/Farmstand tokens only; no new primitives.
    Colors come only from the dashboard palette (--brand-*, --farmstand-border) and color-mix()
    tints of it, so the chat follows the colors chosen in Settings. */
-.assistant-layout {
-  display: grid;
-  grid-template-columns: minmax(14rem, 18rem) minmax(0, 1fr);
-  gap: 16px;
-  align-items: start;
-}
-@media (max-width: 860px) {
-  .assistant-layout {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-.assistant-history {
-  display: grid;
-  gap: 12px;
-  padding: 16px;
-}
-/* The panel's own (0,3,0) rule zeroes padding and sets the surface, so these use the same
-   specificity pattern as the other workspaces. The chat takes a faint primary tint so the
-   assistant bubbles (surface) stand out. */
-.assistant-history.farmstand-panel.card.ui-card {
-  padding: 16px;
-}
-.assistant-chat.farmstand-panel.card.ui-card {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  min-height: min(72vh, 46rem);
-  padding: 16px;
-  background: color-mix(
-    in srgb,
-    var(--brand-primary) 4%,
-    var(--brand-background)
-  );
-}
-.assistant-chat > .assistant-transcript {
-  flex: 1 1 auto;
-  min-height: 14rem;
-  max-height: 62vh;
-}
-.assistant-chat > .assistant-composer {
-  margin-top: auto;
-}
 .assistant-history-head {
   display: flex;
   align-items: center;
@@ -969,4 +927,397 @@
 }
 .assistant-rental-image {
   margin-top: 8px;
+}
+
+/* ---- Assistant page (owner review, December 2026) -------------------------------------------
+   One conversation column with a single composer at the bottom of the screen, at every width.
+   The floating dock and the editor drawers do not use these rules (ConversationView
+   layout="focus" and the .assistant-page frame are set only by AssistantWorkspace). */
+/* "Assistant" stays the page's h1 for screen readers; it is not shown. (0,3,1) outranks the
+   workspace heading's own layout rules. */
+.markets-workspace.assistant-page > header.assistant-page-heading {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+.markets-workspace.assistant-page {
+  display: block;
+}
+/* Fills the screen under the shell's header: AssistantWorkspace measures the space the shell
+   takes above and below (--assistant-stage-offset), so the page does not scroll and the
+   transcript does. */
+.assistant-stage {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  height: calc(100dvh - var(--assistant-stage-offset, 11rem));
+  min-height: 17rem;
+}
+.assistant-stage-bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  min-height: 40px;
+}
+.assistant-stage .assistant-stage-button.assistant-stage-button {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  min-height: 40px;
+  padding: 0;
+  border-radius: 10px;
+  color: var(--brand-muted);
+}
+.assistant-stage
+  .assistant-stage-button.assistant-stage-button:hover:not(:disabled) {
+  color: var(--brand-foreground);
+}
+.assistant-stage-glyph {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+.assistant-stage-title {
+  min-width: 0;
+  margin: 0 0 0 6px;
+  overflow: hidden;
+  color: var(--brand-muted);
+  font-size: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.assistant-stage-chat {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  max-width: 48rem;
+  min-height: 0;
+  margin-inline: auto;
+}
+.assistant-stage-chat > * {
+  flex: none;
+}
+.assistant-stage-chat > .assistant-transcript {
+  /* Positioned, so the visually hidden labels inside scroll with it and never grow the page. */
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: none;
+  padding: 4px 4px 12px;
+  overscroll-behavior: contain;
+}
+.assistant-stage-chat > .ui-skeleton {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+.assistant-stage-chat > .assistant-composer {
+  margin-top: auto;
+}
+/* Empty conversation: a greeting and one suggestion, centred in the free space. */
+.assistant-welcome {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  min-height: 0;
+  padding: 8px 4px;
+  overflow-y: auto;
+  text-align: center;
+}
+.assistant-stage-chat > .assistant-welcome {
+  flex: 1 1 auto;
+}
+.assistant-welcome h2 {
+  margin: 0;
+  font-size: clamp(1.35rem, 1.1rem + 1.2vw, 1.75rem);
+  font-weight: 600;
+  line-height: 1.2;
+  /* A sentence, not a title: the dashboards capitalise their headings. */
+  text-transform: none;
+  text-wrap: balance;
+}
+.assistant-suggestions {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  width: 100%;
+  max-width: 30rem;
+}
+.assistant-suggestion-stage {
+  display: grid;
+  justify-items: center;
+  width: 100%;
+}
+.assistant-suggestions .assistant-suggestion.assistant-suggestion {
+  max-width: 100%;
+  height: auto;
+  min-height: 44px;
+  padding: 10px 18px;
+  border-radius: 16px;
+  font-weight: 500;
+  line-height: 1.35;
+  text-align: center;
+  white-space: normal;
+}
+/* The outgoing and incoming suggestions share one cell, so they cross-fade in place. */
+.assistant-suggestion-stack {
+  display: grid;
+  min-width: 0;
+}
+.assistant-suggestion-stack > span {
+  grid-area: 1 / 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .assistant-suggestion-text {
+    animation: assistant-suggestion-in 400ms ease both;
+  }
+  .assistant-suggestion-out {
+    animation: assistant-suggestion-out 400ms ease both;
+  }
+  @keyframes assistant-suggestion-in {
+    from {
+      opacity: 0;
+      transform: translateY(4px);
+    }
+  }
+  @keyframes assistant-suggestion-out {
+    to {
+      opacity: 0;
+      transform: translateY(-4px);
+    }
+  }
+}
+
+/* The composer on the Assistant page: one line at rest; in use (`is-open`) it grows and shows
+   Model, Effort and Permissions as a toolbar row inside the card. The controls stay mounted
+   while closed, so their state and the Full access dialog are never lost. */
+.assistant-composer--focus .assistant-composer-box {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px 8px;
+  padding: 8px 8px 8px 16px;
+  border-radius: 24px;
+  box-shadow: 0 2px 10px rgb(0 0 0 / 5%);
+  cursor: text;
+}
+.assistant-composer--focus.is-open .assistant-composer-box {
+  padding: 12px 10px 10px 16px;
+  border-radius: 20px;
+}
+.assistant-composer--focus .assistant-composer-box > .field {
+  grid-column: 1;
+  grid-row: 1;
+  min-width: 0;
+}
+.assistant-composer--focus.is-open .assistant-composer-box > .field {
+  grid-column: 1 / -1;
+}
+.assistant-composer.assistant-composer--focus
+  .assistant-composer-box
+  .field
+  textarea {
+  display: block;
+  font-size: 15px;
+}
+/* The card's focus-within ring is the focus indicator, as in the dock. */
+.assistant-composer.assistant-composer--focus
+  .assistant-composer-box
+  .field
+  textarea:is(:focus, :focus-visible) {
+  outline: none;
+  box-shadow: none;
+}
+.assistant-composer.assistant-composer--focus:not(.is-open)
+  .assistant-composer-box
+  .field
+  textarea {
+  height: calc(1.45em + 8px);
+  min-height: 0;
+  overflow: hidden;
+}
+.assistant-composer--focus .assistant-composer-actions {
+  grid-column: 2;
+  grid-row: 1;
+  flex-wrap: nowrap;
+  cursor: default;
+}
+.assistant-composer--focus.is-open .assistant-composer-actions {
+  grid-row: 2;
+  align-self: start;
+}
+.assistant-composer--focus .assistant-composer-tools {
+  display: none;
+  cursor: default;
+}
+.assistant-composer--focus.is-open .assistant-composer-tools {
+  display: block;
+  grid-column: 1;
+  grid-row: 2;
+  /* The toolbar starts flush with the message text. */
+  margin-left: -6px;
+}
+/* A wrapping row: the three controls first, each open panel on a full row of its own below.
+   (0,4,0) and up: outranks the grid placement the dock layout gives the same elements. */
+.assistant-composer--focus .assistant-settings .assistant-model-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.assistant-composer--focus
+  .assistant-settings
+  .assistant-model-controls
+  > .field {
+  flex: 0 1 auto;
+  order: 0;
+  min-width: 0;
+}
+.assistant-composer--focus .assistant-settings .field > label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+.assistant-composer--focus
+  .assistant-settings
+  .assistant-model-controls
+  .effort-dropdown-button.effort-dropdown-button {
+  order: 1;
+  margin: 0;
+}
+.assistant-composer--focus
+  .assistant-settings
+  .assistant-model-controls
+  .effort-dropdown-panel.effort-dropdown-panel {
+  flex: 0 0 100%;
+  order: 2;
+}
+.assistant-composer--focus
+  .assistant-settings
+  .assistant-model-controls
+  > .assistant-permission-note.assistant-permission-note {
+  flex: 0 0 100%;
+  order: 3;
+  margin: 0;
+}
+/* Quiet toolbar controls: no outline until hovered, opened or focused. */
+.assistant-composer.assistant-composer--focus
+  .assistant-settings
+  .ui-select.ui-select:not(.farmstand-select),
+.assistant-composer--focus .assistant-settings .effort-dropdown-button {
+  border-color: transparent;
+  background-color: transparent;
+}
+.assistant-composer.assistant-composer--focus
+  .assistant-settings
+  .ui-select.ui-select:not(.farmstand-select):hover:not(:disabled),
+.assistant-composer--focus
+  .assistant-settings
+  .effort-dropdown-button:hover:not(:disabled),
+.assistant-composer--focus
+  .assistant-settings
+  .effort-dropdown-button[aria-expanded='true'] {
+  border-color: var(--farmstand-border);
+  background-color: color-mix(
+    in srgb,
+    var(--brand-foreground) 4%,
+    var(--brand-surface)
+  );
+}
+/* (0,6,1): the dashboard lifts hovered buttons with a shadow; these stay flat in the card. */
+.assistant-composer--focus
+  .assistant-settings
+  button.effort-dropdown-button.effort-dropdown-button.effort-dropdown-button:hover:not(
+    :focus-visible
+  ) {
+  box-shadow: none;
+}
+/* Send: a round icon button; "Send" stays its accessible name. */
+.assistant-composer--focus .assistant-send.assistant-send {
+  flex: none;
+  width: 36px;
+  min-width: 36px;
+  height: 36px;
+  min-height: 36px;
+  padding: 0;
+  border-radius: 999px;
+}
+.assistant-send-glyph {
+  width: 16px;
+  height: 16px;
+}
+.assistant-composer--focus .assistant-disclaimer.assistant-muted {
+  font-size: 11px;
+}
+
+/* Conversations side panel: the shared Dialog drawer, opening from the left edge. */
+dialog.ui-dialog.ui-dialog-drawer.assistant-history-drawer {
+  inset: 0 auto 0 0;
+  width: min(21rem, calc(100vw - 3rem));
+  max-width: calc(100vw - 3rem);
+  padding: 16px;
+  padding-top: max(16px, env(safe-area-inset-top));
+  padding-bottom: max(16px, env(safe-area-inset-bottom));
+  padding-left: max(16px, env(safe-area-inset-left));
+  border-width: 0 1px 0 0;
+  animation-name: assistant-drawer-enter;
+}
+dialog.ui-dialog.ui-dialog-drawer.assistant-history-drawer.is-closing {
+  animation-name: assistant-drawer-exit;
+}
+@keyframes assistant-drawer-enter {
+  from {
+    opacity: 0;
+    transform: translateX(-16px);
+  }
+}
+@keyframes assistant-drawer-exit {
+  to {
+    opacity: 0;
+    transform: translateX(-16px);
+  }
+}
+dialog.ui-dialog.assistant-history-drawer .ui-dialog-header {
+  align-items: center;
+  margin-block-end: 12px;
+}
+dialog.ui-dialog.assistant-history-drawer .ui-dialog-header > h2 {
+  font-size: 1.15rem;
+}
+.assistant-history {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.assistant-history .assistant-history-new.assistant-history-new {
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+}
+.assistant-history-drawer .assistant-history-list {
+  max-height: none;
+}
+.assistant-history-drawer .assistant-history-item {
+  min-height: 44px;
 }

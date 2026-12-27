@@ -22,18 +22,73 @@
 .product-sales .farmstand-panel :is(th, td):last-child {
   padding-right: 22px;
 }
-/* The table is fixed-layout; give the short columns fixed widths so the sale
- * name keeps the room it needs. */
+/* The table is fixed-layout; give the short columns fixed widths so the
+ * discount name keeps the room it needs. Columns: Name, Type, Discount,
+ * Products, Conditions, Starts, Ends, Status, Actions. */
 @media (min-width: 768px) {
   .product-sales .farmstand-panel thead th:nth-child(2) {
-    width: 110px;
+    width: 112px;
   }
-  .product-sales .farmstand-panel thead th:nth-child(7) {
+  .product-sales .farmstand-panel thead th:nth-child(3) {
     width: 110px;
   }
   .product-sales .farmstand-panel thead th:nth-child(8) {
-    width: 150px;
+    width: 110px;
   }
+  .product-sales .farmstand-panel thead th:nth-child(9) {
+    width: 140px;
+  }
+}
+/* A coupon row is named by its code, which may be one long word. */
+.product-sales .farmstand-panel tbody th.discount-code {
+  overflow-wrap: anywhere;
+}
+.product-sales .farmstand-panel > .empty-state {
+  padding-inline: 22px;
+}
+/* Phone card: the kind sits beside the status badge. */
+.discount-card-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.discount-card-status .discount-type {
+  color: var(--brand-muted);
+  font-size: 12px;
+}
+
+/* "New discount" asks which kind: two full-width choices. */
+.discount-kind-choices {
+  display: grid;
+  gap: 12px;
+}
+.discount-kind-choices .farmstand-button {
+  justify-content: flex-start;
+  gap: 14px;
+  width: 100%;
+  height: auto;
+  min-height: 64px;
+  padding: 14px 16px;
+  text-align: left;
+  white-space: normal;
+}
+.discount-kind-choices .farmstand-button > .farmstand-icon {
+  flex: none;
+  width: 22px;
+  height: 22px;
+}
+.discount-kind-choices .farmstand-button > span {
+  display: grid;
+  flex: 1 1 0;
+  gap: 2px;
+  min-width: 0;
+  white-space: normal;
+}
+.discount-kind-choices .farmstand-button > span > span {
+  color: var(--brand-muted);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.4;
 }
 
 /* Sale wizard: two discount types instead of the reward wizard's three. */

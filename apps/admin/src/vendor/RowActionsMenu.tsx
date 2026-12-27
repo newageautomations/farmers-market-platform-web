@@ -57,11 +57,26 @@ export function RowActionsMenu({
       )
         close();
     };
+    // On a phone the row is a card (`.ui-record-row`) whose click-capture
+    // opens the record sheet for any tap that is not on a button or link.
+    // The trigger is a `summary`, so its tap opened the sheet over the menu.
+    // Keep that tap for the menu; its native toggle still runs.
+    const trigger = (event: MouseEvent) => {
+      const summary = root.current?.querySelector('summary');
+      if (
+        event.target instanceof Node &&
+        summary?.contains(event.target) &&
+        summary.closest('.ui-record-row')
+      )
+        event.stopPropagation();
+    };
+    document.addEventListener('click', trigger, true);
     document.addEventListener('pointerdown', pointer);
     document.addEventListener('keydown', keyboard);
     document.addEventListener('scroll', scroll, true);
     window.addEventListener('resize', scroll);
     return () => {
+      document.removeEventListener('click', trigger, true);
       document.removeEventListener('pointerdown', pointer);
       document.removeEventListener('keydown', keyboard);
       document.removeEventListener('scroll', scroll, true);
@@ -74,8 +89,12 @@ export function RowActionsMenu({
       className="reward-actions"
       style={position}
       onBlur={(event) => {
+        // Touch browsers and Safari do not focus a tapped button, so focus
+        // leaves to nothing just before a menu item's click. Close only when
+        // focus moves to another element; a tap elsewhere closes the menu
+        // through the pointer listener above.
         if (
-          !(event.relatedTarget instanceof Node) ||
+          event.relatedTarget instanceof Node &&
           !event.currentTarget.contains(event.relatedTarget)
         )
           close();
@@ -90,9 +109,39 @@ export function RowActionsMenu({
           );
           const width = menu?.offsetWidth ?? 180;
           const height = menu?.offsetHeight ?? 180;
+          // A transformed or filtered ancestor (a sheet, an animated card)
+          // becomes the containing block of the fixed menu. Measure where
+          // that block starts so the menu still lands under its trigger.
+          let originLeft = 0;
+          let originTop = 0;
+          if (menu) {
+            const { style } = menu;
+            const previous = [style.animation, style.left, style.top];
+            style.animation = 'none';
+            style.left = '0px';
+            style.top = '0px';
+            const origin = menu.getBoundingClientRect();
+            originLeft = origin.left;
+            originTop = origin.top;
+            [style.animation, style.left, style.top] = previous as [
+              string,
+              string,
+              string,
+            ];
+          }
+          const left = Math.max(
+            8,
+            Math.min(window.innerWidth - width - 8, rect.right - width),
+          );
+          const top = Math.max(
+            8,
+            rect.bottom + 8 + height > window.innerHeight
+              ? rect.top - height - 8
+              : rect.bottom + 8,
+          );
           setPosition({
-            '--reward-menu-left': `${Math.max(8, Math.min(window.innerWidth - width - 8, rect.right - width))}px`,
-            '--reward-menu-top': `${Math.max(8, rect.bottom + 8 + height > window.innerHeight ? rect.top - height - 8 : rect.bottom + 8)}px`,
+            '--reward-menu-left': `${left - originLeft}px`,
+            '--reward-menu-top': `${top - originTop}px`,
           } as CSSProperties);
         }}
         label={

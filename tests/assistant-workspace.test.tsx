@@ -1,6 +1,13 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AssistantWorkspace } from '../apps/admin/src/assistant/AssistantWorkspace';
+import { assistantSuggestions } from '../apps/admin/src/assistant/AssistantSuggestions';
 
 type Call = { operation: string; variables: Record<string, unknown> };
 const catalog = {
@@ -234,9 +241,33 @@ describe('P03 assistant page', () => {
         }}
       />,
     );
-    await screen.findByText('No conversations yet.');
-    await screen.findByText('1 test AI credits available');
+    // Owner review, December 2026: the title is for screen readers only, and the page shows
+    // no AI credit or pricing disclosure and no model description.
+    expect(screen.getByRole('heading', { level: 1, name: 'Assistant' })).toBe(
+      container.querySelector('.assistant-page-heading h1'),
+    );
     await screen.findByLabelText('Model');
+    expect(screen.queryByText(/AI credits available/)).toBeNull();
+    expect(screen.queryByText(/pricing/i)).toBeNull();
+    expect(screen.queryByText(/Fast and lowest cost/)).toBeNull();
+    expect(screen.queryByText(/Balanced and recommended/)).toBeNull();
+    // Conversations open in a side panel; New chat sits beside its button.
+    expect(screen.queryByRole('dialog', { name: 'Conversations' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'New chat' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Conversations' }));
+    const panel = await screen.findByRole('dialog', { name: 'Conversations' });
+    await within(panel).findByText('No conversations yet.');
+    fireEvent.click(within(panel).getByRole('button', { name: 'Close' }));
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('dialog', { name: 'Conversations' }),
+      ).toBeNull(),
+    );
+    // The composer is one line at rest and opens when the message box takes focus.
+    const composer = container.querySelector('form.assistant-composer')!;
+    expect(composer).not.toHaveClass('is-open');
+    fireEvent.focus(screen.getByLabelText('Message'));
+    expect(composer).toHaveClass('is-open');
     fireEvent.change(screen.getByLabelText('Model'), {
       target: { value: 'haiku' },
     });
@@ -253,11 +284,18 @@ describe('P03 assistant page', () => {
 
     const bold = await screen.findByText('bold', { selector: 'strong' });
     expect(bold.closest('p')).toHaveTextContent(hostile.replaceAll('**', ''));
-    fireEvent.click(await screen.findByText('0.75 test AI credits available'));
-    expect(
-      screen.getByRole('list', { name: 'Recent AI credit activity' })
-        .textContent,
-    ).toContain('Used 0.25 credits');
+    expect(screen.queryByText(/AI credits available/)).toBeNull();
+    // The sent conversation is listed in the side panel; choosing it closes the panel.
+    fireEvent.click(screen.getByRole('button', { name: 'Conversations' }));
+    const listed = await screen.findByRole('dialog', { name: 'Conversations' });
+    fireEvent.click(
+      await within(listed).findByRole('button', { name: /list invoices/ }),
+    );
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('dialog', { name: 'Conversations' }),
+      ).toBeNull(),
+    );
     const send = calls.find((c) => c.operation === 'SendAssistantMessage')!;
     expect(send.variables).toMatchObject({
       input: {
@@ -619,11 +657,7 @@ describe('P04 assistant workflows', () => {
 
   it.each([
     ['expired', null, 'This preview can no longer be approved.'],
-    [
-      'failed',
-      'VALIDATION_FAILED',
-      'Validation rejected these details.',
-    ],
+    ['failed', 'VALIDATION_FAILED', 'Validation rejected these details.'],
   ])('explains an %s preview', async (status, outcomeCode, text) => {
     open(() =>
       toolMessage({
@@ -633,4 +667,42 @@ describe('P04 assistant workflows', () => {
     await screen.findByText(new RegExp(text));
     expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull();
   });
+});
+
+describe('Assistant page suggestions (owner review, December 2026)', () => {
+  it.each([
+    ['vendor', '/vendor/assistant'],
+    ['market', '/market/assistant'],
+  ] as const)(
+    'shows one of eight %s suggestions and puts it in the composer',
+    async (kind, path) => {
+      stubBackend();
+      window.history.replaceState(null, '', path);
+      const { container } = render(
+        <AssistantWorkspace connection={connection} />,
+      );
+      const list = assistantSuggestions[kind];
+      expect(new Set(list).size).toBe(8);
+      await screen.findByLabelText('Model');
+      const shown = () =>
+        container.querySelector('.assistant-suggestion-text')!.textContent!;
+      const first = shown();
+      expect(list).toContain(first);
+      expect(
+        container.querySelectorAll('.assistant-suggestion-text'),
+      ).toHaveLength(1);
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Another suggestion' }),
+      );
+      expect(shown()).not.toBe(first);
+      expect(list).toContain(shown());
+      const picked = shown();
+      fireEvent.click(screen.getByRole('button', { name: picked }));
+      expect(screen.getByLabelText('Message')).toHaveValue(picked);
+      // Text in the box keeps the composer open; nothing was sent.
+      expect(container.querySelector('form.assistant-composer')).toHaveClass(
+        'is-open',
+      );
+    },
+  );
 });

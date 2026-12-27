@@ -1,0 +1,137 @@
+/* Phone presentation: settings. Loaded after market-mobile.css and vendor-mobile.css
+   (see market/mobile.tsx). Rules are scoped to .market-dashboard and/or
+   .vendor-admin; phone-only rules sit under (max-width: 767px). */
+
+@media (max-width: 767px) {
+  /* ---- Settings menu: one sliding row in the floating bar --------------- */
+  /* The floating bar itself is in shell.css. Settings must not fall back to
+     its narrow three-per-row wrapping, and every tab keeps a readable width. */
+  :is(.market-dashboard, .vendor-admin)
+    #main
+    .settings-workspace
+    nav.workspace-menu {
+    flex-wrap: nowrap;
+    scroll-padding-inline: 5px;
+  }
+  :is(.market-dashboard, .vendor-admin)
+    #main
+    .settings-workspace
+    nav.workspace-menu
+    > a {
+    flex: 1 0 auto;
+    min-width: 76px;
+    max-width: none;
+    white-space: nowrap;
+  }
+  /* The "Soon" tag sits on the tab's top corner instead of beside the label. */
+  :is(.market-dashboard, .vendor-admin)
+    #main
+    .settings-workspace
+    nav.workspace-menu
+    > a[data-settings-soon]::after {
+    position: absolute;
+    top: 2px;
+    right: 4px;
+    margin: 0;
+    padding: 1px 5px;
+    font-size: 9px;
+  }
+
+  /* ---- Sections: collapsed dropdowns (SettingsSection) ------------------- */
+  /* The card is the DDN-03 disclosure: its heading row is the toggle, the
+     chevron and the open/close animation come from .ui-disclosure. */
+  :is(.market-dashboard, .vendor-admin)
+    .settings-panel.settings-section.farmstand-panel.card.ui-card {
+    display: block;
+    padding: 0;
+    overflow: hidden;
+  }
+  :is(.market-dashboard, .vendor-admin) .settings-section-disclosure {
+    --ui-disclosure-border-width: 0;
+    --ui-disclosure-radius: 0;
+    --ui-disclosure-background: transparent;
+    --ui-disclosure-summary-padding: 10px 14px;
+    --ui-disclosure-content-padding: 4px 14px 16px;
+    --ui-disclosure-content-border-width: 0;
+    /* A touch leaves :hover behind; only keyboard focus tints the row. */
+    --ui-disclosure-hover-background: transparent;
+    margin: 0;
+  }
+  :is(.market-dashboard, .vendor-admin)
+    .settings-section-disclosure
+    > summary.settings-panel-heading {
+    justify-content: flex-start;
+    gap: 12px;
+    min-height: 56px;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  :is(.market-dashboard, .vendor-admin)
+    .settings-section-disclosure
+    > summary.settings-panel-heading:focus-visible {
+    background: color-mix(
+      in srgb,
+      var(--brand-primary) 8%,
+      var(--brand-surface)
+    );
+  }
+  :is(.market-dashboard, .vendor-admin)
+    .settings-section-disclosure
+    > summary
+    > h2 {
+    flex: 1 1 auto;
+    min-width: 0;
+    font-size: 16px;
+  }
+  :is(.market-dashboard, .vendor-admin)
+    .settings-section-disclosure
+    > summary
+    > .markets-stat-icon {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+  }
+  :is(.market-dashboard, .vendor-admin)
+    .settings-section-disclosure
+    > summary
+    > .markets-stat-icon
+    .farmstand-icon {
+    width: 20px;
+    height: 20px;
+  }
+  :is(.market-dashboard, .vendor-admin)
+    .settings-section-disclosure
+    > .settings-panel-body {
+    display: grid;
+    gap: 14px;
+    padding: var(--ui-disclosure-content-padding);
+    border-top: 0;
+  }
+  :is(.market-dashboard, .vendor-admin)
+    .settings-section-disclosure
+    > .settings-panel-body
+    > .settings-panel-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  /* Collapsed cards read as one list, so they sit closer together. */
+  :is(.market-dashboard, .vendor-admin)
+    .settings-view:has(> .settings-section, > .settings-columns),
+  :is(.market-dashboard, .vendor-admin)
+    .settings-view
+    .settings-columns:has(> .settings-section) {
+    gap: 10px;
+  }
+  /* Long worded buttons wrap inside the card instead of crossing its edge. */
+  :is(.market-dashboard, .vendor-admin)
+    .settings-view
+    .settings-panel-body
+    :is(a.farmstand-button, a.button, a.ui-button, .route-button) {
+    max-width: 100%;
+    height: auto;
+    padding-block: 9px;
+    white-space: normal;
+    text-align: center;
+  }
+}

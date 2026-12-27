@@ -500,7 +500,6 @@ export type SettingsView =
   | 'profile'
   | 'market'
   | 'notifications'
-  | 'taxes'
   | 'payments'
   | 'pos'
   | 'integrations'
@@ -510,7 +509,6 @@ export const settingsViews: Record<AdminScope, readonly SettingsView[]> = {
     'preferences',
     'profile',
     'notifications',
-    'taxes',
     'payments',
     'pos',
     'assistant',
@@ -525,11 +523,15 @@ export const settingsViews: Record<AdminScope, readonly SettingsView[]> = {
   ],
   PLATFORM: ['preferences', 'integrations'],
 };
-/** Former Integrations routes now open their Settings tab. */
+/**
+ * Former Integrations routes now open their Settings tab. Vendor sales tax
+ * rates moved into Payments (December 2026), so the former Taxes tab opens it.
+ */
 const settingsLegacyRoutes: Record<string, string> = {
   '/vendor/integrations': '/vendor/settings',
   '/vendor/integrations/payments': '/vendor/settings/payments',
   '/vendor/integrations/pos': '/vendor/settings/pos',
+  '/vendor/settings/taxes': '/vendor/settings/payments',
   '/platform/integrations': '/platform/settings/integrations',
 };
 export function canonicalSettingsPath(path: string) {
@@ -564,10 +566,11 @@ export function settingsView(
 export function settingsViewAllowed(context: AdminContext, view: SettingsView) {
   if (!settingsViews[context.scope].includes(view)) return false;
   switch (view) {
-    case 'taxes':
-      return mayCommand(context, 'ManageOwnCatalog');
     case 'payments':
       return (
+        // Vendor sales tax rates live in Payments.
+        (context.scope === 'VENDOR' &&
+          mayCommand(context, 'ManageOwnCatalog')) ||
         (context.scope === 'MARKET' &&
           hasPermission(context.permissions, 'ReadOwnMarketApplications')) ||
         hasPermission(context.permissions, 'ReadOwnPaymentAccount') ||

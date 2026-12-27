@@ -1,0 +1,92 @@
+/* Phone presentation: assistant. Loaded after market-mobile.css and vendor-mobile.css
+   (see market/mobile.tsx). Rules are scoped to .market-dashboard and/or
+   .vendor-admin; phone-only rules sit under (max-width: 767px).
+   The Assistant page's layout itself (one column, the composer at the bottom, the side panel)
+   applies at every width and lives in assistant/assistant.css; this file only tunes it for
+   touch. */
+@media (max-width: 767px) {
+  /* The composer sits just above the home indicator. */
+  :is(.market-dashboard, .vendor-admin) .assistant-stage {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  /* 16px text keeps iOS from zooming the page when the message box takes focus. */
+  :is(.market-dashboard, .vendor-admin)
+    .assistant-composer.assistant-composer--focus
+    .assistant-composer-box
+    .field
+    textarea {
+    font-size: 16px;
+  }
+  :is(.market-dashboard, .vendor-admin)
+    .assistant-composer.assistant-composer--focus:not(.is-open)
+    .assistant-composer-box
+    .field
+    textarea {
+    height: calc(1.45em + 8px);
+  }
+  /* Touch targets of about 40px for the toolbar and Send. */
+  :is(.market-dashboard, .vendor-admin)
+    .assistant-composer.assistant-composer--focus
+    .assistant-settings
+    .ui-select.ui-select:not(.farmstand-select) {
+    --ui-control-height: 40px;
+    height: 40px;
+    min-height: 40px;
+    font-size: 16px;
+  }
+  :is(.market-dashboard, .vendor-admin)
+    .assistant-composer--focus
+    .assistant-settings
+    .effort-dropdown-button {
+    height: 40px;
+    font-size: 14px;
+  }
+  :is(.market-dashboard, .vendor-admin)
+    .assistant-composer--focus
+    .assistant-send.assistant-send {
+    width: 40px;
+    min-width: 40px;
+    height: 40px;
+    min-height: 40px;
+  }
+  :is(.market-dashboard, .vendor-admin)
+    .assistant-composer--focus
+    .assistant-composer-box {
+    padding: 6px 6px 6px 14px;
+  }
+  :is(.market-dashboard, .vendor-admin)
+    .assistant-composer--focus.is-open
+    .assistant-composer-box {
+    padding: 10px 8px 8px 14px;
+  }
+  /* The transcript uses the full width: bubbles reach closer to the edges. */
+  :is(.market-dashboard, .vendor-admin) .assistant-stage-chat {
+    gap: 8px;
+  }
+  :is(.market-dashboard, .vendor-admin)
+    .assistant-stage-chat
+    > .assistant-transcript {
+    padding-inline: 0;
+  }
+}
+@media (max-width: 767px) {
+  /* The page ends at the composer: no empty band under it. AssistantWorkspace measures this. */
+  :is(.market-dashboard, .vendor-admin) #main:has(.assistant-stage) {
+    margin-bottom: 0;
+    padding-bottom: 8px;
+  }
+}
+/* Touch screens keep :hover on the last control tapped; the toolbar toggles stay quiet. */
+@media (max-width: 767px) and (hover: none) {
+  :is(.market-dashboard, .vendor-admin)
+    .assistant-composer--focus
+    .assistant-settings
+    button.effort-dropdown-button.effort-dropdown-button:hover:not(
+      [aria-expanded='true'],
+      :focus-visible
+    ) {
+    border-color: transparent;
+    background-color: transparent;
+    box-shadow: none;
+  }
+}

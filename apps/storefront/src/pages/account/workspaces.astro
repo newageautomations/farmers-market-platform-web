@@ -53,7 +53,7 @@ Astro.response.headers.set('Referrer-Policy', 'no-referrer');
       Signed in as {account.profile.emailAddress}. Select where you want to
       continue.
     </p>
-    <form method="post" action="/api/account">
+    <form method="post" action="/api/account" class="workspace-sign-out">
       <input type="hidden" name="action" value="logout" />
       <Button type="submit" variant="secondary">
         Sign out
@@ -101,21 +101,32 @@ Astro.response.headers.set('Referrer-Policy', 'no-referrer');
           <article class={cardClassName({ className: 'workspace-card' })}>
             <UtilityIcon name={role.icon} />
             <p class="workspace-name">{role.label}</p>
-            <p>{role.description}</p>
+            <p class="workspace-description">{role.description}</p>
             <div class="workspace-links">
               {workspaces.length ? (
                 workspaces.map((workspace) => (
                   <a
-                    class={buttonClassName({ variant: 'secondary' })}
+                    class={buttonClassName({
+                      variant: 'secondary',
+                      className: 'workspace-link',
+                    })}
                     href={workspace.href}
                   >
-                    {role.mode === 'CUSTOMER'
-                      ? 'Open Customer account'
-                      : workspace.label.replace(role.label + ': ', '')}
+                    <span class="workspace-link-text">
+                      <span class="workspace-link-name">
+                        {role.mode === 'CUSTOMER'
+                          ? 'Open Customer account'
+                          : workspace.label.replace(role.label + ': ', '')}
+                      </span>
+                      {workspace.label !== role.label && (
+                        <span class="workspace-link-role">{role.label}</span>
+                      )}
+                    </span>
+                    <UtilityIcon name="chevron-right" />
                   </a>
                 ))
               ) : (
-                <p>No authorized workspace yet.</p>
+                <p class="workspace-none">No authorized workspace yet.</p>
               )}
             </div>
           </article>
@@ -164,5 +175,133 @@ Astro.response.headers.set('Referrer-Policy', 'no-referrer');
     display: flex;
     flex-wrap: wrap;
     gap: 0.75rem;
+  }
+  /* Desktop and tablets show the workspace name alone, as a button. The
+     type line and chevron belong to the phone rows below. */
+  .workspace-link-role,
+  .workspace-link :global(svg) {
+    display: none;
+  }
+
+  /* Phones: each workspace is one full-width row to tap (name, type and a
+     chevron), grouped under its role; sign out moves to the end of the page. */
+  @media (max-width: 767px) {
+    .account-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+      padding-block: 1.5rem 2rem;
+    }
+    .account-panel > * {
+      margin-block: 0;
+    }
+    .account-panel h1 {
+      font-size: 1.625rem;
+      line-height: 1.2;
+    }
+    .account-panel > p {
+      overflow-wrap: anywhere;
+    }
+    .account-panel > .workspace-cards {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 1.5rem;
+      margin-block: 0.75rem 1rem;
+    }
+    .workspace-card.workspace-card {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      align-items: center;
+      align-content: start;
+      gap: 0.125rem 0.625rem;
+      min-height: 0;
+      margin: 0;
+      padding: 0;
+      border: 0;
+      border-radius: 0;
+      background: none;
+      box-shadow: none;
+    }
+    .workspace-card > :global(svg) {
+      grid-row: 1 / span 2;
+      width: 1.375rem;
+      height: 1.375rem;
+    }
+    .workspace-name {
+      font-size: 1.0625rem;
+      line-height: 1.3;
+    }
+    .workspace-description {
+      grid-column: 2;
+      font-size: 0.875rem;
+      line-height: 1.35;
+      opacity: 0.75;
+    }
+    .workspace-links {
+      grid-column: 1 / -1;
+      gap: 0.5rem;
+      margin-top: 0;
+      padding-top: 0.625rem;
+    }
+    .workspace-link.workspace-link.workspace-link {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      width: 100%;
+      min-height: 3.75rem;
+      height: auto;
+      margin: 0;
+      padding: 0.625rem 0.875rem 0.625rem 1rem;
+      border-radius: 0.875rem;
+      text-align: left;
+      white-space: normal;
+    }
+    .workspace-link-text {
+      display: grid;
+      gap: 0.125rem;
+      min-width: 0;
+    }
+    .workspace-link-name {
+      font-size: 1rem;
+      font-weight: 600;
+      line-height: 1.3;
+      overflow-wrap: anywhere;
+    }
+    .workspace-link-role {
+      display: block;
+      font-size: 0.8125rem;
+      font-weight: 400;
+      line-height: 1.3;
+      opacity: 0.75;
+    }
+    .workspace-link :global(svg) {
+      display: block;
+      flex: none;
+      width: 1.25rem;
+      height: 1.25rem;
+    }
+    .workspace-none {
+      padding: 0.875rem 1rem;
+      border: 1px dashed color-mix(in srgb, currentColor 25%, transparent);
+      border-radius: 0.875rem;
+      font-size: 0.875rem;
+      opacity: 0.8;
+    }
+    .workspace-setup {
+      flex-direction: column;
+      flex-wrap: nowrap;
+      gap: 0.625rem;
+    }
+    .workspace-setup > :global(.button.ui-button.ui-button),
+    .workspace-sign-out :global(.button.ui-button.ui-button) {
+      width: 100%;
+      min-height: 3rem;
+      justify-content: center;
+    }
+    /* Sign out closes the page, after the workspaces and setup actions. */
+    .workspace-sign-out {
+      order: 1;
+      margin-top: 0.5rem;
+    }
   }
 </style>

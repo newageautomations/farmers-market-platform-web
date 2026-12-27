@@ -1,4 +1,4 @@
-import { MarketsWorkspace } from './MarketsWorkspace';
+import { ApplicationsWorkspace, MarketsWorkspace } from './MarketsWorkspace';
 import { MarketDetailPage } from './MarketDetail';
 import { MarketOccurrencePage } from './MarketOccurrence';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -85,6 +85,7 @@ export function Markets({
   service: VendorService;
   id?: string;
   occurrenceId?: string;
+  /** `/vendor/applications`: the standalone Applications page. */
   initialView?: 'applications';
 }) {
   if (id && occurrenceId)
@@ -96,20 +97,19 @@ export function Markets({
       />
     );
   if (id) return <MarketDetailPage service={service} id={id} />;
-  return (
-    <MarketsWorkspace
-      key={service.vendorId}
-      service={service}
-      initialView={initialView}
-      relationshipTools={
-        <>
-          {service.linkRequests &&
-            service.respondToLink &&
-            mayCommand(service.context, 'ManageOwnMarketParticipation') && (
-              <VendorLinkRequests service={service} />
-            )}
-        </>
-      }
-    />
-  );
+  if (initialView === 'applications')
+    return (
+      <ApplicationsWorkspace
+        key={service.vendorId}
+        service={service}
+        relationshipTools={
+          service.linkRequests &&
+          service.respondToLink &&
+          mayCommand(service.context, 'ManageOwnMarketParticipation') && (
+            <VendorLinkRequests service={service} />
+          )
+        }
+      />
+    );
+  return <MarketsWorkspace key={service.vendorId} service={service} />;
 }

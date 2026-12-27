@@ -197,7 +197,10 @@
 .preorder-fee-example .provider-facts > .preorder-fee-part {
   color: var(--brand-muted);
 }
-.preorder-fee-example .provider-facts > :is(.preorder-fee-subtotal, .preorder-fee-total) > * {
+.preorder-fee-example
+  .provider-facts
+  > :is(.preorder-fee-subtotal, .preorder-fee-total)
+  > * {
   font-weight: 600;
 }
 .preorder-fee-example .provider-facts > .preorder-fee-total {
@@ -216,4 +219,36 @@
 }
 .business-profile-description {
   white-space: pre-line;
+}
+
+/* A tab whose settings are not available yet (POS, see POS_SETTINGS_ENABLED
+   in SettingsWorkspace.tsx): muted, not navigable, with a small tag. */
+.settings-workspace .workspace-menu a[aria-disabled='true'] {
+  color: var(--brand-muted);
+  cursor: not-allowed;
+}
+.settings-workspace .workspace-menu a[aria-disabled='true']:hover {
+  background: transparent;
+}
+.settings-workspace .workspace-menu a[aria-disabled='true'] > svg {
+  opacity: 0.6;
+}
+.settings-workspace .workspace-menu a[data-settings-soon]::after {
+  content: attr(data-settings-soon);
+  margin-left: -8px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: color-mix(
+    in srgb,
+    var(--brand-primary) 10%,
+    var(--brand-surface)
+  );
+  color: var(--brand-primary);
+  font-size: 11px;
+  font-weight: 650;
+  line-height: 1.3;
+  letter-spacing: 0.02em;
+}
+.settings-soon-note {
+  font-size: 14px;
 }

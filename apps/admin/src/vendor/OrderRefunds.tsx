@@ -10,9 +10,7 @@ import type {
 import { safeError } from '@market/api';
 
 /** Stripe reported the customer refund as successful, then could not return the money. */
-const failedAfterSettlement = (refund: {
-  reconciliationCode: string | null;
-}) =>
+const failedAfterSettlement = (refund: { reconciliationCode: string | null }) =>
   refund.reconciliationCode ===
   'STRIPE_CUSTOMER_REFUND_FAILED_AFTER_SETTLEMENT';
 
@@ -72,9 +70,7 @@ export function OrderRefunds({
     if (!view?.blocked && !request.current) return;
     const timer = setInterval(() => {
       void refresh().catch(() =>
-        setError(
-          'Refund status could not be checked. Your original request is retained.',
-        ),
+        setError('We could not check the refund. Your request is saved.'),
       );
     }, 4000);
     return () => clearInterval(timer);
@@ -159,13 +155,13 @@ export function OrderRefunds({
       </Button>
       {view.blocked && (
         <p role="status">
-          Refund activity is being reconciled or needs attention. Another refund
-          is unavailable until it is resolved.
+          A refund is still being processed or needs attention. You can start
+          another refund once it is finished.
         </p>
       )}
       {view.providerReview && (
         <Alert severity="warning">
-          Refund attention reference: {view.providerReview}
+          This refund needs attention. Reference: {view.providerReview}
         </Alert>
       )}
       {view.history.length > 0 && (
@@ -180,8 +176,8 @@ export function OrderRefunds({
                 {failedAfterSettlement(refund)
                   ? 'Refund failed'
                   : refund.financialState === 'COMPLETED'
-                    ? 'Refund confirmed'
-                    : 'Refund requires verification'}
+                    ? 'Refunded'
+                    : 'Refund not confirmed yet'}
               </Badge>
               {failedAfterSettlement(refund) && (
                 <span>
@@ -195,8 +191,9 @@ export function OrderRefunds({
                 {money(refund.platform + refund.recovery + refund.feeTax)}
               </span>
               <span>
-                Customer refund: {refund.customerState.toLowerCase()}. Platform
-                fee return: {refund.applicationFeeState.toLowerCase()}.
+                Money back to customer: {refund.customerState.toLowerCase()}.
+                Platform fee back to you:{' '}
+                {refund.applicationFeeState.toLowerCase()}.
               </span>
               {refund.reconciliationCode && (
                 <span>Reference: {refund.reconciliationCode}</span>
@@ -210,7 +207,7 @@ export function OrderRefunds({
       )}
       <Dialog
         open={open}
-        title="Refund original purchased items"
+        title="Refund items"
         busy={busy}
         beforeClose={() => !request.current}
         onClose={() => setOpen(false)}
@@ -227,8 +224,8 @@ export function OrderRefunds({
       >
         {error && <Alert severity="error">{error}</Alert>}
         <p>
-          Select quantities from the original purchase. Refunding does not
-          automatically return or restock merchandise.
+          Choose how many of each item to refund. A refund does not put items
+          back in stock.
         </p>
         {view.lines
           .filter((line) => line.unitIds.length)
@@ -259,29 +256,27 @@ export function OrderRefunds({
               </Select>
             </Field>
           ))}
-        {calculating && (
-          <p role="status">Calculating the original refund amount...</p>
-        )}
+        {calculating && <p role="status">Working out the refund amount...</p>}
         {preview && (
           <>
             <ul aria-label="Refund breakdown">
               <li>Item value: {money(preview.merchandise)}</li>
               <li>Taxes: {money(preview.tax)}</li>
-              <li>Pickup/shipping: {money(preview.shipping)}</li>
+              <li>Pickup or shipping: {money(preview.shipping)}</li>
               <li>Online payment fee: {money(preview.preorderFee)}</li>
               <li>Customer refund: {money(preview.total)}</li>
             </ul>
             <p>
-              The platform returns {money(preview.platform)} of its original
-              application fee to your Stripe account. The customer refund
-              includes {money(preview.recovery)} of original processing
-              recovery. Stripe may retain its actual processing fees.
+              You get {money(preview.platform)} of the platform fee back in your
+              Stripe account. The customer refund includes{' '}
+              {money(preview.recovery)} they paid toward card processing. Stripe
+              may keep its own processing fees.
             </p>
           </>
         )}
         <p>
-          Provider confirmation and bank posting are separate. A pending refund
-          will update here automatically.
+          It can take a few days for the money to reach the customer's bank.
+          This page updates on its own.
         </p>
       </Dialog>
     </div>

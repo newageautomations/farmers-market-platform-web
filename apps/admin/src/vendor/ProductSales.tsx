@@ -12,6 +12,8 @@ import {
   type ProductSaleInput,
   type ProductSalesApi,
   type ProductSaleStatus,
+  type VendorCoupon,
+  type VendorCouponState,
   type VendorProductSale,
   type VendorProductSaleChoices,
 } from '@market/api';
@@ -41,13 +43,18 @@ import {
   FarmstandTable,
 } from '@market/ui/farmstand';
 import type { StatusTone } from '@market/ui/presentation';
-import { usePhoneRecords } from '../market/mobile';
+import { usePhoneRecords, usePhoneSheet } from '../market/mobile';
 import { useWizardDialogHeight, WizardProgress } from '../WizardProgress';
 import { ReadState, useRead } from './common';
-import { DiscountsMenu } from './DiscountsMenu';
 import { categoryOptions } from './product-taxonomy';
 import { RowActionsMenu } from './RowActionsMenu';
 import type { CatalogProduct, VendorService } from './service';
+import {
+  CouponForm,
+  couponDiscountLabel,
+  couponStates,
+  isUncertain,
+} from './VendorCoupons';
 import './loyalty-reward-wizard.css';
 import './product-sales.css';
 import './vendor-coupons.css';
@@ -194,6 +201,7 @@ function SaleWizard({
   onBusyChange: (busy: boolean) => void;
 }) {
   const edit = !!initial && !duplicate;
+  const scheduledEdit = edit && initial.status === 'SCHEDULED';
   const currency = choices.currency;
   const minorDigits =
     new Intl.NumberFormat('en-US', {
@@ -240,6 +248,8 @@ function SaleWizard({
   const form = useRef<HTMLFormElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const captureHeight = useWizardDialogHeight(root, `${step}:${saved}`);
+  // A Vendor phone shortens the two final actions so they share one line.
+  const phone = usePhoneSheet();
   const previousStage = useRef(`${step}:${saved}`);
   useEffect(() => {
     const current = `${step}:${saved}`;
@@ -686,7 +696,9 @@ function SaleWizard({
               sales list before trying again.
             </Alert>
           )}
-          <div className="reward-wizard-actions">
+          <div
+            className={`reward-wizard-actions${step === 3 ? ' sale-final-actions' : ''}`}
+          >
             <FarmstandButton
               type="button"
               variant="secondary"
@@ -703,8 +715,9 @@ function SaleWizard({
                   value="draft"
                   variant="secondary"
                   disabled={busy || uncertain}
+                  aria-label={phone ? 'Save draft' : undefined}
                 >
-                  Save draft
+                  {phone ? 'Save' : 'Save draft'}
                 </FarmstandButton>
               )}
               <FarmstandButton
@@ -712,13 +725,20 @@ function SaleWizard({
                 value="publish"
                 loading={busy}
                 disabled={step === 3 && uncertain}
+                aria-label={
+                  phone && step === 3 && !scheduledEdit
+                    ? 'Publish discount'
+                    : undefined
+                }
               >
                 {step === 3 ? (
                   <>
                     <UtilityIcon name="check" />
-                    {edit && initial.status === 'SCHEDULED'
+                    {scheduledEdit
                       ? 'Save changes'
-                      : 'Publish discount'}
+                      : phone
+                        ? 'Publish'
+                        : 'Publish discount'}
                   </>
                 ) : (
                   <>
@@ -735,15 +755,78 @@ function SaleWizard({
   );
 }
 
-export function ProductSales({ service }: { service: VendorService }) {
+export type DiscountType = 'automatic' | 'coupon';
+const typeLabels: Record<DiscountType, string> = {
+  automatic: 'Automatic',
+  coupon: 'Coupon code',
+};
+type DiscountStatus = ProductSaleStatus | VendorCouponState;
+/** Every status of either kind, in list order, with the kinds that use it. */
+const statusFilters: readonly [
+  DiscountStatus,
+  string,
+  readonly DiscountType[],
+][] = [
+  ['ACTIVE', 'Active', ['automatic', 'coupon']],
+  ['SCHEDULED', 'Scheduled', ['automatic']],
+  ['DRAFT', 'Draft', ['automatic']],
+  ['ENDED', 'Ended', ['automatic']],
+  ['EXPIRED', 'Expired', ['coupon']],
+  ['CANCELLED', 'Cancelled', ['automatic']],
+  ['DISABLED', 'Disabled', ['coupon']],
+  ['ARCHIVED', 'Archived', ['automatic']],
+];
+const statusApplies = (status: DiscountStatus | '', type: DiscountType) =>
+  !status ||
+  statusFilters.some(
+    ([value, , types]) => value === status && types.includes(type),
+  );
+
+/** Reads every page of one backend list; the merged table pages in the browser. */
+async function readAll<T>(
+  page: (skip: number) => Promise<{ items: readonly T[]; totalItems: number }>,
+) {
+  const items: T[] = [];
+  for (;;) {
+    const next = await page(items.length);
+    items.push(...next.items);
+    if (!next.items.length || items.length >= next.totalItems) return items;
+  }
+}
+
+type DiscountRow =
+  | { key: string; type: 'automatic'; sale: VendorProductSale }
+  | { key: string; type: 'coupon'; coupon: VendorCoupon };
+
+/**
+ * The Discounts page: automatic discounts (product sales) and coupon codes in
+ * one list with a Type filter. Each kind keeps its own backend list, editor
+ * and commands; only the presentation is merged. `type` presets the Type
+ * filter, as `/vendor/products/sales/coupons` does.
+ */
+export function ProductSales({
+  service,
+  type: initialType = '',
+}: {
+  service: VendorService;
+  type?: DiscountType | '';
+}) {
   const api = service.productSales;
+  const coupons = service.vendorCoupons;
   const phone = usePhoneRecords();
+  const sheet = usePhoneSheet();
   const [search, setSearch] = useState('');
-  const [status, setStatus] = useState<ProductSaleStatus | ''>('');
+  const [type, setType] = useState<DiscountType | ''>(initialType);
+  const [status, setStatus] = useState<DiscountStatus | ''>('');
   const [skip, setSkip] = useState(0);
+  const [choosing, setChoosing] = useState(false);
   const [editor, setEditor] = useState<{
     initial?: VendorProductSale;
     duplicate: boolean;
+    session: number;
+  }>();
+  const [couponEditor, setCouponEditor] = useState<{
+    initial?: VendorCoupon;
     session: number;
   }>();
   const [editorBusy, setEditorBusy] = useState(false);
@@ -751,22 +834,99 @@ export function ProductSales({ service }: { service: VendorService }) {
     sale: VendorProductSale;
     archive: boolean;
   }>();
+  const [couponAction, setCouponAction] = useState<VendorCoupon>();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<AppError>();
-  const listRead = useCallback(
-    () => api!.list(search, status || null, skip),
-    [api, search, status, skip],
+  const [notice, setNotice] = useState<{ text: string; failed?: boolean }>();
+  // A status that only one kind has leaves the other kind's list out.
+  const wantSales =
+    !!api && type !== 'coupon' && statusApplies(status, 'automatic');
+  const wantCoupons =
+    !!coupons && type !== 'automatic' && statusApplies(status, 'coupon');
+  const salesRead = useCallback(
+    () =>
+      readAll((from) =>
+        api!.list(search, (status || null) as ProductSaleStatus | null, from),
+      ),
+    [api, search, status],
+  );
+  const couponsRead = useCallback(
+    () =>
+      readAll((from) =>
+        coupons!.list(
+          search.slice(0, 80),
+          (status || null) as VendorCouponState | null,
+          from,
+        ),
+      ),
+    [coupons, search, status],
   );
   const choicesRead = useCallback(() => api!.choices(), [api]);
-  const list = useRead(
-    `${service.vendorId}:${search}:${status}:${skip}`,
-    listRead,
-    !!api,
+  const sales = useRead(
+    `${service.vendorId}:${search}:${status}`,
+    salesRead,
+    wantSales,
   );
+  const codes = useRead(
+    `coupons:${service.vendorId}:${search}:${status}`,
+    couponsRead,
+    wantCoupons,
+  );
+  // The vendor's currency for coupon amounts comes from the same read.
   const choices = useRead(service.vendorId, choicesRead, !!api);
-  if (!api) return <EmptyState title="Discounts unavailable" />;
-  const openEditor = (initial?: VendorProductSale, duplicate = false) =>
-    setEditor({ initial, duplicate, session: Date.now() });
+  if (!api && !coupons) return <EmptyState title="Discounts unavailable" />;
+  const currency = choices.data?.currency;
+  const refresh = () => {
+    if (wantSales) sales.refresh();
+    if (wantCoupons) codes.refresh();
+  };
+  const refreshFromStart = () => {
+    setSkip(0);
+    refresh();
+  };
+  const loading =
+    (wantSales && sales.loading) ||
+    (wantCoupons && (codes.loading || choices.loading));
+  const rows: DiscountRow[] = [
+    ...(sales.data ?? []).map((sale): DiscountRow => ({
+      key: `sale:${sale.id}`,
+      type: 'automatic',
+      sale,
+    })),
+    // Coupon amounts need the currency; without it the read error shows.
+    ...(currency ? (codes.data ?? []) : []).map((coupon): DiscountRow => ({
+      key: `coupon:${coupon.id}`,
+      type: 'coupon',
+      coupon,
+    })),
+  ];
+  const page = rows.slice(skip, skip + pageSize);
+  const filtered = !!(search || status || type);
+  const disabling = couponAction?.status === 'ACTIVE';
+  const uncertain = !!couponAction && !!error && isUncertain(error);
+
+  const openEditor = (initial?: VendorProductSale, duplicate = false) => {
+    setNotice(undefined);
+    // The session keys a fresh form each time the editor opens.
+    setEditor((open) => ({
+      initial,
+      duplicate,
+      session: (open?.session ?? 0) + 1,
+    }));
+  };
+  const openCouponEditor = (initial?: VendorCoupon) => {
+    setNotice(undefined);
+    setCouponEditor((open) => ({
+      initial,
+      session: (open?.session ?? 0) + 1,
+    }));
+  };
+  /** Both kinds available: ask which one. Otherwise open the only editor. */
+  const startNew = () => {
+    if (api && coupons) setChoosing(true);
+    else if (coupons) openCouponEditor();
+    else openEditor();
+  };
   async function confirmAction() {
     if (!action || pending) return;
     setPending(true);
@@ -774,28 +934,139 @@ export function ProductSales({ service }: { service: VendorService }) {
     try {
       await api!.end(action.sale, action.archive);
       setAction(undefined);
-      setSkip(0);
-      list.refresh();
+      refreshFromStart();
     } catch (failure) {
       setError(safeError(failure));
     } finally {
       setPending(false);
     }
   }
+  const closeCouponAction = () => {
+    // The outcome may be unknown or stale, so show the saved state again.
+    if (error) codes.refresh();
+    setCouponAction(undefined);
+    setError(undefined);
+  };
+  async function confirmCouponAction() {
+    if (!couponAction || pending || uncertain) return;
+    setPending(true);
+    setError(undefined);
+    try {
+      await coupons!.edit(couponAction, {
+        value: couponAction.value,
+        minimum: couponAction.minimum,
+        status: disabling ? 'DISABLED' : 'ACTIVE',
+      });
+      setNotice({
+        text: `${couponAction.code} ${disabling ? 'disabled' : 'enabled'}.`,
+      });
+      setCouponAction(undefined);
+      refreshFromStart();
+    } catch (failure) {
+      setError(safeError(failure));
+    } finally {
+      setPending(false);
+    }
+  }
+  async function copy(code: string) {
+    try {
+      await navigator.clipboard.writeText(code);
+      setNotice({ text: `${code} copied.` });
+    } catch {
+      setNotice({
+        text: `${code} could not be copied. Select the code in the list and copy it.`,
+        failed: true,
+      });
+    }
+  }
+  const saleActions = (sale: VendorProductSale) => [
+    ...(['DRAFT', 'SCHEDULED'].includes(sale.status)
+      ? [
+          {
+            label: 'Edit',
+            icon: <UtilityIcon name="edit" />,
+            disabled: !choices.data,
+            onSelect: () => openEditor(sale),
+          },
+        ]
+      : []),
+    {
+      label: 'Duplicate',
+      icon: <UtilityIcon name="copy" />,
+      disabled: !choices.data,
+      onSelect: () => openEditor(sale, true),
+    },
+    ...(['ACTIVE', 'SCHEDULED'].includes(sale.status)
+      ? [
+          {
+            label:
+              sale.status === 'ACTIVE' ? 'End discount' : 'Cancel discount',
+            icon: <UtilityIcon name="close" />,
+            onSelect: () => setAction({ sale, archive: false }),
+          },
+        ]
+      : []),
+    ...(['DRAFT', 'ENDED', 'CANCELLED'].includes(sale.status)
+      ? [
+          {
+            label: 'Archive',
+            icon: <FarmstandIcon name="archive" />,
+            onSelect: () => setAction({ sale, archive: true }),
+          },
+        ]
+      : []),
+  ];
+  const couponActions = (coupon: VendorCoupon) => [
+    {
+      label: 'Edit',
+      icon: <UtilityIcon name="edit" />,
+      onSelect: () => openCouponEditor(coupon),
+    },
+    {
+      label: 'Copy code',
+      icon: <UtilityIcon name="copy" />,
+      onSelect: () => void copy(coupon.code),
+    },
+    coupon.status === 'ACTIVE'
+      ? {
+          label: 'Disable',
+          icon: <UtilityIcon name="close" />,
+          onSelect: () => setCouponAction(coupon),
+        }
+      : {
+          label: 'Enable',
+          icon: <UtilityIcon name="check" />,
+          onSelect: () => setCouponAction(coupon),
+        },
+  ];
+  const badge = (row: DiscountRow) => {
+    const [label, tone] =
+      row.type === 'automatic'
+        ? states[row.sale.status]
+        : couponStates[row.coupon.state];
+    return <Badge tone={tone}>{label}</Badge>;
+  };
+  const create = (
+    <FarmstandButton
+      disabled={!choices.data}
+      aria-haspopup={api && coupons ? 'dialog' : undefined}
+      onClick={startNew}
+    >
+      <FarmstandIcon name="plus" />
+      New discount
+    </FarmstandButton>
+  );
   return (
     <div className="catalog-workspace product-sales">
       <div className="catalog-page-heading">
         <h1>Discounts</h1>
-        <FarmstandButton disabled={!choices.data} onClick={() => openEditor()}>
-          <FarmstandIcon name="plus" />
-          New discount
-        </FarmstandButton>
+        {create}
       </div>
-      <DiscountsMenu view="automatic" />
-      <p>
-        Customers see the sale price and receive it automatically. Coupon codes
-        and loyalty rewards have their own rules.
-      </p>
+      {notice && (
+        <Alert severity={notice.failed ? 'error' : 'success'}>
+          {notice.text}
+        </Alert>
+      )}
       <FarmstandPanel>
         <div className="catalog-controls">
           <FarmstandSearch
@@ -808,6 +1079,25 @@ export function ProductSales({ service }: { service: VendorService }) {
             aria-label="Search discounts"
             placeholder="Search discounts"
           />
+          {api && coupons && (
+            <FarmstandSelect
+              aria-label="Discount type"
+              value={type}
+              onChange={(event) => {
+                const next = event.target.value as typeof type;
+                setType(next);
+                if (next && !statusApplies(status, next)) setStatus('');
+                setSkip(0);
+              }}
+            >
+              <option value="">All types</option>
+              {Object.entries(typeLabels).map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </FarmstandSelect>
+          )}
           <FarmstandSelect
             aria-label="Discount status"
             value={status}
@@ -817,127 +1107,203 @@ export function ProductSales({ service }: { service: VendorService }) {
             }}
           >
             <option value="">All statuses</option>
-            {Object.entries(states).map(([value, [label]]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
+            {statusFilters
+              .filter(([, , types]) =>
+                types.some(
+                  (kind) =>
+                    (!type || kind === type) &&
+                    (kind === 'automatic' ? api : coupons),
+                ),
+              )
+              .map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
           </FarmstandSelect>
           <FarmstandButton
             variant="secondary"
-            onClick={list.refresh}
-            disabled={list.loading}
+            className="discounts-refresh"
+            onClick={refresh}
+            disabled={loading}
           >
             Refresh
           </FarmstandButton>
         </div>
-        <ReadState {...list} retry={list.refresh} label="Loading discounts" />
-        {choices.error && <ReadState {...choices} retry={choices.refresh} />}
-        {list.data &&
-          (list.data.items.length ? (
+        <ReadState
+          loading={loading}
+          retry={refresh}
+          label="Loading discounts"
+        />
+        {!loading && wantSales && sales.error && (
+          <ReadState {...sales} retry={sales.refresh} />
+        )}
+        {!loading && wantCoupons && codes.error && (
+          <ReadState {...codes} retry={codes.refresh} />
+        )}
+        {!loading && choices.error && (
+          <ReadState {...choices} retry={choices.refresh} />
+        )}
+        {!loading &&
+          (rows.length ? (
             <FarmstandTable
               label="Discounts"
               headings={[
                 'Name',
+                'Type',
                 'Discount',
                 'Products',
-                'Sales context',
+                'Conditions',
                 'Starts',
                 'Ends',
                 'Status',
                 'Actions',
               ]}
-              recordDetails={phone({ status: 6, action: 7 })}
+              recordDetails={phone({
+                status: 7,
+                action: 8,
+                // The phone card names the kind beside the status.
+                statuses: page.map((row) => (
+                  <span className="discount-card-status" key={row.key}>
+                    <span className="discount-type">
+                      {typeLabels[row.type]}
+                    </span>
+                    {badge(row)}
+                  </span>
+                )),
+              })}
             >
-              {list.data.items.map((sale) => (
-                <tr key={sale.id}>
-                  <th scope="row">{sale.name}</th>
-                  <td>
-                    {sale.kind === 'PERCENTAGE'
-                      ? `${sale.value}%`
-                      : `${formatMoney(sale.value, sale.currency)} per unit`}
-                  </td>
-                  <td>
-                    {scopes[sale.scope]}
-                    {sale.scopeIds.length ? ` (${sale.scopeIds.length})` : ''}
-                  </td>
-                  <td>
-                    {contexts[sale.context]}
-                    {sale.occurrenceIds.length
-                      ? ` (${sale.occurrenceIds.length} dates)`
-                      : ''}
-                  </td>
-                  <td>{formatDate(sale.startsAt, sale.timezone)}</td>
-                  <td>{formatDate(sale.endsAt, sale.timezone)}</td>
-                  <td>
-                    <Badge tone={states[sale.status][1]}>
-                      {states[sale.status][0]}
-                    </Badge>
-                  </td>
-                  <td>
-                    <RowActionsMenu
-                      name={sale.name}
-                      items={[
-                        ...(['DRAFT', 'SCHEDULED'].includes(sale.status)
-                          ? [
-                              {
-                                label: 'Edit',
-                                icon: <UtilityIcon name="edit" />,
-                                disabled: !choices.data,
-                                onSelect: () => openEditor(sale),
-                              },
-                            ]
-                          : []),
-                        {
-                          label: 'Duplicate',
-                          icon: <UtilityIcon name="copy" />,
-                          disabled: !choices.data,
-                          onSelect: () => openEditor(sale, true),
-                        },
-                        ...(['ACTIVE', 'SCHEDULED'].includes(sale.status)
-                          ? [
-                              {
-                                label:
-                                  sale.status === 'ACTIVE'
-                                    ? 'End discount'
-                                    : 'Cancel discount',
-                                icon: <UtilityIcon name="close" />,
-                                onSelect: () =>
-                                  setAction({ sale, archive: false }),
-                              },
-                            ]
-                          : []),
-                        ...(['DRAFT', 'ENDED', 'CANCELLED'].includes(
-                          sale.status,
-                        )
-                          ? [
-                              {
-                                label: 'Archive',
-                                icon: <FarmstandIcon name="archive" />,
-                                onSelect: () =>
-                                  setAction({ sale, archive: true }),
-                              },
-                            ]
-                          : []),
-                      ]}
-                    />
-                  </td>
-                </tr>
-              ))}
+              {page.map((row) =>
+                row.type === 'automatic' ? (
+                  <tr key={row.key}>
+                    <th scope="row">{row.sale.name}</th>
+                    <td>{typeLabels.automatic}</td>
+                    <td>
+                      {row.sale.kind === 'PERCENTAGE'
+                        ? `${row.sale.value}%`
+                        : `${formatMoney(row.sale.value, row.sale.currency)} per unit`}
+                    </td>
+                    <td>
+                      {scopes[row.sale.scope]}
+                      {row.sale.scopeIds.length
+                        ? ` (${row.sale.scopeIds.length})`
+                        : ''}
+                    </td>
+                    <td>
+                      {contexts[row.sale.context]}
+                      {row.sale.occurrenceIds.length
+                        ? ` (${row.sale.occurrenceIds.length} dates)`
+                        : ''}
+                    </td>
+                    <td>{formatDate(row.sale.startsAt, row.sale.timezone)}</td>
+                    <td>{formatDate(row.sale.endsAt, row.sale.timezone)}</td>
+                    <td>{badge(row)}</td>
+                    <td>
+                      <RowActionsMenu
+                        name={row.sale.name}
+                        items={saleActions(row.sale)}
+                      />
+                    </td>
+                  </tr>
+                ) : (
+                  <tr key={row.key}>
+                    <th scope="row" className="discount-code">
+                      {row.coupon.code}
+                    </th>
+                    <td>{typeLabels.coupon}</td>
+                    <td>{couponDiscountLabel(row.coupon, currency!)}</td>
+                    <td>
+                      {row.coupon.eligibleVariantIds.length
+                        ? `Selected products (${row.coupon.eligibleVariantIds.length})`
+                        : 'All products'}
+                    </td>
+                    <td>
+                      {row.coupon.minimum
+                        ? `Minimum purchase ${formatMoney(row.coupon.minimum, currency!)}`
+                        : 'No minimum purchase'}
+                    </td>
+                    <td>When created</td>
+                    <td>
+                      {row.coupon.endsAt
+                        ? formatDate(
+                            row.coupon.endsAt,
+                            row.coupon.timezone ?? 'UTC',
+                          )
+                        : 'No end date'}
+                    </td>
+                    <td>{badge(row)}</td>
+                    <td>
+                      <RowActionsMenu
+                        name={row.coupon.code}
+                        items={couponActions(row.coupon)}
+                      />
+                    </td>
+                  </tr>
+                ),
+              )}
             </FarmstandTable>
+          ) : sales.error || codes.error || choices.error ? null : filtered ? (
+            <EmptyState title="No discounts match">
+              <p>Try a different search or filter.</p>
+            </EmptyState>
           ) : (
-            <EmptyState title="No discounts found" />
+            <EmptyState title="No discounts yet" action={create}>
+              <p>
+                Create an automatic discount or a coupon code customers enter in
+                their cart.
+              </p>
+            </EmptyState>
           ))}
-        {list.data && (skip > 0 || list.data.totalItems > pageSize) && (
+        {!loading && rows.length > pageSize && (
           <FarmstandPagination
-            summary={`${skip + 1} to ${skip + list.data.items.length} of ${list.data.totalItems}`}
+            summary={`${skip + 1} to ${skip + page.length} of ${rows.length}`}
             hasPrevious={skip > 0}
-            hasNext={skip + pageSize < list.data.totalItems}
+            hasNext={skip + pageSize < rows.length}
             onPrevious={() => setSkip(Math.max(0, skip - pageSize))}
             onNext={() => setSkip(skip + pageSize)}
           />
         )}
       </FarmstandPanel>
+      <Dialog
+        open={choosing}
+        title="New discount"
+        drawer={sheet}
+        dismissOnBackdrop
+        className={`discount-kind-dialog${sheet ? ' market-detail-sheet farmstand-controls' : ''}`}
+        onClose={() => setChoosing(false)}
+      >
+        <div className="discount-kind-choices">
+          <FarmstandButton
+            variant="secondary"
+            onClick={() => {
+              setChoosing(false);
+              openEditor();
+            }}
+          >
+            <FarmstandIcon name="percent" />
+            <span>
+              <strong>Automatic discount</strong>
+              <span>
+                Shoppers see the sale price and get it without a code.
+              </span>
+            </span>
+          </FarmstandButton>
+          <FarmstandButton
+            variant="secondary"
+            disabled={!currency}
+            onClick={() => {
+              setChoosing(false);
+              openCouponEditor();
+            }}
+          >
+            <FarmstandIcon name="tag" />
+            <span>
+              <strong>Coupon code</strong>
+              <span>Shoppers enter a code in their cart to get it.</span>
+            </span>
+          </FarmstandButton>
+        </div>
+      </Dialog>
       <Dialog
         open={!!editor && !!choices.data}
         title={
@@ -954,17 +1320,42 @@ export function ProductSales({ service }: { service: VendorService }) {
         {editor && choices.data && (
           <SaleWizard
             key={editor.session}
-            api={api}
+            api={api!}
             service={service}
             choices={choices.data}
             initial={editor.initial}
             duplicate={editor.duplicate}
             onBusyChange={setEditorBusy}
-            onSaved={() => {
-              setSkip(0);
-              list.refresh();
-            }}
+            onSaved={refreshFromStart}
             onClose={() => setEditor(undefined)}
+          />
+        )}
+      </Dialog>
+      <Dialog
+        open={!!couponEditor && !!currency}
+        title={couponEditor?.initial ? 'Edit coupon' : 'New coupon'}
+        size="wide"
+        busy={editorBusy}
+        onClose={() => {
+          setCouponEditor(undefined);
+          codes.refresh();
+        }}
+      >
+        {couponEditor && currency && (
+          <CouponForm
+            key={couponEditor.session}
+            api={coupons!}
+            service={service}
+            currency={currency}
+            initial={couponEditor.initial}
+            onBusyChange={setEditorBusy}
+            onSaved={(coupon) => {
+              setNotice({
+                text: `${coupon.code} ${couponEditor.initial ? 'updated' : 'created'}.`,
+              });
+              setCouponEditor(undefined);
+              refreshFromStart();
+            }}
           />
         )}
       </Dialog>
@@ -978,13 +1369,60 @@ export function ProductSales({ service }: { service: VendorService }) {
         beforeClose={() => !pending}
       >
         <p>{action?.sale.name}</p>
-        {error && <Alert severity="error">{error.message}</Alert>}
+        {action && error && <Alert severity="error">{error.message}</Alert>}
         <FarmstandButton
           onClick={() => void confirmAction()}
           disabled={pending}
         >
           {action?.archive ? 'Archive discount' : 'End discount'}
         </FarmstandButton>
+      </Dialog>
+      <Dialog
+        open={!!couponAction}
+        title={disabling ? 'Disable coupon' : 'Enable coupon'}
+        busy={pending}
+        onClose={closeCouponAction}
+        actions={
+          <FarmstandButton
+            onClick={() => void confirmCouponAction()}
+            loading={pending}
+            disabled={uncertain}
+          >
+            {disabling ? 'Disable coupon' : 'Enable coupon'}
+          </FarmstandButton>
+        }
+      >
+        {couponAction && (
+          <>
+            <p>
+              <strong>{couponAction.code}</strong>
+            </p>
+            <p>
+              {disabling
+                ? 'Customers who have not paid yet will lose this discount.'
+                : 'Customers will be able to use this code again.'}
+            </p>
+            {!disabling &&
+              couponAction.endsAt &&
+              new Date(couponAction.endsAt) <= new Date() && (
+                <Alert severity="warning">
+                  Its end date has passed, so the code stays expired until you
+                  edit it and choose a later date.
+                </Alert>
+              )}
+            {error && (
+              <Alert severity="error" role="alert">
+                {error.message}
+              </Alert>
+            )}
+            {uncertain && (
+              <Alert severity="warning">
+                The change could not be confirmed. Close this dialog and check
+                the discounts list before trying again.
+              </Alert>
+            )}
+          </>
+        )}
       </Dialog>
     </div>
   );

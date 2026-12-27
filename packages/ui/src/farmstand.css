@@ -309,6 +309,11 @@
 .farmstand-select.ui-select::picker-icon {
   display: none;
 }
+/* This variant draws its own icon, so the native-select indicator never
+   returns while the list is open. */
+.farmstand-select.ui-select.ui-select.ui-select:open {
+  background-image: none;
+}
 .farmstand-select.ui-select > button {
   padding: 0;
 }

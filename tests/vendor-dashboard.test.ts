@@ -61,8 +61,14 @@ function date(
 describe('vendor dashboard data', () => {
   it('compares periods without inventing a baseline', () => {
     expect(periodChange(120, 100, '30')).toEqual({
-      text: '↑ 20% vs previous 30 days',
+      text: '↑ 20%',
+      label: 'Up 20% compared with the previous 30 days',
       tone: 'positive',
+    });
+    expect(periodChange(100, 100, '90')).toEqual({
+      text: 'No change',
+      label: 'No change compared with the previous 90 days',
+      tone: 'neutral',
     });
     expect(periodChange(50, 100, '7').tone).toBe('negative');
     expect(periodChange(10, 0, '30').text).toBe('No prior-period baseline');

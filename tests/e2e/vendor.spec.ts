@@ -179,7 +179,7 @@ test('partial Market portion keeps operational quantities separate from money', 
     '2',
   ]);
   await expect(page.locator('main')).toContainText('Market occurrence');
-  await expect(page.locator('main')).toContainText('Settled refund $8.00');
+  await expect(page.locator('main')).toContainText('Refunded $8.00');
   await page.getByText('Manage Synthetic A Variant 1', { exact: true }).click();
   await expect(page.locator('main')).toContainText('mixed fulfilled line');
   await expect(
@@ -196,7 +196,7 @@ test('partial Market portion keeps operational quantities separate from money', 
     '3',
     '2',
   ]);
-  await expect(page.locator('main')).toContainText('Settled refund $8.00');
+  await expect(page.locator('main')).toContainText('Refunded $8.00');
   await page.getByText('Manage Synthetic A Variant 1', { exact: true }).click();
   const fulfill = page.locator('.command-section').filter({
     has: page.getByRole('heading', { name: 'Fulfill quantity', exact: true }),

@@ -500,3 +500,9 @@
 .product-category-clear {
   margin-top: 16px;
 }
+
+/* Scripted close for browsers without interpolate-size (see animateDisclosure in
+   catalog.tsx): the panel stays [open] while it shrinks, so turn the chevron back now. */
+.product-editor .ui-disclosure[data-closing] > summary::after {
+  transform: none;
+}

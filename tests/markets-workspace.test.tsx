@@ -109,9 +109,11 @@ describe('vendor markets overview', () => {
     expect(
       screen.queryByRole('link', { name: 'Request attendance' }),
     ).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('link', { name: 'Applications' }));
-    expect(window.location.hash).toBe('#applications');
-    expect(screen.getByText('Applications unavailable')).toBeVisible();
+    expect(
+      screen.queryByRole('link', { name: 'Applications' }),
+    ).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('link', { name: 'Upcoming Dates' }));
+    expect(window.location.hash).toBe('#upcoming-dates');
     act(() => {
       window.history.replaceState(null, '', '/vendor/markets#overview');
       window.dispatchEvent(new PopStateEvent('popstate'));
@@ -123,19 +125,36 @@ describe('vendor markets overview', () => {
     );
   });
 
-  it('opens the existing Applications entry inside the persistent markets menu', async () => {
+  it('renders Applications as a standalone page without the markets menu', async () => {
     const { service } = await setup('planned', false);
+    window.history.replaceState(null, '', '/vendor/applications');
     render(<Markets service={service} initialView="applications" />);
     expect(window.location.pathname + window.location.hash).toBe(
-      '/vendor/markets#applications',
-    );
-    expect(screen.getByRole('link', { name: 'Applications' })).toHaveAttribute(
-      'aria-current',
-      'page',
+      '/vendor/applications',
     );
     expect(
-      screen.getByRole('heading', { name: 'Markets', level: 1 }),
+      screen.getByRole('heading', { name: 'Applications', level: 1 }),
     ).toBeVisible();
+    expect(
+      screen.queryByRole('navigation', { name: 'Markets' }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('link', { name: 'Overview' }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByText('Applications unavailable')).toBeVisible();
+  });
+
+  it('sends the retired Applications tab link to the standalone page', async () => {
+    const { service } = await setup('planned', false);
+    window.history.replaceState(
+      null,
+      '',
+      '/vendor/markets?linkRequest=7#applications',
+    );
+    render(<Markets service={service} />);
+    expect(
+      window.location.pathname + window.location.search + window.location.hash,
+    ).toBe('/vendor/applications?linkRequest=7');
   });
 
   it('filters past and cancelled occurrences and orders next dates independently of participation', async () => {

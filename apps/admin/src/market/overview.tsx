@@ -32,6 +32,8 @@ import { WorkspaceFrame } from '../WorkspaceFrame';
 import {
   DashboardCells,
   DashboardLink,
+  DashboardPhoneCells,
+  DashboardSummary,
   DateTile,
   PanelHeader,
   UrgentRequests,
@@ -41,11 +43,11 @@ import {
 import { FinanceDonut } from '../finance/charts';
 import '../finance/finance.css';
 import '../finance/finance-workspace.css';
-import { MarketsSummary } from '../vendor/MarketsSummary';
 import { marketDate, marketTime } from '../vendor/markets-data';
 import '../vendor/vendor-dashboard.css';
 import './market-occurrences.css';
 import './overview.css';
+import { useDashboardPhone } from './mobile';
 import type { MarketService } from './service';
 import { ReadState, StatusBadge, useRead } from './common';
 import { addDays, readOccurrencesInRange, today } from './occurrences-data';
@@ -85,6 +87,22 @@ type Read<T> = ReturnType<typeof useRead<T>>;
 const LOOKAHEAD_DAYS = 59;
 
 /**
+ * The phone arrangement, top to bottom. Fixed: the saved layout only decides
+ * which sections are hidden.
+ */
+const phoneRows = [
+  'urgent',
+  'kpis',
+  'next-market',
+  'checklist',
+  'booths',
+  'applications',
+  'vendors',
+  'invoices',
+  'compliance',
+] as const;
+
+/**
  * Market Overview: what needs the manager, the next market and its booths,
  * money owed, new applications and vendor paperwork on one page. Each
  * section reads independently under its own grant, so a missing permission
@@ -97,6 +115,7 @@ export function MarketOverview({ service }: { service: MarketService }) {
     hasPermission(service.context.permissions, permission as never);
   const { layout, loaded, save } = useManagerDashboardLayout(service);
   const [customizing, setCustomizing] = useState(false);
+  const phone = useDashboardPhone();
   const now = useMemo(() => Date.now(), []);
   const key = service.readKey;
   const operations = service.phase14;
@@ -295,11 +314,9 @@ export function MarketOverview({ service }: { service: MarketService }) {
     !!widgets[widget as ManagerWidgetId] &&
     (widget !== 'urgent' || urgent.length > 0);
   // Hidden, unavailable or empty sections leave no hole: the rest settle up.
-  const cells = compact(
-    (layout.grid ?? []).filter(
-      (cell) => !layout.hidden.includes(cell.id) && present(cell.id),
-    ),
-  );
+  const shown = (widget: string) =>
+    !layout.hidden.includes(widget) && present(widget);
+  const cells = compact((layout.grid ?? []).filter((cell) => shown(cell.id)));
 
   return (
     <WorkspaceFrame
@@ -313,28 +330,42 @@ export function MarketOverview({ service }: { service: MarketService }) {
       value="overview"
       onChange={() => undefined}
       actions={
-        <FarmstandButton
-          variant="secondary"
-          disabled={!loaded}
-          onClick={() => setCustomizing(true)}
-        >
-          <FarmstandIcon name="sliders-horizontal" />
-          Customize
-        </FarmstandButton>
+        phone ? undefined : (
+          <FarmstandButton
+            variant="secondary"
+            disabled={!loaded}
+            onClick={() => setCustomizing(true)}
+          >
+            <FarmstandIcon name="sliders-horizontal" />
+            Customize
+          </FarmstandButton>
+        )
       }
     >
-      <DashboardCells
-        ref={grid}
-        cells={cells}
-        bands={managerBandWidgets}
-        widgets={widgets}
-      />
+      {phone ? (
+        <DashboardPhoneCells
+          rows={phoneRows}
+          present={shown}
+          widgets={widgets}
+        />
+      ) : (
+        <DashboardCells
+          ref={grid}
+          cells={cells}
+          bands={managerBandWidgets}
+          widgets={widgets}
+        />
+      )}
       {cells.length === 0 && (
         <EmptyState title="Every overview section is hidden">
-          <p>Use Customize to choose the sections you want to see.</p>
+          <p>
+            {phone
+              ? 'Open the overview on a larger screen and use Customize to choose the sections you want to see.'
+              : 'Use Customize to choose the sections you want to see.'}
+          </p>
         </EmptyState>
       )}
-      {customizing && (
+      {customizing && !phone && (
         <DashboardLayoutEditor
           layout={layout}
           widgets={managerDashboardWidgets}
@@ -375,7 +406,7 @@ function KeyMetrics({
   applications?: Read<MarketOperationsData>;
   now: number;
 }) {
-  const items: Parameters<typeof MarketsSummary>[0]['items'] = [];
+  const items: Parameters<typeof DashboardSummary>[0]['items'] = [];
   items.push({
     label: 'Next market',
     value: next
@@ -441,7 +472,7 @@ function KeyMetrics({
   });
   return (
     <section aria-label="Key metrics">
-      <MarketsSummary className="vendor-dashboard-kpis" items={items} />
+      <DashboardSummary items={items} />
     </section>
   );
 }

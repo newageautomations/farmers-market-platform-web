@@ -37,7 +37,7 @@ import {
 } from '@market/ui/farmstand';
 import '@market/ui/farmstand.css';
 import '@market/ui/workspace-records.css';
-import { DetailSheet, usePhoneRecords } from '../market/mobile';
+import { DetailSheet, usePhoneRecords, usePhoneSheet } from '../market/mobile';
 import { ReadState, RouteLink, useRead } from '../vendor/common';
 import { useWizardDialogHeight } from '../WizardProgress';
 import { EmailTime, selectableRow } from './EmailActivity';
@@ -731,11 +731,19 @@ export function DirectEmailComposer({
   if (opening && opening !== shown) setShown(opening);
   const reply =
     shown?.mode === 'write' && !!shown.recipient.contactSubmissionId;
+  // A Vendor phone gets the shared bottom sheet instead of a centred dialog.
+  const sheet = usePhoneSheet();
   return (
     <Dialog
       open={!!opening}
       busy={busy}
-      className="farmstand-controls"
+      drawer={sheet}
+      dismissOnBackdrop={false}
+      className={
+        sheet
+          ? 'market-detail-sheet direct-email-sheet farmstand-controls'
+          : 'farmstand-controls'
+      }
       title={reply ? 'Reply by email' : 'New direct email'}
       onClose={onClose}
     >
@@ -799,12 +807,18 @@ export function DirectEmailButton({
         <UtilityIcon name="email" />
         {label}
       </FarmstandButton>
-      <DirectEmailComposer
-        host={host}
-        opening={composer.opening}
-        onClose={composer.close}
-        onSent={onSent}
-      />
+      {/* The dialog must not be a child of the caller's action row: rows that
+          lay out every child (for example the Vendor phone page heading) would
+          otherwise give the closed dialog a display value and show it, empty
+          and impossible to close. This wrapper has no box of its own. */}
+      <span style={{ display: 'contents' }}>
+        <DirectEmailComposer
+          host={host}
+          opening={composer.opening}
+          onClose={composer.close}
+          onSent={onSent}
+        />
+      </span>
     </>
   );
 }

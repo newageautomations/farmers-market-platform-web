@@ -35,7 +35,13 @@ import '@market/ui/farmstand.css';
 import './order-detail.css';
 import './orders.css';
 import './customers.css';
-import { DetailSheet, usePhoneRecords } from '../market/mobile';
+import {
+  DetailSheet,
+  PhoneFilters,
+  usePhoneRecords,
+  usePhoneSheet,
+} from '../market/mobile';
+import { MarketsSummary } from './MarketsSummary';
 
 function navigate(event: MouseEvent<HTMLAnchorElement>) {
   if (
@@ -60,6 +66,7 @@ function orderDate(value: string) {
 
 export function CustomersWorkspace({ service }: { service: VendorService }) {
   const records = usePhoneRecords();
+  const phone = usePhoneSheet();
   const load = useCallback(() => readCustomersWorkspace(service), [service]);
   const query = useRead(`customers-workspace:${service.vendorId}`, load);
   const [page, setPage] = useState(0);
@@ -109,6 +116,12 @@ export function CustomersWorkspace({ service }: { service: VendorService }) {
     loadTrends,
     !!query.data,
   );
+  function trendLabel(index: number) {
+    return (
+      trends.data?.[index]?.label ??
+      (trends.loading ? 'Comparing with last month…' : 'Comparison unavailable')
+    );
+  }
   function trend(index: number) {
     const value = trends.data?.[index];
     return (
@@ -120,10 +133,7 @@ export function CustomersWorkspace({ service }: { service: VendorService }) {
             name={value.direction === 'up' ? 'arrow-up' : 'arrow-down'}
           />
         )}
-        {value?.label ??
-          (trends.loading
-            ? 'Comparing with last month�'
-            : 'Comparison unavailable')}
+        {trendLabel(index)}
       </small>
     );
   }
@@ -141,6 +151,13 @@ export function CustomersWorkspace({ service }: { service: VendorService }) {
     anchor.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
+  // Phones put every control behind Filters; the count says what is applied.
+  const activeFilters =
+    (filters.search.trim() ? 1 : 0) +
+    (filters.segment !== 'all' ? 1 : 0) +
+    (filters.activity !== 'all' ? 1 : 0) +
+    (filters.orders !== 'all' ? 1 : 0) +
+    (filters.sort !== 'name' ? 1 : 0);
   return (
     <div className="order-detail customers-page">
       <header className="order-page-heading">
@@ -155,124 +172,165 @@ export function CustomersWorkspace({ service }: { service: VendorService }) {
             </p>
           </div>
         </div>
-        <FarmstandButton
-          variant="secondary"
-          onClick={exportCustomers}
-          disabled={!query.data || !visible.length}
-        >
-          <UtilityIcon name="arrow-down" />
-          Export Customers
-        </FarmstandButton>
+        {!phone && (
+          <FarmstandButton
+            variant="secondary"
+            onClick={exportCustomers}
+            disabled={!query.data || !visible.length}
+          >
+            <UtilityIcon name="arrow-down" />
+            Export Customers
+          </FarmstandButton>
+        )}
       </header>
       <ReadState {...query} retry={query.refresh} />
       <div className="customers-workspace">
         <FarmstandPanel className="orders-toolbar customers-toolbar">
-          <div className="customers-search-row">
-            <Field id="customers-search" label="Search customer name or email">
-              <FarmstandSearch
+          <PhoneFilters active={activeFilters} title="Customer filters">
+            <div className="customers-search-row">
+              <Field
                 id="customers-search"
-                placeholder="Search customer name or email"
-                maxLength={200}
-                value={filters.search}
-                onChange={(event) => change({ search: event.target.value })}
-              />
-            </Field>
-            <Field id="customers-sort" label="Sort by">
-              <FarmstandSelect
-                id="customers-sort"
-                icon="arrow-right"
-                value={filters.sort}
-                onChange={(event) => change({ sort: event.target.value })}
+                label="Search customer name or email"
               >
-                <option value="name">Name (A–Z)</option>
-                <option value="name-desc">Name (Z–A)</option>
-                <option value="recent">Most recent activity</option>
-                <option value="orders">Most orders</option>
-              </FarmstandSelect>
-            </Field>
+                <FarmstandSearch
+                  id="customers-search"
+                  placeholder="Search customer name or email"
+                  maxLength={200}
+                  value={filters.search}
+                  onChange={(event) => change({ search: event.target.value })}
+                />
+              </Field>
+              <Field id="customers-sort" label="Sort by">
+                <FarmstandSelect
+                  id="customers-sort"
+                  icon="arrow-right"
+                  value={filters.sort}
+                  onChange={(event) => change({ sort: event.target.value })}
+                >
+                  <option value="name">Name (A–Z)</option>
+                  <option value="name-desc">Name (Z–A)</option>
+                  <option value="recent">Most recent activity</option>
+                  <option value="orders">Most orders</option>
+                </FarmstandSelect>
+              </Field>
 
-            <Field id="customers-segment" label="Customers">
-              <FarmstandSelect
-                id="customers-segment"
-                icon="user-round"
-                value={filters.segment}
-                onChange={(event) => change({ segment: event.target.value })}
-              >
-                <option value="all">All customers</option>
-                <option value="new">New this month</option>
-                <option value="repeat">Repeat buyers</option>
-              </FarmstandSelect>
-            </Field>
-            <Field id="customers-activity" label="Activity">
-              <FarmstandSelect
-                id="customers-activity"
-                icon="calendar-days"
-                value={filters.activity}
-                onChange={(event) => change({ activity: event.target.value })}
-              >
-                <option value="all">All time</option>
-                <option value="month">This month</option>
-                <option value="30">Last 30 days</option>
-                <option value="90">Last 90 days</option>
-              </FarmstandSelect>
-            </Field>
-            <Field id="customers-orders" label="Orders">
-              <FarmstandSelect
-                id="customers-orders"
-                icon="shopping-cart"
-                value={filters.orders}
-                onChange={(event) => change({ orders: event.target.value })}
-              >
-                <option value="all">All orders</option>
-                <option value="has">Has orders</option>
-                <option value="none">No orders</option>
-              </FarmstandSelect>
-            </Field>
-          </div>
+              <Field id="customers-segment" label="Customers">
+                <FarmstandSelect
+                  id="customers-segment"
+                  icon="user-round"
+                  value={filters.segment}
+                  onChange={(event) => change({ segment: event.target.value })}
+                >
+                  <option value="all">All customers</option>
+                  <option value="new">New this month</option>
+                  <option value="repeat">Repeat buyers</option>
+                </FarmstandSelect>
+              </Field>
+              <Field id="customers-activity" label="Activity">
+                <FarmstandSelect
+                  id="customers-activity"
+                  icon="calendar-days"
+                  value={filters.activity}
+                  onChange={(event) => change({ activity: event.target.value })}
+                >
+                  <option value="all">All time</option>
+                  <option value="month">This month</option>
+                  <option value="30">Last 30 days</option>
+                  <option value="90">Last 90 days</option>
+                </FarmstandSelect>
+              </Field>
+              <Field id="customers-orders" label="Orders">
+                <FarmstandSelect
+                  id="customers-orders"
+                  icon="shopping-cart"
+                  value={filters.orders}
+                  onChange={(event) => change({ orders: event.target.value })}
+                >
+                  <option value="all">All orders</option>
+                  <option value="has">Has orders</option>
+                  <option value="none">No orders</option>
+                </FarmstandSelect>
+              </Field>
+            </div>
+          </PhoneFilters>
         </FarmstandPanel>
         {query.data && (
           <>
-            <FarmstandPanel
-              className="orders-summary customers-summary"
-              aria-label="Customer summary"
-            >
-              <div className="orders-summary-items">
-                <div className="orders-summary-item">
-                  <FarmstandIcon name="user-round" />
-                  <span>
-                    <strong>{customers.length}</strong>{' '}
-                    {customers.length === 1 ? 'customer' : 'customers'}
-                    {trend(0)}
-                  </span>
+            {phone ? (
+              <MarketsSummary
+                className="customers-phone-summary"
+                items={[
+                  {
+                    label: 'Customers',
+                    value: customers.length,
+                    hint: trendLabel(0),
+                    icon: 'user-round',
+                  },
+                  {
+                    label: 'New this month',
+                    value: customers.filter((row) => newThisMonth(row)).length,
+                    hint: trendLabel(1),
+                    icon: 'plus',
+                    tone: 'success',
+                  },
+                  {
+                    label: 'Repeat buyers',
+                    value: repeatBuyers,
+                    hint: trendLabel(2),
+                    icon: 'layers',
+                  },
+                  {
+                    label: 'Average spend',
+                    value: averageCustomerSpend(customers),
+                    hint: trendLabel(3),
+                    icon: 'credit-card',
+                    tone: 'success',
+                  },
+                ]}
+              />
+            ) : (
+              <FarmstandPanel
+                className="orders-summary customers-summary"
+                aria-label="Customer summary"
+              >
+                <div className="orders-summary-items">
+                  <div className="orders-summary-item">
+                    <FarmstandIcon name="user-round" />
+                    <span>
+                      <strong>{customers.length}</strong>{' '}
+                      {customers.length === 1 ? 'customer' : 'customers'}
+                      {trend(0)}
+                    </span>
+                  </div>
+                  <div className="orders-summary-item orders-summary-success">
+                    <UtilityIcon name="plus" />
+                    <span>
+                      <strong>
+                        {customers.filter((row) => newThisMonth(row)).length}
+                      </strong>{' '}
+                      new this month
+                      {trend(1)}
+                    </span>
+                  </div>
+                  <div className="orders-summary-item">
+                    <FarmstandIcon name="layers" />
+                    <span>
+                      <strong>{repeatBuyers}</strong> repeat{' '}
+                      {repeatBuyers === 1 ? 'buyer' : 'buyers'}
+                      {trend(2)}
+                    </span>
+                  </div>
+                  <div className="orders-summary-item orders-summary-success">
+                    <UtilityIcon name="arrow-up" />
+                    <span>
+                      Avg. spend{' '}
+                      <strong>{averageCustomerSpend(customers)}</strong>
+                      {trend(3)}
+                    </span>
+                  </div>
                 </div>
-                <div className="orders-summary-item orders-summary-success">
-                  <UtilityIcon name="plus" />
-                  <span>
-                    <strong>
-                      {customers.filter((row) => newThisMonth(row)).length}
-                    </strong>{' '}
-                    new this month
-                    {trend(1)}
-                  </span>
-                </div>
-                <div className="orders-summary-item">
-                  <FarmstandIcon name="layers" />
-                  <span>
-                    <strong>{repeatBuyers}</strong> repeat{' '}
-                    {repeatBuyers === 1 ? 'buyer' : 'buyers'}
-                    {trend(2)}
-                  </span>
-                </div>
-                <div className="orders-summary-item orders-summary-success">
-                  <UtilityIcon name="arrow-up" />
-                  <span>
-                    Avg. spend{' '}
-                    <strong>{averageCustomerSpend(customers)}</strong>
-                    {trend(3)}
-                  </span>
-                </div>
-              </div>
-            </FarmstandPanel>
+              </FarmstandPanel>
+            )}
             <div className="customers-columns">
               <FarmstandPanel className="customers-table-panel">
                 <FarmstandTable

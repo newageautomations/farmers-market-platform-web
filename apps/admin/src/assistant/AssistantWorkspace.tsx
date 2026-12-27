@@ -1,10 +1,14 @@
-import { FarmstandPanel } from '@market/ui/farmstand';
+import { useLayoutEffect, useRef, useState } from 'react';
+import { Dialog } from '@market/ui';
+import { FarmstandButton } from '@market/ui/farmstand';
 import { WorkspaceFrame } from '../WorkspaceFrame';
 import {
   ConversationList,
   ConversationView,
+  workspaceKind,
   type PageAllowed,
 } from './AssistantChat';
+import { AssistantSuggestions } from './AssistantSuggestions';
 import {
   useAssistantChat,
   type AssistantConnection,
@@ -13,9 +17,11 @@ import {
 import type { AssistantPreferences } from './preferences';
 
 /**
- * Assistant page: one conversation list and one chat panel inside the shared
- * WorkspaceFrame. Every read and decision is authorised by the backend gate for the
- * active workspace; this page only renders what the backend returns. The request itself is
+ * Assistant page (owner review, December 2026): one centred conversation column with a single
+ * composer at the bottom of the screen, inside the shared WorkspaceFrame (its heading is kept for
+ * screen readers only). Previous conversations open in a side panel from the Conversations
+ * button; New chat sits beside it. Every read and decision is authorised by the backend gate for
+ * the active workspace; this page only renders what the backend returns. The request itself is
  * still request/response (a turn returns once the backend has finished it); replies to a send
  * made here are then revealed progressively on the client, as plain text.
  * The conversation list and conversation are shared with the floating panel.
@@ -39,6 +45,30 @@ const urlMemory: ConversationMemory = {
   },
 };
 const noLinks: PageAllowed = () => false;
+const greetings = {
+  market: 'How can I help with your market?',
+  vendor: 'How can I help with your business?',
+};
+
+/**
+ * The room under the stage that the shell's own containers take (padding, borders and margins
+ * of every ancestor), so the stage can end exactly at the bottom of the screen.
+ */
+function spaceBelow(element: HTMLElement) {
+  let space = 0;
+  for (
+    let node = element.parentElement;
+    node && node !== document.documentElement;
+    node = node.parentElement
+  ) {
+    const style = window.getComputedStyle(node);
+    space +=
+      (parseFloat(style.paddingBottom) || 0) +
+      (parseFloat(style.borderBottomWidth) || 0) +
+      (parseFloat(style.marginBottom) || 0);
+  }
+  return space;
+}
 
 export function AssistantWorkspace({
   connection,
@@ -50,9 +80,48 @@ export function AssistantWorkspace({
   preferences?: AssistantPreferences;
 }) {
   const chat = useAssistantChat(connection, urlMemory, preferences);
+  const [history, setHistory] = useState(false);
+  const [kind] = useState(workspaceKind);
+  const stage = useRef<HTMLDivElement>(null);
+
+  // The stage fills the screen below the shell's header, so only the transcript scrolls.
+  useLayoutEffect(() => {
+    const element = stage.current;
+    if (!element) return;
+    const measure = () => {
+      const top = element.getBoundingClientRect().top + window.scrollY;
+      element.style.setProperty(
+        '--assistant-stage-offset',
+        `${Math.max(0, Math.round(top + spaceBelow(element)))}px`,
+      );
+    };
+    measure();
+    window.addEventListener('resize', measure);
+    const observer =
+      typeof ResizeObserver === 'function' ? new ResizeObserver(measure) : null;
+    observer?.observe(document.body);
+    return () => {
+      window.removeEventListener('resize', measure);
+      observer?.disconnect();
+    };
+  }, []);
+
+  const newChat = () => {
+    chat.select(null);
+    setHistory(false);
+  };
+  const suggest = (text: string) => {
+    chat.setDraft(text);
+    stage.current
+      ?.querySelector<HTMLTextAreaElement>('textarea[name="message"]')
+      ?.focus();
+  };
+  const title = chat.conversation?.title;
+
   return (
     <WorkspaceFrame
-      className="assistant-workspace farmstand-controls"
+      className="assistant-workspace assistant-page farmstand-controls"
+      headingClassName="assistant-page-heading"
       icon="book-open"
       title="Assistant"
       description="Ask about this workspace. Changes always wait for your approval."
@@ -60,35 +129,122 @@ export function AssistantWorkspace({
       value=""
       onChange={() => undefined}
     >
-      <div className="assistant-layout">
-        <FarmstandPanel
-          as="section"
-          className="assistant-history"
-          aria-label="Conversations"
-        >
-          <ConversationList chat={chat} />
-        </FarmstandPanel>
-        <FarmstandPanel
-          as="section"
-          className="assistant-chat"
-          aria-label="Conversation"
-        >
+      <div className="assistant-stage" ref={stage}>
+        <div className="assistant-stage-bar">
+          <FarmstandButton
+            variant="tertiary"
+            iconOnly
+            className="assistant-stage-button"
+            aria-label="Conversations"
+            aria-haspopup="dialog"
+            onClick={() => setHistory(true)}
+          >
+            <PanelGlyph />
+          </FarmstandButton>
+          <FarmstandButton
+            variant="tertiary"
+            iconOnly
+            className="assistant-stage-button"
+            aria-label="New chat"
+            disabled={chat.sending}
+            onClick={newChat}
+          >
+            <NewChatGlyph />
+          </FarmstandButton>
+          {title && <p className="assistant-stage-title">{title}</p>}
+        </div>
+        <section className="assistant-stage-chat" aria-label="Conversation">
           <ConversationView
+            layout="focus"
             chat={chat}
             financeConnection={connection}
             allowed={allowed}
             empty={
-              <p>
-                Ask how something works, such as “How do I accept a vendor
-                application?”. A market can ask “Which vendors have overdue
-                booth invoices?”. A vendor can ask “Create a draft product
-                called &quot;Heirloom tomatoes&quot;”. A draft is created only
-                after you approve it, and stays unpublished.
-              </p>
+              <>
+                <h2>{kind ? greetings[kind] : 'How can I help?'}</h2>
+                <AssistantSuggestions kind={kind} onPick={suggest} />
+              </>
             }
           />
-        </FarmstandPanel>
+        </section>
       </div>
+      <Dialog
+        drawer
+        dismissOnBackdrop
+        size="standard"
+        open={history}
+        title="Conversations"
+        className="assistant-history-drawer farmstand-controls"
+        onClose={() => setHistory(false)}
+      >
+        <div className="assistant-history">
+          <FarmstandButton
+            variant="secondary"
+            className="assistant-history-new"
+            disabled={chat.sending}
+            onClick={newChat}
+          >
+            <NewChatGlyph />
+            New chat
+          </FarmstandButton>
+          <ConversationList
+            chat={chat}
+            head={false}
+            onPick={() => setHistory(false)}
+          />
+        </div>
+      </Dialog>
     </WorkspaceFrame>
+  );
+}
+
+/** A side panel: the Farmstand icon set has no panel or menu glyph. */
+function PanelGlyph() {
+  return (
+    <svg
+      className="assistant-stage-glyph"
+      viewBox="0 0 20 20"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <rect
+        x="2.75"
+        y="3.75"
+        width="14.5"
+        height="12.5"
+        rx="2.5"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.5"
+      />
+      <path d="M7.75 4v12" stroke="currentColor" strokeWidth="1.5" />
+    </svg>
+  );
+}
+
+/** A pencil on a page, for a new chat: the Farmstand icon set has no compose glyph. */
+function NewChatGlyph() {
+  return (
+    <svg
+      className="assistant-stage-glyph"
+      viewBox="0 0 20 20"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <path
+        d="M9.25 3.75H5.5A2.25 2.25 0 0 0 3.25 6v8.5a2.25 2.25 0 0 0 2.25 2.25H14a2.25 2.25 0 0 0 2.25-2.25v-3.75"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+      />
+      <path
+        d="m9 11 .5-2.5 5.6-5.6a1.4 1.4 0 0 1 2 2L11.5 10.5 9 11Z"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinejoin="round"
+      />
+    </svg>
   );
 }

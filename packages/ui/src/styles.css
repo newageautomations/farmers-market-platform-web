@@ -1696,9 +1696,15 @@ select:not([multiple]):is([size='0'], [size='1']) {
   background-position: right 0.75rem center;
   padding-right: 2.5rem;
 }
+/* The open state repeats the indicator's placement. Without it, a variant
+   that paints its surface with the `background` shorthand (which resets
+   repeat and position) tiles this chevron across the whole control while it
+   is open, in browsers that match `:open` but lack `base-select` (iOS). */
 select:not([multiple]):not([size]):open,
 select:not([multiple]):is([size='0'], [size='1']):open {
   background-image: var(--select-chevron-up-image);
+  background-repeat: no-repeat;
+  background-position: right 0.75rem center;
 }
 @supports (appearance: base-select) {
   select:not([multiple]):not([size]),

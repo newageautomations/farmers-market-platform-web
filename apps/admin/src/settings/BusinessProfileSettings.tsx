@@ -26,7 +26,8 @@ import {
 } from '@market/ui';
 import { FarmstandButton } from '@market/ui/farmstand';
 import { ReadState, useRead } from '../vendor/common';
-import { SettingsLink, SettingsPanel } from './SettingsPanel';
+import { SettingsLink } from './SettingsPanel';
+import { SettingsSection } from './SettingsSection';
 import './providers.css';
 
 const maxDescription = 1000;
@@ -191,7 +192,7 @@ function BusinessNamePanel({
   };
 
   return (
-    <SettingsPanel
+    <SettingsSection
       icon="store"
       title="Business name"
       description="Shown to customers, on your storefront and to the businesses you work with."
@@ -313,7 +314,7 @@ function BusinessNamePanel({
           </>
         )}
       </Dialog>
-    </SettingsPanel>
+    </SettingsSection>
   );
 }
 
@@ -392,7 +393,7 @@ function BusinessDetailsPanel({
   };
 
   return (
-    <SettingsPanel
+    <SettingsSection
       icon="file-text"
       title="Description and contact"
       description="About your business and how to reach it. Your website text is separate and doesn't change."
@@ -493,7 +494,7 @@ function BusinessDetailsPanel({
         <Alert severity="success">Description and contact saved.</Alert>
       )}
       <SaveError error={error} onReload={onReload} />
-    </SettingsPanel>
+    </SettingsSection>
   );
 }
 

@@ -42,8 +42,13 @@ describe('Settings route model', () => {
     expect(canonicalSettingsPath('/platform/integrations')).toBe(
       '/platform/settings/integrations',
     );
+    // Sales tax rates moved into Payments; the former Taxes tab opens it.
     expect(canonicalSettingsPath('/vendor/settings/taxes')).toBe(
-      '/vendor/settings/taxes',
+      '/vendor/settings/payments',
+    );
+    expect(settingsViews.VENDOR).not.toContain('taxes');
+    expect(canonicalSettingsPath('/vendor/settings/payments')).toBe(
+      '/vendor/settings/payments',
     );
   });
 
@@ -91,8 +96,11 @@ describe('Settings route model', () => {
     const basic = vendor([]);
     expect(routeAllowed(basic, '/vendor/settings')).toBe(true);
     expect(routeAllowed(basic, '/vendor/settings/notifications')).toBe(true);
-    expect(routeAllowed(basic, '/vendor/settings/taxes')).toBe(false);
     expect(routeAllowed(basic, '/vendor/settings/payments')).toBe(false);
+    // Catalog managers reach Payments for their sales tax rates.
+    expect(
+      routeAllowed(vendor(['ManageOwnCatalog']), '/vendor/settings/payments'),
+    ).toBe(true);
     expect(routeAllowed(basic, '/vendor/settings/pos')).toBe(false);
     // Stripe reads open Payments for staff; Square/Clover need an owner.
     expect(
@@ -159,10 +167,10 @@ describe('Settings workspace', () => {
     const menu = screen.getByRole('navigation', { name: 'Settings' });
     const links = within(menu).getAllByRole('link');
     // The fixture supplies no notification, POS or management services, so
-    // those tabs stay hidden even though Payments is route-authorized.
+    // those tabs stay hidden. Payments shows because it hosts sales tax rates.
     expect(links.map((link) => link.textContent)).toEqual([
       'Preferences',
-      'Taxes',
+      'Payments',
     ]);
     expect(
       within(menu).getByRole('link', { name: 'Preferences' }),
@@ -176,14 +184,71 @@ describe('Settings workspace', () => {
     // One page heading: the shell's generic header is not rendered.
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
 
-    await userEvent.click(within(menu).getByRole('link', { name: 'Taxes' }));
-    expect(window.location.pathname).toBe('/vendor/settings/taxes');
+    await userEvent.click(within(menu).getByRole('link', { name: 'Payments' }));
+    expect(window.location.pathname).toBe('/vendor/settings/payments');
     expect(
       await screen.findByRole('heading', { level: 2, name: 'Sales tax rates' }),
     ).toBeInTheDocument();
     expect(
       screen.getByRole('heading', { level: 1, name: 'Settings' }),
     ).toBeInTheDocument();
+    window.history.replaceState(null, '', '/');
+  });
+
+  it('opens Payments, with sales tax rates, from the former Taxes address', async () => {
+    const context = vendor(['ManageOwnCatalog']);
+    window.history.replaceState(null, '', '/vendor/settings/taxes');
+    render(
+      <AdminShell
+        context={context}
+        vendorService={createFixtureVendorService(context)}
+        onLogout={() => {}}
+      />,
+    );
+    expect(window.location.pathname).toBe('/vendor/settings/payments');
+    expect(
+      await screen.findByRole('heading', { level: 2, name: 'Sales tax rates' }),
+    ).toBeInTheDocument();
+    expect(
+      within(screen.getByRole('navigation', { name: 'Settings' })).getByRole(
+        'link',
+        { name: 'Payments' },
+      ),
+    ).toHaveAttribute('aria-current', 'page');
+    window.history.replaceState(null, '', '/');
+  });
+
+  it('keeps the POS tab visible but switched off until POS launches', async () => {
+    const context = vendor(['ReadOwnPosIntegrations']);
+    const pos = vi.fn();
+    window.history.replaceState(null, '', '/vendor/settings/pos');
+    render(
+      <SettingsWorkspace
+        context={context}
+        path="/vendor/settings/pos"
+        management={
+          { context, pos } as unknown as NonNullable<
+            Parameters<typeof SettingsWorkspace>[0]['management']
+          >
+        }
+      />,
+    );
+    expect(
+      screen.getByText(
+        'In-person checkout settings will be available when POS launches.',
+      ),
+    ).toBeInTheDocument();
+    // The working POS controls are not rendered and nothing is read.
+    expect(pos).not.toHaveBeenCalled();
+    expect(
+      screen.queryByRole('heading', { name: 'POS connections' }),
+    ).toBeNull();
+    const menu = screen.getByRole('navigation', { name: 'Settings' });
+    const tab = within(menu).getByRole('link', { name: 'POS' });
+    await waitFor(() => expect(tab).toHaveAttribute('aria-disabled', 'true'));
+    window.history.replaceState(null, '', '/vendor/settings');
+    await userEvent.click(tab);
+    expect(window.location.pathname).toBe('/vendor/settings');
     window.history.replaceState(null, '', '/');
   });
 

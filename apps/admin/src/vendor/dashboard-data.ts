@@ -37,28 +37,42 @@ export function shiftDate(date: string, days: number) {
 }
 
 export interface PeriodChange {
+  /** What the card shows: the arrow and percentage, with no caption. */
   text: string;
+  /** The same change in words, for screen readers. */
+  label: string;
   /** Favourable, unfavourable or neutral, for colouring only. */
   tone: 'positive' | 'negative' | 'neutral';
 }
 /**
  * Compares the current window with the previous window of equal length. A
  * zero baseline with new activity is labelled rather than given an invented
- * percentage.
+ * percentage. The comparison window is named only in `label`; the visible
+ * text stays short.
  */
 export function periodChange(
   current: number,
   previous: number,
   period: DashboardPeriod,
 ): PeriodChange {
-  const against = `vs previous ${period} days`;
+  const against = `compared with the previous ${period} days`;
   if (current === previous)
-    return { text: `No change ${against}`, tone: 'neutral' };
+    return {
+      text: 'No change',
+      label: `No change ${against}`,
+      tone: 'neutral',
+    };
   if (previous === 0)
-    return { text: `No prior-period baseline`, tone: 'neutral' };
+    return {
+      text: 'No prior-period baseline',
+      label: `No baseline in the previous ${period} days to compare with`,
+      tone: 'neutral',
+    };
   const change = ((current - previous) / Math.abs(previous)) * 100;
+  const percent = `${Math.abs(change).toLocaleString(undefined, { maximumFractionDigits: 1 })}%`;
   return {
-    text: `${change > 0 ? '↑' : '↓'} ${Math.abs(change).toLocaleString(undefined, { maximumFractionDigits: 1 })}% ${against}`,
+    text: `${change > 0 ? '↑' : '↓'} ${percent}`,
+    label: `${change > 0 ? 'Up' : 'Down'} ${percent} ${against}`,
     tone: change > 0 ? 'positive' : 'negative',
   };
 }
@@ -494,7 +508,7 @@ export function linkUrgencies(
     icon: 'store' as const,
     title: 'Market link request',
     detail: `${request.marketName} asked to link your business.`,
-    href: `/vendor/markets?linkRequest=${request.id}#applications`,
+    href: `/vendor/applications?linkRequest=${request.id}`,
   }));
 }
 

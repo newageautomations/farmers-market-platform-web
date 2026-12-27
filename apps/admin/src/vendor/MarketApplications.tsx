@@ -312,7 +312,7 @@ export function FindMarketApplications({
             (query.data.items.length ? (
               <FarmstandTable
                 label="Markets accepting applications"
-                recordDetails={records({ status: 3, action: 4 })}
+                recordDetails={records()}
                 wide
                 headings={[
                   'Market',

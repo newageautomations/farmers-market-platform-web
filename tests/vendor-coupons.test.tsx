@@ -16,7 +16,7 @@ import {
 import { routeAllowed } from '@market/admin-core';
 import { fixtureContexts } from '../apps/admin/src/FixtureAdmin';
 import { createFixtureVendorService } from '../apps/admin/src/vendor/fixture';
-import { VendorCoupons } from '../apps/admin/src/vendor/VendorCoupons';
+import { ProductSales } from '../apps/admin/src/vendor/ProductSales';
 import { VendorRoutes } from '../apps/admin/src/vendor/VendorRoutes';
 
 const spring: VendorCoupon = {
@@ -90,9 +90,11 @@ async function choose(code: string, action: string) {
   );
 }
 async function newCoupon() {
-  const button = screen.getAllByRole('button', { name: 'New coupon' })[0]!;
+  const button = screen.getAllByRole('button', { name: 'New discount' })[0]!;
   await waitFor(() => expect(button).toBeEnabled());
   fireEvent.click(button);
+  // Both kinds are available, so the page asks which one to create.
+  fireEvent.click(await screen.findByRole('button', { name: /^Coupon code/ }));
   await screen.findByLabelText('Code *');
 }
 const type = (label: string | RegExp, value: string) =>
@@ -107,8 +109,8 @@ beforeEach(() => {
   });
 });
 
-describe('Coupon codes view', () => {
-  it('uses the Discounts access rule and is a view of the Discounts page', async () => {
+describe('Coupon codes in the merged Discounts list', () => {
+  it('uses the Discounts access rule and presets the Type filter from the coupons URL', async () => {
     const path = '/vendor/products/sales/coupons';
     expect(routeAllowed(context, path)).toBe(true);
     expect(
@@ -129,26 +131,77 @@ describe('Coupon codes view', () => {
 
     const { service, api } = setup();
     const view = render(<VendorRoutes service={service} path={path} />);
-    await row('SPRING10');
-    expect(screen.getByRole('link', { name: 'Coupon codes' })).toHaveAttribute(
-      'aria-current',
-      'page',
-    );
+    expect(await row('SPRING10')).toHaveTextContent('Coupon code');
+    expect(screen.getByLabelText('Discount type')).toHaveValue('coupon');
+    // The two-view menu is gone: one list, one more filter.
+    expect(screen.queryByRole('link', { name: 'Coupon codes' })).toBeNull();
+    expect(service.productSales!.list).not.toHaveBeenCalled();
     view.rerender(
       <VendorRoutes service={service} path="/vendor/products/sales" />,
     );
     expect(
       await screen.findByRole('button', { name: 'New discount' }),
     ).toBeVisible();
+    await waitFor(() =>
+      expect(screen.getByLabelText('Discount type')).toHaveValue(''),
+    );
+    // With every type shown, both backend lists are read.
+    await row('SPRING10');
+    expect(service.productSales!.list).toHaveBeenCalledWith('', null, 0);
+    expect(api.list).toHaveBeenCalledTimes(2);
+  });
+
+  it('merges automatic discounts and coupon codes and filters by type', async () => {
+    const { service, api } = setup();
+    const sale = {
+      id: '3',
+      revision: 1,
+      name: 'Berry week',
+      label: 'Berry week',
+      kind: 'PERCENTAGE',
+      value: 25,
+      currency: 'USD',
+      context: 'ALL',
+      scope: 'ALL',
+      scopeIds: [],
+      occurrenceIds: [],
+      startsAt: '2030-04-01T15:00:00.000Z',
+      endsAt: '2030-04-08T15:00:00.000Z',
+      timezone: 'America/Chicago',
+      status: 'SCHEDULED',
+    };
+    const sales = vi.mocked(service.productSales!.list);
+    sales.mockResolvedValue({ items: [sale], totalItems: 1 } as never);
+    render(<ProductSales service={service} />);
+    expect(await row('Berry week')).toHaveTextContent('Automatic');
+    expect(await row('SPRING10')).toHaveTextContent('Coupon code');
+    expect(screen.queryByText(/Customers see the sale price/)).toBeNull();
+    // A status only automatic discounts have leaves the coupon list out.
+    const calls = api.list.mock.calls.length;
+    fireEvent.change(screen.getByLabelText('Discount status'), {
+      target: { value: 'SCHEDULED' },
+    });
+    await waitFor(() =>
+      expect(sales).toHaveBeenLastCalledWith('', 'SCHEDULED', 0),
+    );
+    await row('Berry week');
+    expect(screen.queryByRole('rowheader', { name: 'SPRING10' })).toBeNull();
+    expect(api.list).toHaveBeenCalledTimes(calls);
+    // Choosing the other type clears a status that type does not have.
+    fireEvent.change(screen.getByLabelText('Discount type'), {
+      target: { value: 'coupon' },
+    });
+    await row('SPRING10');
+    expect(screen.getByLabelText('Discount status')).toHaveValue('');
+    expect(screen.queryByRole('rowheader', { name: 'Berry week' })).toBeNull();
     expect(
-      screen.getByRole('link', { name: 'Coupon codes' }),
-    ).not.toHaveAttribute('aria-current');
-    expect(api.list).toHaveBeenCalledTimes(1);
+      screen.queryByRole('option', { name: 'Scheduled' }),
+    ).not.toBeInTheDocument();
   });
 
   it('lists terms and states, and filters through the backend', async () => {
     const { service, api } = setup();
-    render(<VendorCoupons service={service} />);
+    render(<ProductSales service={service} type="coupon" />);
     const active = await row('SPRING10');
     expect(active).toHaveTextContent('10% off');
     expect(active).toHaveTextContent('$25.00');
@@ -160,7 +213,7 @@ describe('Coupon codes view', () => {
     expect(ended).toHaveTextContent('Selected products (2)');
     expect(ended).toHaveTextContent('Expired');
     expect(await row('PAUSED')).toHaveTextContent('Disabled');
-    fireEvent.change(screen.getByLabelText('Coupon status'), {
+    fireEvent.change(screen.getByLabelText('Discount status'), {
       target: { value: 'EXPIRED' },
     });
     await waitFor(() =>
@@ -170,24 +223,31 @@ describe('Coupon codes view', () => {
 
   it('separates a first visit from a search without results', async () => {
     const { service } = setup([]);
-    render(<VendorCoupons service={service} />);
+    render(<ProductSales service={service} type="coupon" />);
+    // The coupons URL presets a filter, so an empty list is a filtered one.
     expect(
-      await screen.findByRole('heading', { name: 'No coupon codes yet' }),
+      await screen.findByRole('heading', { name: 'No discounts match' }),
     ).toBeVisible();
-    expect(screen.getAllByRole('button', { name: 'New coupon' })).toHaveLength(
-      2,
-    );
-    fireEvent.change(screen.getByLabelText('Search coupon codes'), {
+    fireEvent.change(screen.getByLabelText('Discount type'), {
+      target: { value: '' },
+    });
+    expect(
+      await screen.findByRole('heading', { name: 'No discounts yet' }),
+    ).toBeVisible();
+    expect(
+      screen.getAllByRole('button', { name: 'New discount' }),
+    ).toHaveLength(2);
+    fireEvent.change(screen.getByLabelText('Search discounts'), {
       target: { value: 'nope' },
     });
     expect(
-      await screen.findByRole('heading', { name: 'No coupon codes match' }),
+      await screen.findByRole('heading', { name: 'No discounts match' }),
     ).toBeVisible();
   });
 
   it('creates a percentage coupon with an uppercase code and an end date', async () => {
     const { service, api } = setup();
-    render(<VendorCoupons service={service} />);
+    render(<ProductSales service={service} type="coupon" />);
     await newCoupon();
     type('Code *', 'lr_reward');
     type('Percentage off *', '100');
@@ -222,7 +282,7 @@ describe('Coupon codes view', () => {
 
   it('requires a fixed coupon minimum of the discount plus $1.00', async () => {
     const { service, api } = setup();
-    render(<VendorCoupons service={service} />);
+    render(<ProductSales service={service} type="coupon" />);
     await newCoupon();
     fireEvent.click(screen.getByLabelText('Fixed amount off the order'));
     type('Code *', 'FIVE');
@@ -244,7 +304,7 @@ describe('Coupon codes view', () => {
     api.create
       .mockRejectedValueOnce(new AppError('validation', 'COUPON_CODE_TAKEN'))
       .mockRejectedValueOnce(new AppError('network'));
-    render(<VendorCoupons service={service} />);
+    render(<ProductSales service={service} type="coupon" />);
     await newCoupon();
     type('Code *', 'SPRING10');
     type('Percentage off *', '10');
@@ -268,7 +328,7 @@ describe('Coupon codes view', () => {
 
   it('edits terms without the code or type and leaves an unchanged end date alone', async () => {
     const { service, api } = setup();
-    render(<VendorCoupons service={service} />);
+    render(<ProductSales service={service} type="coupon" />);
     await choose('OLD-5', 'Edit');
     expect(await screen.findByLabelText('Code')).toHaveAttribute('readonly');
     expect(screen.queryByRole('radio')).toBeNull();
@@ -302,7 +362,7 @@ describe('Coupon codes view', () => {
     api.edit.mockRejectedValueOnce(
       new AppError('conflict', 'COUPON_EDIT_CONFLICT'),
     );
-    render(<VendorCoupons service={service} />);
+    render(<ProductSales service={service} type="coupon" />);
     await choose('SPRING10', 'Disable');
     expect(
       screen.getByText(
@@ -333,7 +393,7 @@ describe('Coupon codes view', () => {
 
   it('copies a code and says when the browser refuses', async () => {
     const { service } = setup();
-    render(<VendorCoupons service={service} />);
+    render(<ProductSales service={service} type="coupon" />);
     await choose('SPRING10', 'Copy code');
     expect(await screen.findByText('SPRING10 copied.')).toBeVisible();
     expect(navigator.clipboard.writeText).toHaveBeenCalledWith('SPRING10');

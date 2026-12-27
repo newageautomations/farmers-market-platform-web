@@ -8,6 +8,7 @@ import { CatalogWorkspace, readCatalogInventory } from './CatalogWorkspace';
 import { disclosureClassName } from '@market/ui/presentation';
 import {
   useCallback,
+  useEffect,
   useId,
   useRef,
   useState,
@@ -215,6 +216,56 @@ function ProductIdentityFields({ product }: { product?: CatalogProduct }) {
   );
 }
 
+/**
+ * The shared disclosure (DDN-03) animates its height with CSS `interpolate-size`.
+ * Browsers without it (iOS Safari) would snap open and shut, so the product cards
+ * run the same 180ms motion here. Reduced motion keeps the instant toggle.
+ */
+function animateDisclosure(event: Event) {
+  const details = (event.target as HTMLElement).closest(
+    'summary',
+  )?.parentElement;
+  if (
+    event.defaultPrevented ||
+    !(details instanceof HTMLDetailsElement) ||
+    !details.classList.contains('ui-disclosure')
+  )
+    return;
+  const content = details.querySelector<HTMLElement>(
+    ':scope > .ui-disclosure-content',
+  );
+  if (
+    !content ||
+    typeof content.animate !== 'function' ||
+    typeof CSS === 'undefined' ||
+    CSS.supports('interpolate-size: allow-keywords') ||
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  )
+    return;
+  event.preventDefault();
+  const closing = details.open && details.dataset.closing === undefined;
+  content.getAnimations().forEach((animation) => animation.cancel());
+  delete details.dataset.closing;
+  details.open = true;
+  const frames = [
+    { height: '0px', paddingBlock: '0px', overflow: 'hidden' },
+    { height: `${content.offsetHeight}px`, overflow: 'hidden' },
+  ];
+  if (!closing) {
+    content.animate(frames, { duration: 180, easing: 'ease' });
+    return;
+  }
+  // The chevron turns back at the start of the close, not when it ends.
+  details.dataset.closing = '';
+  content.animate(frames.reverse(), {
+    duration: 180,
+    easing: 'ease',
+  }).onfinish = () => {
+    delete details.dataset.closing;
+    details.open = false;
+  };
+}
+
 function ProductFields({
   product,
   service,
@@ -228,6 +279,13 @@ function ProductFields({
 }) {
   const [changed, setChanged] = useState(false);
   const [override, setOverride] = useState(product?.taxOverride != null);
+  const columns = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    // Delegated from the native summary controls, so keyboard toggles run it too.
+    const node = columns.current;
+    node?.addEventListener('click', animateDisclosure);
+    return () => node?.removeEventListener('click', animateDisclosure);
+  }, []);
   const read = useCallback(() => service.taxSettings(), [service]);
   const defaults = useRead('new-product-tax-default', read, !product);
   const initial =
@@ -235,6 +293,7 @@ function ProductFields({
   return (
     <div
       className="product-editor-columns"
+      ref={columns}
       onInvalidCapture={(event) => {
         let disclosure = (event.target as HTMLElement).closest('details');
         while (disclosure) {

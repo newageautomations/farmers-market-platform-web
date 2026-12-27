@@ -1,0 +1,222 @@
+/* Phone presentation: shell-wide pieces from the December 2026 phone review.
+   Loaded after market-mobile.css and vendor-mobile.css (see market/mobile.tsx).
+   Every rule is scoped to the Market Manager and Vendor dashboards and to
+   phones (767px and below, the shell's hamburger breakpoint). */
+
+@media (max-width: 767px) {
+  /* ---- Navigation menu: a side drawer ----------------------------------- */
+  /* The MOB-01 native disclosure, its links and its actions are unchanged;
+     only the open panel's placement differs. It slides in from the right
+     (the hamburger's side), fills the height of the screen and scrolls
+     vertically only. */
+  html:has(
+    :is(.market-dashboard, .vendor-admin) .admin-topbar .ui-dashboard-menu[open]
+  ),
+  html:has(
+      :is(.market-dashboard, .vendor-admin)
+        .admin-topbar
+        .ui-dashboard-menu[open]
+    )
+    body {
+    overflow: hidden;
+  }
+  :is(.market-dashboard, .vendor-admin)
+    .admin-topbar
+    .ui-dashboard-menu
+    > .ui-dashboard-menu-content {
+    position: fixed;
+    z-index: 60;
+    inset: 0 0 0 auto;
+    width: min(320px, 86vw);
+    max-height: none;
+    padding: 14px 12px calc(16px + env(safe-area-inset-bottom));
+    border-bottom: 0;
+    border-left: 1px solid
+      color-mix(in srgb, var(--brand-primary) 14%, var(--brand-surface));
+    border-radius: 16px 0 0 16px;
+    background: var(--brand-surface);
+    box-shadow: -12px 0 32px
+      color-mix(in srgb, var(--brand-foreground) 18%, transparent);
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    touch-action: pan-y;
+    animation: phone-nav-in 220ms ease;
+  }
+  /* The dimmed page behind the drawer is part of the hamburger button, so a
+     tap on it closes the menu through the same native toggle. */
+  :is(.market-dashboard, .vendor-admin)
+    .admin-topbar
+    .ui-dashboard-menu[open]
+    > summary::before {
+    content: '';
+    position: fixed;
+    z-index: 59;
+    inset: 0;
+    background: color-mix(in srgb, var(--brand-foreground) 38%, transparent);
+    animation: phone-nav-dim 220ms ease;
+  }
+  :is(.market-dashboard, .vendor-admin)
+    .ui-dashboard-menu-content
+    :is(.ui-dashboard-mobile-links, nav, .nav-section) {
+    min-width: 0;
+    max-width: 100%;
+  }
+  :is(.market-dashboard, .vendor-admin)
+    .ui-dashboard-menu-content
+    .ui-dashboard-mobile-links
+    nav
+    a {
+    min-width: 0;
+    overflow: hidden;
+  }
+  :is(.market-dashboard, .vendor-admin)
+    .ui-dashboard-menu-content
+    .ui-dashboard-mobile-links
+    nav
+    a
+    .ui-nav-label {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* ---- Per-page menus: a floating bar at the bottom ---------------------- */
+  /* Route menus (`nav.workspace-menu`: Markets, Notifications, Settings,
+     Finances, Loyalty, Email and the rest) leave the top of the page and
+     float above its bottom edge. More entries than fit can be slid sideways.
+     In-page tab sets (`.workspace-menu.ui-tabs`) stay where they are. */
+  :is(.market-dashboard, .vendor-admin)
+    #main
+    nav.workspace-menu:not(dialog nav) {
+    position: fixed;
+    z-index: 40;
+    left: 12px;
+    right: 12px;
+    bottom: calc(12px + env(safe-area-inset-bottom));
+    display: flex;
+    grid-template-columns: none;
+    gap: 2px;
+    width: auto;
+    margin: 0;
+    padding: 5px;
+    border-radius: 18px;
+    background: color-mix(in srgb, var(--brand-surface) 92%, transparent);
+    -webkit-backdrop-filter: blur(14px) saturate(1.4);
+    backdrop-filter: blur(14px) saturate(1.4);
+    box-shadow:
+      0 10px 30px color-mix(in srgb, var(--brand-foreground) 20%, transparent),
+      0 1px 3px color-mix(in srgb, var(--brand-foreground) 10%, transparent);
+    overflow-x: auto;
+    overflow-y: hidden;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x proximity;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  :is(.market-dashboard, .vendor-admin)
+    #main
+    nav.workspace-menu:not(dialog nav)::-webkit-scrollbar {
+    display: none;
+  }
+  :is(.market-dashboard, .vendor-admin)
+    #main
+    nav.workspace-menu:not(dialog nav)
+    > a {
+    flex: 1 0 auto;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 68px;
+    max-width: 112px;
+    min-height: 48px;
+    padding: 6px 8px;
+    border-radius: 13px;
+    font-size: 11px;
+    line-height: 1.2;
+    text-align: center;
+    scroll-snap-align: center;
+  }
+  :is(.market-dashboard, .vendor-admin)
+    #main
+    nav.workspace-menu:not(dialog nav)
+    > a
+    + a::before {
+    display: none;
+  }
+  /* Room for the bar under the last piece of content. */
+  :is(.market-dashboard, .vendor-admin)
+    #main:has(nav.workspace-menu:not(dialog nav)) {
+    padding-bottom: calc(92px + env(safe-area-inset-bottom));
+  }
+  /* The floating assistant button sits above the bar instead of over it. */
+  :is(.market-dashboard, .vendor-admin):has(#main nav.workspace-menu)
+    .assistant-dock {
+    bottom: calc(88px + env(safe-area-inset-bottom));
+  }
+
+  /* ---- Filters behind one button (PhoneFilters, Vendor) ------------------ */
+  .vendor-admin .phone-filters-button {
+    gap: 8px;
+    min-height: 40px;
+    border-radius: 10px;
+  }
+  .vendor-admin .phone-filters-count {
+    display: inline-grid;
+    place-items: center;
+    min-width: 20px;
+    height: 20px;
+    padding: 0 6px;
+    border-radius: 999px;
+    background: var(--brand-primary);
+    color: var(--brand-surface);
+    font-size: 12px;
+    font-weight: 650;
+    line-height: 1;
+  }
+  .vendor-admin .phone-filters-sheet .phone-filters-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .vendor-admin
+    .phone-filters-sheet
+    .phone-filters-body
+    :is(label, .field, .ui-field, .farmstand-select-wrap, select, input) {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+  }
+  .vendor-admin .phone-filters-sheet .ui-modal-actions > .ui-button {
+    width: 100%;
+  }
+}
+
+@keyframes phone-nav-in {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: none;
+  }
+}
+@keyframes phone-nav-dim {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(.market-dashboard, .vendor-admin)
+    .admin-topbar
+    .ui-dashboard-menu
+    > .ui-dashboard-menu-content,
+  :is(.market-dashboard, .vendor-admin)
+    .admin-topbar
+    .ui-dashboard-menu[open]
+    > summary::before {
+    animation: none;
+  }
+}

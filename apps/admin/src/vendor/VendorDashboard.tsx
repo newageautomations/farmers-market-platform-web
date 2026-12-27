@@ -29,6 +29,8 @@ import { WorkspaceFrame } from '../WorkspaceFrame';
 import {
   DashboardCells,
   DashboardLink,
+  DashboardPhoneCells,
+  DashboardSummary,
   DateTile,
   PanelHeader,
   UrgentRequests,
@@ -40,7 +42,7 @@ import '../finance/finance.css';
 import '../finance/finance-workspace.css';
 import '@market/ui/workspace-records.css';
 import { ReadState, useRead } from './common';
-import { MarketsSummary } from './MarketsSummary';
+import { useDashboardPhone } from '../market/mobile';
 import { navigate } from './MarketApplications';
 import { AttendanceBadge } from './UpcomingMarketDates';
 import { readCustomersWorkspace, customerName } from './customers-data';
@@ -106,10 +108,27 @@ function Change({ change }: { change: PeriodChange }) {
     <small
       className={`vendor-dashboard-change vendor-dashboard-change-${change.tone}`}
     >
-      {change.text}
+      <span aria-hidden="true">{change.text}</span>
+      <span className="sr-only">{change.label}</span>
     </small>
   );
 }
+
+/**
+ * The phone arrangement, top to bottom. A pair shares a row as two square
+ * tiles. Fixed: the saved layout only decides which sections are hidden.
+ */
+const phoneRows = [
+  'urgent',
+  'kpis',
+  'next-market',
+  'this-week',
+  'sales-trend',
+  ['sales-channel', 'sales-market'],
+  'recent-orders',
+  'top-products',
+  'customers',
+] as const;
 
 /**
  * Vendor dashboard: the most important parts of the vendor workspace on one
@@ -123,6 +142,7 @@ export function VendorDashboard({ service }: { service: VendorService }) {
     hasPermission(service.context.permissions, permission as never);
   const { layout, loaded, save } = useDashboardLayout(service);
   const [customizing, setCustomizing] = useState(false);
+  const phone = useDashboardPhone();
   const period = layout.period as DashboardPeriod;
   const now = useMemo(() => Date.now(), []);
 
@@ -413,11 +433,9 @@ export function VendorDashboard({ service }: { service: VendorService }) {
     (widget !== 'urgent' || urgent.length > 0);
   // Sections that are hidden, unavailable or empty leave no hole: the rest
   // settle upward under the grid's gravity.
-  const cells = compact(
-    (layout.grid ?? []).filter(
-      (cell) => !layout.hidden.includes(cell.id) && present(cell.id),
-    ),
-  );
+  const shown = (widget: string) =>
+    !layout.hidden.includes(widget) && present(widget);
+  const cells = compact((layout.grid ?? []).filter((cell) => shown(cell.id)));
 
   return (
     <WorkspaceFrame
@@ -455,32 +473,46 @@ export function VendorDashboard({ service }: { service: VendorService }) {
               ))}
             </FarmstandSelect>
           </Field>
-          <FarmstandButton
-            variant="secondary"
-            disabled={!loaded}
-            onClick={() => setCustomizing(true)}
-          >
-            <FarmstandIcon name="sliders-horizontal" />
-            Customize
-          </FarmstandButton>
+          {!phone && (
+            <FarmstandButton
+              variant="secondary"
+              disabled={!loaded}
+              onClick={() => setCustomizing(true)}
+            >
+              <FarmstandIcon name="sliders-horizontal" />
+              Customize
+            </FarmstandButton>
+          )}
         </>
       }
     >
       <p className="sr-only" aria-live="polite">
         Showing {periodLabel.toLowerCase()}.
       </p>
-      <DashboardCells
-        ref={grid}
-        cells={cells}
-        bands={contentHeightWidgets}
-        widgets={widgets}
-      />
+      {phone ? (
+        <DashboardPhoneCells
+          rows={phoneRows}
+          present={shown}
+          widgets={widgets}
+        />
+      ) : (
+        <DashboardCells
+          ref={grid}
+          cells={cells}
+          bands={contentHeightWidgets}
+          widgets={widgets}
+        />
+      )}
       {cells.length === 0 && (
         <EmptyState title="Every dashboard section is hidden">
-          <p>Use Customize to choose the sections you want to see.</p>
+          <p>
+            {phone
+              ? 'Open the dashboard on a larger screen and use Customize to choose the sections you want to see.'
+              : 'Use Customize to choose the sections you want to see.'}
+          </p>
         </EmptyState>
       )}
-      {customizing && (
+      {customizing && !phone && (
         <DashboardLayoutEditor
           layout={layout}
           pageWidth={grid.current?.getBoundingClientRect().width}
@@ -536,7 +568,7 @@ function KeyMetrics({
     (d) => dateAttendance(d.participation) !== 'not-attending',
   );
   const next = upcoming[0];
-  const items: Parameters<typeof MarketsSummary>[0]['items'] = [];
+  const items: Parameters<typeof DashboardSummary>[0]['items'] = [];
   if (report)
     items.push(
       {
@@ -566,6 +598,7 @@ function KeyMetrics({
         <Change
           change={{
             text: `${activity.newCustomers.toLocaleString()} new in the last ${period} days`,
+            label: `${activity.newCustomers.toLocaleString()} new in the last ${period} days`,
             tone: activity.newCustomers > 0 ? 'positive' : 'neutral',
           }}
         />
@@ -584,7 +617,7 @@ function KeyMetrics({
   });
   return (
     <section aria-label="Key metrics">
-      <MarketsSummary className="vendor-dashboard-kpis" items={items} />
+      <DashboardSummary items={items} />
     </section>
   );
 }
@@ -719,7 +752,7 @@ function NextMarket({
               No scheduled dates for your active memberships in the next 90
               days.
             </p>
-            <DashboardLink href="/vendor/markets#applications">
+            <DashboardLink href="/vendor/applications">
               Find markets
             </DashboardLink>
           </EmptyState>

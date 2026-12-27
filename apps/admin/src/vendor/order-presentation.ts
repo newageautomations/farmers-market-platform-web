@@ -40,8 +40,14 @@ const tones: Record<
     Cancelled: 'danger',
   },
 };
+/** Plain wording where the projection's own name reads as jargon. */
+const paymentLabels: Record<string, string> = {
+  REFUND_REQUIRED: 'Refund needed',
+};
 export function vendorOrderStatus(domain: keyof typeof tones, value: string) {
   const mapping = tones[domain];
+  if (domain === 'payment' && Object.hasOwn(paymentLabels, value))
+    return { tone: mapping[value] ?? 'neutral', label: paymentLabels[value]! };
   const spaced = value.replace(/([a-z])([A-Z])/g, '$1 $2').replaceAll('_', ' ');
   return {
     tone: Object.hasOwn(mapping, value) ? mapping[value]! : 'neutral',

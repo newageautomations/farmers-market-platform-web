@@ -3,6 +3,7 @@ import {
   forwardRef,
   useId,
   useState,
+  type ComponentProps,
   type CSSProperties,
   type MouseEvent,
   type ReactNode,
@@ -20,7 +21,10 @@ import {
   type DashboardWidgetInfo,
 } from '@market/ui/dashboard-layout';
 import type { GridItem } from '@market/ui/dashboard-grid';
+import { MarketsSummary as SharedMarketsSummary } from '@market/ui/workspace';
 import { go } from './vendor/common';
+import { MarketsSummary } from './vendor/MarketsSummary';
+import { useDashboardPhone } from './market/mobile';
 
 /**
  * Admin dashboard pieces shared by the vendor Dashboard and the Market
@@ -317,5 +321,72 @@ export const DashboardCells = forwardRef<
     </div>
   );
 });
+
+/**
+ * A dashboard's key metrics. Desktop and tablets render the summary cards as
+ * before. On a phone they are small tiles two to a row (`mobile/overview.css`)
+ * that keep their hint line, and never the sideways carousel, so the shared
+ * summary renders without the carousel's position dots.
+ */
+export function DashboardSummary({
+  items,
+}: Pick<ComponentProps<typeof SharedMarketsSummary>, 'items'>) {
+  return useDashboardPhone() ? (
+    <SharedMarketsSummary
+      className="vendor-dashboard-kpis overview-phone-kpis"
+      items={items}
+    />
+  ) : (
+    <MarketsSummary className="vendor-dashboard-kpis" items={items} />
+  );
+}
+
+/** The cell every phone tile reports: short lists, compact next-market. */
+const PHONE_CELL = { x: 0, y: 0, w: 2, h: 2 };
+
+/**
+ * The phone arrangement of a dashboard: its own fixed layout instead of the
+ * desktop grid stacked in one column. `rows` lists the sections top to
+ * bottom; a pair shares a row as two square tiles when both are present, and
+ * a lone survivor takes the row. Sections keep their desktop markup and data
+ * (the same `widgets` map `DashboardCells` renders); only the arrangement
+ * differs, in `mobile/overview.css`. The saved desktop layout decides which
+ * sections are hidden, never where they sit here.
+ *
+ * Not `DashboardCells`: that renders the saved desktop grid, whose one-column
+ * fallback is what this replaces.
+ */
+export function DashboardPhoneCells({
+  rows,
+  present,
+  widgets,
+}: {
+  rows: ReadonlyArray<string | readonly [string, string]>;
+  present: (widget: string) => boolean;
+  widgets: Record<string, ReactNode>;
+}) {
+  const tile = (id: string, shape: 'wide' | 'half') => (
+    <div
+      key={id}
+      className="vendor-dashboard-widget overview-phone-tile"
+      data-widget={id}
+      data-shape={shape}
+      data-w={PHONE_CELL.w}
+      data-h={PHONE_CELL.h}
+    >
+      <WidgetSize.Provider value={{ ...PHONE_CELL, id }}>
+        {widgets[id]}
+      </WidgetSize.Provider>
+    </div>
+  );
+  return (
+    <div className="vendor-dashboard-stack overview-phone">
+      {rows.flatMap((row) => {
+        const ids = (typeof row === 'string' ? [row] : row).filter(present);
+        return ids.map((id) => tile(id, ids.length === 2 ? 'half' : 'wide'));
+      })}
+    </div>
+  );
+}
 
 export type { DashboardWidgetInfo };

@@ -11,7 +11,7 @@ import { Alert, EmptyState, ErrorState, Field, Textarea } from '@market/ui';
 import { FarmstandButton } from '@market/ui/farmstand';
 import { when } from '../assistant/when';
 import { ReadState, useRead } from '../vendor/common';
-import { SettingsPanel } from './SettingsPanel';
+import { SettingsSection } from './SettingsSection';
 import './providers.css';
 
 /** Starter outline, shown as placeholder text only (plan section 2.2). */
@@ -117,7 +117,7 @@ export function AssistantBusinessSettings({
 
   return (
     <div className="markets-columns settings-columns">
-      <SettingsPanel
+      <SettingsSection
         icon="file-text"
         title="About your business"
         description="The assistant reads this with every message, so its answers and writing sound like your business."
@@ -218,8 +218,8 @@ export function AssistantBusinessSettings({
         ) : (
           error && <ErrorState error={error} />
         )}
-      </SettingsPanel>
-      <SettingsPanel
+      </SettingsSection>
+      <SettingsSection
         icon="clipboard-list"
         title="What the assistant knows"
         description="Facts the assistant reads from your records with every message. They update on their own."
@@ -238,7 +238,7 @@ export function AssistantBusinessSettings({
             No facts available for your permissions.
           </p>
         )}
-      </SettingsPanel>
+      </SettingsSection>
     </div>
   );
 }

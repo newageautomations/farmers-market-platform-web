@@ -5,7 +5,7 @@ import type {
   NotificationPreferencesData,
 } from '@market/api';
 import type { AdminContext } from '@market/admin-core';
-import { Alert, Button, Card, Checkbox, ErrorState } from '@market/ui';
+import { Alert, Button, Card, CheckboxOption, ErrorState } from '@market/ui';
 import { replayCheck } from '@market/ui/notifications';
 import { ReadState, useRead } from '../vendor/common';
 
@@ -86,7 +86,7 @@ export function NotificationPreferences({
       aria-label={embedded ? undefined : 'Notification preferences'}
       surface={embedded ? 'embedded' : 'card'}
     >
-      <p>
+      <p className="notification-preferences-intro">
         Choose document notifications for this{' '}
         {context.scope === 'MARKET' ? 'Market' : 'Vendor business'}. These
         preferences do not change document requirements or Vendor approval.
@@ -159,72 +159,85 @@ function PreferenceForm({
     (type) => !sections.some((section) => section.match(type)),
   );
   const option = (type: string) => (
-    <label
-      className="ops-check notification-option"
+    <CheckboxOption
       key={type}
-      htmlFor={`${id}-${type}`}
+      name={type}
+      defaultChecked={value.enabled[type] === true}
     >
-      <Checkbox
-        id={`${id}-${type}`}
-        name={type}
-        defaultChecked={value.enabled[type] === true}
-        onChange={replayCheck}
-      />
-      <span>{labels[type] ?? type}</span>
-    </label>
+      {labels[type] ?? type}
+    </CheckboxOption>
   );
   return (
     <form onSubmit={submit} className="notification-preferences">
       <fieldset disabled={busy || !canWrite}>
         <legend className="sr-only">Notification preferences</legend>
-        <div className="notification-sections">
-          {groups.map((section) => (
-            <fieldset className="notification-section" key={section.title}>
-              <legend>{section.title}</legend>
-              <p>{section.description}</p>
-              {section.types.map(option)}
-              {section.thresholds && (
-                <fieldset className="notification-thresholds">
-                  <legend>Remind me before expiration</legend>
-                  <p>
-                    Applies when approaching-expiration notifications are
-                    enabled. A document remains valid through its expiration
-                    date.
-                  </p>
-                  {[30, 14, 7].map((days) => (
-                    <label
-                      className="ops-check notification-option"
-                      key={days}
-                      htmlFor={`${id}-${days}`}
-                    >
-                      <Checkbox
-                        id={`${id}-${days}`}
-                        name="thresholds"
-                        value={days}
-                        defaultChecked={value.thresholds.includes(days)}
-                        onChange={replayCheck}
-                      />
-                      <span>{days} days before</span>
-                    </label>
-                  ))}
-                </fieldset>
-              )}
-            </fieldset>
+        <div className="notification-groups">
+          {groups.map((section, index) => (
+            <div
+              className="notification-group"
+              role="group"
+              aria-labelledby={`${id}-group-${index}`}
+              key={section.title}
+            >
+              <div className="notification-group-heading">
+                <h3 id={`${id}-group-${index}`}>{section.title}</h3>
+                <p>{section.description}</p>
+              </div>
+              <div className="notification-group-options">
+                {section.types.map(option)}
+                {section.thresholds && (
+                  <div
+                    className="notification-thresholds"
+                    role="group"
+                    aria-labelledby={`${id}-thresholds`}
+                  >
+                    <h4 id={`${id}-thresholds`}>Remind me before expiration</h4>
+                    <div className="notification-threshold-options">
+                      {[30, 14, 7].map((days) => (
+                        <CheckboxOption
+                          key={days}
+                          name="thresholds"
+                          value={days}
+                          defaultChecked={value.thresholds.includes(days)}
+                        >
+                          {days} days before
+                        </CheckboxOption>
+                      ))}
+                    </div>
+                    <p>
+                      Applies when approaching-expiration notifications are
+                      enabled. A document remains valid through its expiration
+                      date.
+                    </p>
+                  </div>
+                )}
+              </div>
+            </div>
           ))}
           {other.length > 0 && (
-            <fieldset className="notification-section">
-              <legend>Other notifications</legend>
-              {other.map(option)}
-            </fieldset>
+            <div
+              className="notification-group"
+              role="group"
+              aria-labelledby={`${id}-group-other`}
+            >
+              <div className="notification-group-heading">
+                <h3 id={`${id}-group-other`}>Other notifications</h3>
+              </div>
+              <div className="notification-group-options">
+                {other.map(option)}
+              </div>
+            </div>
           )}
         </div>
-        <Button type="submit" loading={busy}>
-          Save notification preferences
-        </Button>
+        <div className="notification-preferences-footer">
+          <Button type="submit" loading={busy}>
+            Save notification preferences
+          </Button>
+          {!canWrite && (
+            <p>Your current permissions allow viewing these preferences.</p>
+          )}
+        </div>
       </fieldset>
-      {!canWrite && (
-        <p>Your current permissions allow viewing these preferences.</p>
-      )}
       {!!error && <ErrorState error={error} />}
     </form>
   );

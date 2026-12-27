@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { PreorderFeeSettings } from './PreorderFeeSettings';
 import { EmptyState } from '@market/ui';
 import { hasPermission } from '@market/auth';
@@ -36,6 +37,7 @@ import type { VendorService } from '../vendor/service';
 import type { MarketService } from '../market/service';
 import type { ManagementService } from '../management/service';
 import { SettingsLink, SettingsPanel } from './SettingsPanel';
+import { SettingsSection, SettingsSectionsProvider } from './SettingsSection';
 import { BusinessProfileSettings } from './BusinessProfileSettings';
 import { ProfileImageSettings } from './ProfileImageSettings';
 import { AssistantActivity } from './AssistantActivity';
@@ -48,7 +50,6 @@ const tabs: Record<SettingsView, { label: string; icon: FarmstandIconName }> = {
   profile: { label: 'Profile', icon: 'user-round' },
   market: { label: 'Market', icon: 'store' },
   notifications: { label: 'Notifications', icon: 'bell' },
-  taxes: { label: 'Taxes', icon: 'percent' },
   payments: { label: 'Payments', icon: 'credit-card' },
   pos: { label: 'POS', icon: 'shopping-cart' },
   integrations: { label: 'Integrations', icon: 'plug' },
@@ -60,9 +61,16 @@ const tabs: Record<SettingsView, { label: string; icon: FarmstandIconName }> = {
  * capabilities are unchanged; set this to true to show them again.
  */
 const showInPersonProviders = false as boolean;
+/**
+ * POS settings are switched off until the POS part of the roadmap ships. The
+ * tab stays in the menu, marked "Soon" and not navigable, and its address
+ * shows a short notice. The `Pos` settings code is unchanged: set this to
+ * true to show the working controls again.
+ */
+export const POS_SETTINGS_ENABLED = false as boolean;
 const descriptions = {
   VENDOR:
-    'Your profile, preferences, notifications, taxes, payments and POS connections, all in one place.',
+    'Your profile, preferences, notifications, payments and taxes, all in one place.',
   MARKET:
     'Market details, business profile, your preferences and notifications, all in one place.',
   PLATFORM: 'Your preferences and platform integration readiness.',
@@ -103,6 +111,7 @@ export function SettingsWorkspace({
     !!management && hasPermission(context.permissions, 'ReadOwnPaymentAccount');
   const inPerson =
     !!vendor?.pos && mayCommand(context, 'ManageOwnPosIntegrations');
+  const taxes = !!vendor && mayCommand(context, 'ManageOwnCatalog');
   const profileImage =
     scope === 'MARKET'
       ? market?.profileImage
@@ -114,8 +123,12 @@ export function SettingsWorkspace({
     profile: !!connection || !!profileImage,
     market: !!market,
     notifications: !!notifications,
-    taxes: !!vendor,
-    payments: !!marketPayments || stripe || (inPerson && showInPersonProviders),
+    // Vendor sales tax rates are a section of Payments, so they open the tab.
+    payments:
+      taxes ||
+      !!marketPayments ||
+      stripe ||
+      (inPerson && showInPersonProviders),
     pos: !!management,
     integrations: !!management,
     // Same gate as the Assistant link: the backend assistantAvailability answer for this
@@ -133,6 +146,41 @@ export function SettingsWorkspace({
     requested && views.includes(requested)
       ? requested
       : (views[0] ?? 'preferences');
+  // Phones: a view's only section starts open; several start collapsed.
+  const lonePayment =
+    (taxes ? 1 : 0) +
+      (market && marketPayments ? 1 : 0) +
+      (vendor && context.permissions.includes('ReadOwnPaymentAccount')
+        ? 1
+        : 0) +
+      (stripe ? 1 : 0) +
+      (inPerson && showInPersonProviders ? 2 : 0) ===
+    1;
+  const posSoon = !POS_SETTINGS_ENABLED && views.includes('pos');
+  const posHref = settingsHref(scope, 'pos');
+  const content = useRef<HTMLDivElement>(null);
+  // The shared menu has no disabled state, so the POS tab is marked here; the
+  // "Soon" tag and muted look come from settings-workspace.css.
+  useEffect(() => {
+    const menu = content.current
+      ?.closest('.settings-workspace')
+      ?.querySelector<HTMLElement>('nav.workspace-menu');
+    if (!menu) return;
+    for (const link of menu.querySelectorAll<HTMLAnchorElement>('a')) {
+      if (posSoon && link.getAttribute('href') === posHref) {
+        link.setAttribute('aria-disabled', 'true');
+        link.dataset.settingsSoon = 'Soon';
+      } else if (link.dataset.settingsSoon) {
+        link.removeAttribute('aria-disabled');
+        delete link.dataset.settingsSoon;
+      }
+    }
+    // Phones: the menu is one sliding row, so bring the open tab into view.
+    const current = menu.querySelector<HTMLElement>('a[aria-current="page"]');
+    if (current && menu.scrollWidth > menu.clientWidth)
+      menu.scrollLeft =
+        current.offsetLeft - (menu.clientWidth - current.offsetWidth) / 2;
+  }, [view, posSoon, posHref, views.length]);
   return (
     <WorkspaceFrame
       className="settings-workspace"
@@ -145,218 +193,246 @@ export function SettingsWorkspace({
         href: settingsHref(scope, value),
       }))}
       value={view}
-      onChange={(next) => go(settingsHref(scope, next))}
+      onChange={(next) => {
+        if (next === 'pos' && posSoon) return;
+        go(settingsHref(scope, next));
+      }}
     >
-      <div className="markets-view settings-view" key={view}>
-        {view === 'preferences' && (
-          <div className="markets-columns settings-columns">
-            <SettingsPanel icon="palette" title="Dashboard colors">
-              <DashboardAppearanceSettings embedded />
-            </SettingsPanel>
-            <SettingsPanel
-              icon="calendar-days"
-              title="Account time zone"
-              description="Personal to you and shared across your business roles. Market schedules keep their own time zone."
-            >
-              {connection ? (
-                <AccountTimezoneSettings
-                  key={connection.channelToken}
-                  connection={connection}
-                  embedded
-                />
-              ) : (
-                <p className="settings-note">
-                  Connect to the backend to choose a time zone.
-                </p>
-              )}
-            </SettingsPanel>
-          </div>
-        )}
-        {view === 'profile' && connection && (
-          <BusinessProfileSettings
-            key={`${scope}:${connection.channelToken}`}
-            connection={connection}
-            emailSettingsHref={
-              emailViewAllowed(context, 'settings')
-                ? emailHref(scope, 'settings')
-                : undefined
-            }
-            paymentSettingsHref={
-              stripe ? settingsHref(scope, 'payments') : undefined
-            }
-            onRenamed={onRenamed}
-          />
-        )}
-        {view === 'profile' && profileImage && (
-          <SettingsPanel
-            icon="user-round"
-            title="Profile picture"
-            description="Identifies your business across dashboards. Separate from your storefront website."
-          >
-            <ProfileImageSettings
-              key={connection?.channelToken}
-              api={profileImage}
-              kind={scope === 'MARKET' ? 'market' : 'vendor'}
-              editable={
-                context.membershipRole === 'owner' ||
-                context.membershipRole === 'administrator'
-              }
-            />
-          </SettingsPanel>
-        )}
-        {view === 'market' && market && (
-          <SettingsPanel
-            icon="store"
-            title="Market configuration"
-            module="market-workspace"
-          >
-            <MarketSettings key={market.readKey} service={market} embedded />
-          </SettingsPanel>
-        )}
-        {view === 'notifications' && notifications && (
-          <SettingsPanel icon="bell" title="Notification preferences">
-            <NotificationPreferences
-              key={`${scope}:${connection?.channelToken}`}
-              context={context}
-              api={notifications}
-              embedded
-            />
-            <p className="settings-note">
-              Inbox delivery and unsubscribes for your own account are in{' '}
-              <SettingsLink to={notificationsHref(scope, 'settings')}>
-                notification settings
-              </SettingsLink>
-              .
-            </p>
-          </SettingsPanel>
-        )}
-        {view === 'taxes' && vendor && (
-          <SettingsPanel
-            icon="percent"
-            title="Sales tax rates"
-            module="vendor-workspace"
-          >
-            <VendorTaxSettings service={vendor} embedded />
-          </SettingsPanel>
-        )}
-        {view === 'payments' && (
-          <>
-            {market && marketPayments && (
-              <SettingsPanel
-                icon="tag"
-                title={paymentArrangementHeading}
-                module="market-workspace"
+      <SettingsSectionsProvider enabled={scope !== 'PLATFORM'}>
+        <div className="markets-view settings-view" key={view} ref={content}>
+          {view === 'preferences' && (
+            <div className="markets-columns settings-columns">
+              <SettingsSection icon="palette" title="Dashboard colors">
+                <DashboardAppearanceSettings embedded />
+              </SettingsSection>
+              <SettingsSection
+                icon="calendar-days"
+                title="Account time zone"
+                description="Personal to you and shared across your business roles. Market schedules keep their own time zone."
               >
-                <MarketPaymentArrangementSettings
-                  key={market.readKey}
-                  api={marketPayments}
-                  marketId={market.marketId}
-                  canManage={mayMarketCommand(
-                    context,
-                    'ManageOwnMarketApplications',
-                  )}
-                  canSchedule={
-                    mayMarketCommand(context, 'ManageOwnMarketApplications') &&
-                    mayMarketCommand(context, 'ManageOwnMarketBilling')
-                  }
-                />
-              </SettingsPanel>
-            )}
-            {vendor &&
-              context.permissions.includes('ReadOwnPaymentAccount') && (
-                <SettingsPanel
-                  icon="percent"
-                  title="Online payment fee settings"
-                  module="vendor-workspace"
-                >
-                  <PreorderFeeSettings
-                    key={connection?.channelToken}
-                    service={vendor}
+                {connection ? (
+                  <AccountTimezoneSettings
+                    key={connection.channelToken}
+                    connection={connection}
+                    embedded
                   />
-                </SettingsPanel>
-              )}
-            {stripe && (
-              <SettingsPanel
-                icon="credit-card"
-                media={<ProviderLogo code="stripe" />}
-                title="Marketplace Stripe Connect"
-                description="Connect your organization to Stripe in test mode."
-                module="management-workspace"
-              >
-                <Payments service={management!} embedded />
-              </SettingsPanel>
-            )}
-            {inPerson && showInPersonProviders && (
-              <>
-                <SettingsPanel
-                  icon="credit-card"
-                  media={<ProviderLogo code="square" />}
-                  title="Square"
-                  module="vendor-workspace"
-                >
-                  <SquarePaymentIntegration api={vendor!.pos!} embedded />
-                </SettingsPanel>
-                <SettingsPanel
-                  icon="credit-card"
-                  media={<ProviderLogo code="clover" />}
-                  title="Clover"
-                  module="vendor-workspace"
-                >
-                  <CloverPaymentIntegration api={vendor!.pos!} embedded />
-                </SettingsPanel>
-              </>
-            )}
-          </>
-        )}
-        {view === 'pos' && management && (
-          <SettingsPanel
-            icon="shopping-cart"
-            title="POS connections"
-            description="Point-of-sale providers and the connections that observe your inventory."
-            module="management-workspace"
-          >
-            <Pos service={management} vendor={vendor} />
-          </SettingsPanel>
-        )}
-        {view === 'integrations' && management && (
-          <SettingsPanel
-            icon="plug"
-            title="Provider readiness"
-            module="management-workspace"
-          >
-            <PlatformIntegrations service={management} />
-            <p className="settings-note">
-              Provider secrets and production deployment settings are configured
-              outside product administration. Platform pricing and access
-              policies have purpose-specific catalog workflows.
-            </p>
-            <div>
-              <SettingsLink to="/platform/billing/policies" appearance="button">
-                Manage subscription access policies
-              </SettingsLink>
+                ) : (
+                  <p className="settings-note">
+                    Connect to the backend to choose a time zone.
+                  </p>
+                )}
+              </SettingsSection>
             </div>
-          </SettingsPanel>
-        )}
-        {view === 'assistant' &&
-          connection &&
-          (scope === 'VENDOR' || scope === 'MARKET') && (
+          )}
+          {view === 'profile' && connection && (
+            <BusinessProfileSettings
+              key={`${scope}:${connection.channelToken}`}
+              connection={connection}
+              emailSettingsHref={
+                emailViewAllowed(context, 'settings')
+                  ? emailHref(scope, 'settings')
+                  : undefined
+              }
+              paymentSettingsHref={
+                stripe ? settingsHref(scope, 'payments') : undefined
+              }
+              onRenamed={onRenamed}
+            />
+          )}
+          {view === 'profile' && profileImage && (
+            <SettingsSection
+              icon="user-round"
+              title="Profile picture"
+              description="Identifies your business across dashboards. Separate from your storefront website."
+            >
+              <ProfileImageSettings
+                key={connection?.channelToken}
+                api={profileImage}
+                kind={scope === 'MARKET' ? 'market' : 'vendor'}
+                editable={
+                  context.membershipRole === 'owner' ||
+                  context.membershipRole === 'administrator'
+                }
+              />
+            </SettingsSection>
+          )}
+          {view === 'market' && market && (
+            <SettingsSection
+              icon="store"
+              title="Market configuration"
+              defaultOpen
+              module="market-workspace"
+            >
+              <MarketSettings key={market.readKey} service={market} embedded />
+            </SettingsSection>
+          )}
+          {view === 'notifications' && notifications && (
+            <SettingsSection
+              icon="bell"
+              title="Notification preferences"
+              defaultOpen
+            >
+              <NotificationPreferences
+                key={`${scope}:${connection?.channelToken}`}
+                context={context}
+                api={notifications}
+                embedded
+              />
+              <p className="settings-note">
+                Inbox delivery and unsubscribes for your own account are in{' '}
+                <SettingsLink to={notificationsHref(scope, 'settings')}>
+                  notification settings
+                </SettingsLink>
+                .
+              </p>
+            </SettingsSection>
+          )}
+          {view === 'payments' && (
             <>
-              <AssistantBusinessSettings
-                key={`${scope}:${connection.channelToken}`}
-                connection={connection}
-              />
-              <AssistantActivity
-                key={`activity:${scope}:${connection.channelToken}`}
-                connection={connection}
-              />
+              {market && marketPayments && (
+                <SettingsSection
+                  icon="tag"
+                  title={paymentArrangementHeading}
+                  defaultOpen={lonePayment}
+                  module="market-workspace"
+                >
+                  <MarketPaymentArrangementSettings
+                    key={market.readKey}
+                    api={marketPayments}
+                    marketId={market.marketId}
+                    canManage={mayMarketCommand(
+                      context,
+                      'ManageOwnMarketApplications',
+                    )}
+                    canSchedule={
+                      mayMarketCommand(
+                        context,
+                        'ManageOwnMarketApplications',
+                      ) && mayMarketCommand(context, 'ManageOwnMarketBilling')
+                    }
+                  />
+                </SettingsSection>
+              )}
+              {vendor &&
+                context.permissions.includes('ReadOwnPaymentAccount') && (
+                  <SettingsSection
+                    icon="percent"
+                    title="Online payment fee settings"
+                    defaultOpen={lonePayment}
+                    module="vendor-workspace"
+                  >
+                    <PreorderFeeSettings
+                      key={connection?.channelToken}
+                      service={vendor}
+                    />
+                  </SettingsSection>
+                )}
+              {stripe && (
+                <SettingsSection
+                  icon="credit-card"
+                  media={<ProviderLogo code="stripe" />}
+                  title="Marketplace Stripe Connect"
+                  defaultOpen={lonePayment}
+                  description="Connect your organization to Stripe in test mode."
+                  module="management-workspace"
+                >
+                  <Payments service={management!} embedded />
+                </SettingsSection>
+              )}
+              {vendor && taxes && (
+                <SettingsSection
+                  icon="percent"
+                  title="Sales tax rates"
+                  module="vendor-workspace"
+                  defaultOpen={lonePayment}
+                >
+                  <VendorTaxSettings service={vendor} embedded />
+                </SettingsSection>
+              )}
+              {inPerson && showInPersonProviders && (
+                <>
+                  <SettingsSection
+                    icon="credit-card"
+                    media={<ProviderLogo code="square" />}
+                    title="Square"
+                    module="vendor-workspace"
+                  >
+                    <SquarePaymentIntegration api={vendor!.pos!} embedded />
+                  </SettingsSection>
+                  <SettingsSection
+                    icon="credit-card"
+                    media={<ProviderLogo code="clover" />}
+                    title="Clover"
+                    module="vendor-workspace"
+                  >
+                    <CloverPaymentIntegration api={vendor!.pos!} embedded />
+                  </SettingsSection>
+                </>
+              )}
             </>
           )}
-        {!views.length && (
-          <EmptyState title="Settings unavailable">
-            <p>Your account has no settings available here.</p>
-          </EmptyState>
-        )}
-      </div>
+          {view === 'pos' && management && !POS_SETTINGS_ENABLED && (
+            <SettingsPanel icon="shopping-cart" title="POS is coming later">
+              <p className="settings-note settings-soon-note">
+                In-person checkout settings will be available when POS launches.
+              </p>
+            </SettingsPanel>
+          )}
+          {view === 'pos' && management && POS_SETTINGS_ENABLED && (
+            <SettingsSection
+              defaultOpen
+              icon="shopping-cart"
+              title="POS connections"
+              description="Point-of-sale providers and the connections that observe your inventory."
+              module="management-workspace"
+            >
+              <Pos service={management} vendor={vendor} />
+            </SettingsSection>
+          )}
+          {view === 'integrations' && management && (
+            <SettingsSection
+              icon="plug"
+              title="Provider readiness"
+              defaultOpen
+              module="management-workspace"
+            >
+              <PlatformIntegrations service={management} />
+              <p className="settings-note">
+                Provider secrets and production deployment settings are
+                configured outside product administration. Platform pricing and
+                access policies have purpose-specific catalog workflows.
+              </p>
+              <div>
+                <SettingsLink
+                  to="/platform/billing/policies"
+                  appearance="button"
+                >
+                  Manage subscription access policies
+                </SettingsLink>
+              </div>
+            </SettingsSection>
+          )}
+          {view === 'assistant' &&
+            connection &&
+            (scope === 'VENDOR' || scope === 'MARKET') && (
+              <>
+                <AssistantBusinessSettings
+                  key={`${scope}:${connection.channelToken}`}
+                  connection={connection}
+                />
+                <AssistantActivity
+                  key={`activity:${scope}:${connection.channelToken}`}
+                  connection={connection}
+                />
+              </>
+            )}
+          {!views.length && (
+            <EmptyState title="Settings unavailable">
+              <p>Your account has no settings available here.</p>
+            </EmptyState>
+          )}
+        </div>
+      </SettingsSectionsProvider>
     </WorkspaceFrame>
   );
 }

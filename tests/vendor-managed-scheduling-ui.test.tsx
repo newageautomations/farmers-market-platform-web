@@ -52,7 +52,7 @@ async function setup() {
 
 it('uses the manager action order and isolates the wide modal from header styles', async () => {
   const { service } = await setup();
-  render(<MarketsWorkspace service={service} relationshipTools={null} />);
+  render(<MarketsWorkspace service={service} />);
   const header = screen
     .getByRole('heading', { name: 'Markets', level: 1 })
     .closest('header')!;
@@ -145,7 +145,9 @@ it('keeps a newly saved location when stepping back without creating it twice', 
   await within(dialog).findByText('Step 1 of 2 · Market location');
   fireEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
   await within(dialog).findByText('Step 2 of 2 · Market date');
-  const override = within(dialog).getByRole('checkbox', { name: 'Use a preorder override' });
+  const override = within(dialog).getByRole('checkbox', {
+    name: 'Use a preorder override',
+  });
   const reveal = dialog.querySelector('.preorder-rule-reveal')!;
   expect(reveal).toHaveAttribute('data-open', 'false');
   expect(reveal.querySelector('fieldset')).toBeDisabled();

@@ -11,7 +11,7 @@ import { actionState } from '../assistant/ActionPreview';
 import { riskLabel } from '../assistant/risk';
 import { when } from '../assistant/when';
 import { ReadState, useRead } from '../vendor/common';
-import { SettingsPanel } from './SettingsPanel';
+import { SettingsSection } from './SettingsSection';
 
 const page = 50;
 
@@ -75,15 +75,15 @@ export function AssistantActivity({
   };
 
   return (
-    <SettingsPanel
+    <SettingsSection
       icon="shield-check"
       title="Activity"
       description="Actions the assistant prepared that a person approved or declined, or that ran on their own, with each action's risk level."
     >
       {rows.length === 0 ? (
         <p className="settings-note">
-          No assistant actions have been approved, declined or run on their
-          own yet.
+          No assistant actions have been approved, declined or run on their own
+          yet.
         </p>
       ) : (
         <FarmstandTable
@@ -179,6 +179,6 @@ export function AssistantActivity({
           </FarmstandButton>
         </div>
       )}
-    </SettingsPanel>
+    </SettingsSection>
   );
 }

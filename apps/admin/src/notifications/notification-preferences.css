@@ -1,12 +1,20 @@
-/* Notification preferences: Farmstand-bordered sections with option rows.
-   Checkboxes stay native (accent-color); only the row and press feedback
-   are presented here. */
+/* Notification preferences: one bordered list of categories. Each category
+   has its heading and blurb in a leading column and its options in a tidy
+   column beside it; the two stack when the panel is narrow. Options are the
+   approved labelled checkbox row (`CheckboxOption`), whose row, hover and
+   check animation come from @market/ui/notifications.css. */
 .notification-preferences {
   --notification-border: color-mix(
     in srgb,
     var(--brand-primary) 16%,
     var(--brand-surface)
   );
+}
+.notification-preferences-intro {
+  margin: 0;
+  color: var(--brand-muted);
+  font-size: 13px;
+  line-height: 1.5;
 }
 .notification-preferences > fieldset {
   display: grid;
@@ -16,63 +24,90 @@
   border: 0;
   min-width: 0;
 }
-/* Packed columns so short sections do not leave gaps under one another. */
-.notification-sections {
-  columns: 2 320px;
-  column-gap: 14px;
-}
-.notification-sections > fieldset.notification-section {
-  break-inside: avoid;
-  margin-bottom: 14px;
-}
-fieldset.notification-section {
-  display: grid;
-  gap: 2px;
-  margin: 0 0 14px;
-  padding: 14px;
+.notification-groups {
   border: 1px solid var(--notification-border);
   border-radius: 12px;
   background: var(--brand-surface);
   min-width: 0;
 }
-/* Beats the generic farmstand-controls legend size. */
-.notification-preferences fieldset.notification-section > legend:not(.sr-only) {
-  float: left;
-  width: 100%;
-  padding: 0;
-  font-size: 15px;
-  font-weight: 650;
-  color: var(--brand-foreground);
-}
-fieldset.notification-section > legend + p,
-.notification-thresholds > p {
-  clear: both;
-  margin: 2px 0 8px;
-  color: var(--brand-muted);
-  font-size: 12px;
-  line-height: 1.5;
-}
-.notification-thresholds {
-  margin: 8px 0 0;
-  padding: 10px 0 0;
-  border: 0;
-  border-top: 1px solid var(--notification-border);
+.notification-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 8px 28px;
+  padding: 16px 18px;
   min-width: 0;
 }
-.notification-preferences .notification-thresholds > legend:not(.sr-only) {
-  float: left;
-  width: 100%;
-  padding: 0;
+.notification-group + .notification-group {
+  border-top: 1px solid var(--notification-border);
+}
+.notification-group-heading {
+  flex: 1 1 220px;
+  max-width: 320px;
+  min-width: 0;
+  padding-top: 8px;
+}
+.notification-preferences .notification-group-heading > h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 650;
+  line-height: 1.35;
+  color: var(--brand-foreground);
+}
+.notification-group-heading > p,
+.notification-thresholds > p {
+  margin: 2px 0 0;
+  color: var(--brand-muted);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+.notification-group-options {
+  display: grid;
+  flex: 2 1 320px;
+  gap: 2px;
+  min-width: 0;
+}
+.notification-thresholds {
+  display: grid;
+  gap: 2px;
+  margin-top: 8px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--notification-border);
+  min-width: 0;
+}
+.notification-preferences .notification-thresholds > h4 {
+  margin: 0;
   font-size: 13px;
   font-weight: 600;
+  line-height: 1.4;
+  color: var(--brand-foreground);
 }
-/* Option row, hover and check animation: @market/ui/notifications.css. */
-.notification-preferences fieldset:disabled .notification-option {
-  cursor: default;
+.notification-threshold-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 22px;
 }
-.notification-preferences fieldset:disabled .notification-option:hover {
-  background: transparent;
+.notification-preferences-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
 }
-.notification-preferences > fieldset > .button {
-  justify-self: start;
+.notification-preferences-footer > p {
+  margin: 0;
+  color: var(--brand-muted);
+  font-size: 13px;
+}
+/* Narrow panels: the heading sits directly above its options. */
+@media (max-width: 767px) {
+  .notification-group {
+    padding: 12px 14px;
+  }
+  .notification-group-heading {
+    max-width: none;
+    padding-top: 0;
+  }
+  .notification-preferences-footer > :is(.button, .ui-button) {
+    width: 100%;
+  }
 }
