@@ -345,7 +345,7 @@ it('saves only a changed flag when the notes are untouched', async () => {
   expect(api.save).toHaveBeenCalledOnce();
 });
 
-it('uses the existing option picker for colored choices where native rich options are unavailable', async () => {
+it('uses a plain native select, not a search field, where native rich options are unavailable', async () => {
   vi.spyOn(CSS, 'supports').mockReturnValue(false);
   const api = flagApi();
   const run = vi.fn();
@@ -362,10 +362,10 @@ it('uses the existing option picker for colored choices where native rich option
       onSaved={vi.fn()}
     />,
   );
-  await chooseStatus('Red');
-  expect(screen.getByRole('combobox', { name: 'Flag status' })).toHaveValue(
-    'Red',
-  );
+  const select = await screen.findByRole('combobox', { name: 'Flag status' });
+  expect(select.tagName).toBe('SELECT');
+  fireEvent.change(select, { target: { value: 'BLACK' } });
+  expect(select).toHaveValue('BLACK');
   fireEvent.change(screen.getByLabelText('Private reason (required)'), {
     target: { value: 'Final assessment' },
   });

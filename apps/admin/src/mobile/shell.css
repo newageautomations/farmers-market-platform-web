@@ -236,3 +236,45 @@
     margin-top: 12px;
   }
 }
+
+@media (max-width: 767px) {
+  /* ---- Date and time fields ------------------------------------------- */
+  /* iOS gives date and time inputs an intrinsic width that ignores their
+     column, which made dialogs (Issue invoice, Create single date) scroll
+     sideways. They take their column's width and nothing more. */
+  :is(.market-dashboard, .vendor-admin)
+    input:is(
+      [type='date'],
+      [type='time'],
+      [type='datetime-local'],
+      [type='month']
+    ) {
+    box-sizing: border-box;
+    min-width: 0;
+    max-width: 100%;
+    appearance: none;
+    -webkit-appearance: none;
+  }
+  :is(.market-dashboard, .vendor-admin)
+    dialog
+    input:is(
+      [type='date'],
+      [type='time'],
+      [type='datetime-local'],
+      [type='month']
+    ) {
+    display: block;
+    width: 100%;
+  }
+  :is(.market-dashboard, .vendor-admin)
+    dialog
+    :is(form, fieldset, .field, .ops-field) {
+    min-width: 0;
+    max-width: 100%;
+  }
+  :is(.market-dashboard, .vendor-admin)
+    :is(.booth-invoice-action, .booth-invoice-action-fields) {
+    grid-template-columns: minmax(0, 1fr);
+    min-width: 0;
+  }
+}

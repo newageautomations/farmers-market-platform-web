@@ -19,6 +19,96 @@
     height: 1.25rem;
   }
 
+  /* ---- Application builder: page heading ------------------------------ */
+  /* Save state, Preview and Publish use the full width under the title
+     instead of sitting indented beside the back arrow. */
+  .market-dashboard .application-builder-page .application-builder-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    /* The heading sits in the column beside the back arrow (38px + 12px
+       gap); the actions reach back under the arrow to the card edge. */
+    width: calc(100% + 50px);
+    margin: 0 0 0 -50px;
+  }
+  .market-dashboard
+    .application-builder-page
+    .application-builder-actions
+    > .application-save-state {
+    grid-column: 1 / -1;
+  }
+  .market-dashboard
+    .application-builder-page
+    .application-builder-actions
+    > .button.ui-button.farmstand-button {
+    grid-column: auto;
+    width: 100%;
+    min-height: 42px;
+    margin: 0;
+  }
+  .market-dashboard .application-builder-page .application-detail-heading {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* ---- Application builder: fee card notes ----------------------------- */
+  .market-dashboard fieldset:has(.payment-arrangement-choice) > p,
+  .market-dashboard fieldset:has(.payment-arrangement-choice) ~ p {
+    font-size: 13px;
+    line-height: 1.45;
+    color: var(--brand-muted, #5b6b62);
+  }
+
+  /* ---- Application builder: section header ------------------------------ */
+  /* One row: handle, name, remove, collapse. The count goes under the name
+     so the name field gets the width. */
+  .market-dashboard .application-section-header {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: 4px 8px;
+  }
+  .market-dashboard .application-section-header .application-section-name {
+    width: 100%;
+    min-width: 0;
+  }
+  .market-dashboard .application-section-header > small {
+    grid-row: 2;
+    grid-column: 2 / -1;
+  }
+
+  /* ---- Submission: requested dates table ------------------------------- */
+  /* Fits the card: tighter cells, and the note takes whatever is left. */
+  .market-dashboard .requested-dates-table.farmstand-data-table {
+    width: 100%;
+    font-size: 13px;
+  }
+  .market-dashboard
+    .requested-dates-table.farmstand-data-table
+    :is(thead th, tbody th, tbody td) {
+    padding-inline: 6px;
+  }
+  .market-dashboard
+    .requested-dates-table.farmstand-data-table
+    :is(th, td):first-child {
+    padding-inline: 10px 2px;
+  }
+  .market-dashboard .requested-dates-table .ui-status {
+    padding-inline: 8px;
+    font-size: 12px;
+  }
+  .market-dashboard .requested-dates-table .requested-dates-note {
+    overflow-wrap: anywhere;
+  }
+  .market-dashboard
+    .requested-dates-table.farmstand-data-table
+    :is(thead th, tbody th, tbody td) {
+    padding-inline: 4px;
+  }
+  .market-dashboard .requested-dates-table thead th:last-child {
+    white-space: normal;
+  }
+
   /* ---- Market Preparation: date picker ---------------------------------- */
   .market-dashboard .preparation-selector,
   .market-dashboard .preparation-selector :is(.field, .farmstand-select-wrap) {

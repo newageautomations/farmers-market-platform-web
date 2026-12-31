@@ -58,12 +58,10 @@
 .vendor-flag-select-fallback {
   position: relative;
 }
-.vendor-flag-select-fallback .market-search-select-control input {
-  padding-inline-start: 2.2rem;
-}
+/* The colour cue sits at the end of the native select, clear of its arrow. */
 .vendor-flag-select-fallback > .vendor-flag-glyph {
   position: absolute;
-  inset-inline-start: 0.75rem;
+  inset-inline-end: 0.85rem;
   inset-block-end: 0.8rem;
   pointer-events: none;
 }

@@ -26,7 +26,6 @@ import {
   Dialog,
   ErrorState,
   Field,
-  SearchSelect,
   SelectField,
   Textarea,
   Tooltip,
@@ -544,26 +543,23 @@ function VendorFlagForm({
               </SelectField>
             ) : (
               <div className="vendor-flag-select-fallback">
-                <SearchSelect
+                {/* A plain native select: a searchable field opens the
+                    keyboard on phones for a list of four choices. */}
+                <SelectField
                   label="Flag status"
                   value={status}
-                  disabled={busy}
-                  options={Object.entries(flagLabels).map(([value, label]) => ({
-                    value,
-                    label,
-                  }))}
-                  onChange={(value) => {
-                    if (!value) return;
+                  onChange={(event) => {
                     setReasonInvalid(false);
-                    setStatus(value as VendorFlagStatus);
+                    setStatus(event.target.value as VendorFlagStatus);
                   }}
-                  renderOption={(option) => (
-                    <>
-                      <FlagGlyph status={option.value as VendorFlagStatus} />
-                      {option.label}
-                    </>
-                  )}
-                />
+                  disabled={busy}
+                >
+                  {Object.entries(flagLabels).map(([value, label]) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  ))}
+                </SelectField>
                 <FlagGlyph status={status} />
               </div>
             )}

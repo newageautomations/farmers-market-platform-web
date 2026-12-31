@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { Dialog } from '@market/ui';
 import { FarmstandButton } from '@market/ui/farmstand';
 import { WorkspaceFrame } from '../WorkspaceFrame';
@@ -80,8 +80,6 @@ export function AssistantWorkspace({
   preferences?: AssistantPreferences;
 }) {
   const chat = useAssistantChat(connection, urlMemory, preferences);
-  const [history, setHistory] = useState(false);
-  const [kind] = useState(workspaceKind);
   const stage = useRef<HTMLDivElement>(null);
 
   // The stage fills the screen below the shell's header, so only the transcript scrolls.
@@ -106,6 +104,52 @@ export function AssistantWorkspace({
     };
   }, []);
 
+  return (
+    <WorkspaceFrame
+      className="assistant-workspace assistant-page farmstand-controls"
+      headingClassName="assistant-page-heading"
+      icon="book-open"
+      title="Assistant"
+      description="Ask about this workspace. Changes always wait for your approval."
+      tabs={[]}
+      value=""
+      onChange={() => undefined}
+    >
+      <AssistantStage
+        chat={chat}
+        connection={connection}
+        allowed={allowed}
+        stageRef={stage}
+      />
+    </WorkspaceFrame>
+  );
+}
+
+/**
+ * The conversation stage: the Conversations and New chat buttons, the transcript, the single
+ * composer and the Conversations side panel. The Assistant page and, on phones, the floating
+ * assistant's full-height sheet both render this, so the two cannot drift apart. `onClose`
+ * adds a close button at the end of the bar (the sheet).
+ */
+export function AssistantStage({
+  chat,
+  connection,
+  allowed,
+  stageRef,
+  onClose,
+  visible,
+}: {
+  chat: ReturnType<typeof useAssistantChat>;
+  connection: AssistantConnection;
+  allowed: PageAllowed;
+  stageRef?: RefObject<HTMLDivElement | null>;
+  onClose?: () => void;
+  visible?: boolean;
+}) {
+  const [history, setHistory] = useState(false);
+  const [kind] = useState(workspaceKind);
+  const own = useRef<HTMLDivElement>(null);
+  const stage = stageRef ?? own;
   const newChat = () => {
     chat.select(null);
     setHistory(false);
@@ -119,16 +163,7 @@ export function AssistantWorkspace({
   const title = chat.conversation?.title;
 
   return (
-    <WorkspaceFrame
-      className="assistant-workspace assistant-page farmstand-controls"
-      headingClassName="assistant-page-heading"
-      icon="book-open"
-      title="Assistant"
-      description="Ask about this workspace. Changes always wait for your approval."
-      tabs={[]}
-      value=""
-      onChange={() => undefined}
-    >
+    <>
       <div className="assistant-stage" ref={stage}>
         <div className="assistant-stage-bar">
           <FarmstandButton
@@ -152,10 +187,22 @@ export function AssistantWorkspace({
             <NewChatGlyph />
           </FarmstandButton>
           {title && <p className="assistant-stage-title">{title}</p>}
+          {onClose && (
+            <FarmstandButton
+              variant="tertiary"
+              iconOnly
+              className="assistant-stage-button assistant-stage-close"
+              aria-label="Close assistant"
+              onClick={onClose}
+            >
+              <CloseGlyph />
+            </FarmstandButton>
+          )}
         </div>
         <section className="assistant-stage-chat" aria-label="Conversation">
           <ConversationView
             layout="focus"
+            visible={visible}
             chat={chat}
             financeConnection={connection}
             allowed={allowed}
@@ -194,7 +241,26 @@ export function AssistantWorkspace({
           />
         </div>
       </Dialog>
-    </WorkspaceFrame>
+    </>
+  );
+}
+
+function CloseGlyph() {
+  return (
+    <svg
+      className="assistant-stage-glyph"
+      viewBox="0 0 20 20"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <path
+        d="M5 5l10 10M15 5L5 15"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+      />
+    </svg>
   );
 }
 

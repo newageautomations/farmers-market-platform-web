@@ -14,6 +14,8 @@ import {
   ConversationView,
   type PageAllowed,
 } from './AssistantChat';
+import { useDashboardPhone } from '../market/mobile';
+import { AssistantStage } from './AssistantWorkspace';
 import { useEditorOpen } from './editor-context';
 import type { AssistantPreferences } from './preferences';
 import {
@@ -156,9 +158,11 @@ function Dock({
   const [history, setHistory] = useState(false);
   const panel = useRef<HTMLDivElement>(null);
   const shown = useRef(false);
+  const phone = useDashboardPhone();
   useEffect(() => {
     if (!visible) return;
-    panel.current?.querySelector('textarea')?.focus();
+    // Not on a phone: focusing the box there opens the keyboard over the sheet.
+    if (!phone) panel.current?.querySelector('textarea')?.focus();
     // Reopening re-reads: the conversation or an action may have moved on elsewhere.
     if (shown.current) void chat.refresh();
     shown.current = true;
@@ -166,6 +170,27 @@ function Dock({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible]);
   const full = chat.activeId ? `${page}?conversation=${chat.activeId}` : page;
+  // Phones: a full-height sheet that is the Assistant page's own stage, with a close button.
+  if (phone)
+    return (
+      <div
+        ref={panel}
+        id={id}
+        className="assistant-dock-frame assistant-dock-sheet"
+        role="dialog"
+        aria-label="Assistant"
+        hidden={!visible}
+        onClickCapture={onClickCapture}
+      >
+        <AssistantStage
+          chat={chat}
+          connection={connection}
+          allowed={allowed}
+          onClose={onMinimize}
+          visible={visible}
+        />
+      </div>
+    );
   return (
     <div
       ref={panel}
