@@ -22,6 +22,10 @@ import '../mobile/customers-discounts.css';
 import '../mobile/settings.css';
 import '../mobile/assistant.css';
 import '../mobile/overview.css';
+import '../mobile/market-dates.css';
+import '../mobile/market-booths.css';
+import '../mobile/market-vendors.css';
+import '../mobile/market-applications.css';
 
 /**
  * Market Manager and Vendor phone and tablet presentation (`/market` and

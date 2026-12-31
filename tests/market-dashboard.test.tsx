@@ -195,7 +195,7 @@ it('saves private notes for a platform Vendor without changing its details', asy
   fireEvent.change(screen.getByLabelText('Private manager notes'), {
     target: { value: 'Corner booth' },
   });
-  fireEvent.click(screen.getByRole('button', { name: 'Save notes' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
   await waitFor(() =>
     expect(command).toHaveBeenCalledWith({
       action: 'SAVE_VENDOR_NOTES',

@@ -87,8 +87,12 @@
     border-color 160ms ease,
     box-shadow 160ms ease;
 }
+/* `backwards`, not `both`: a transform animation that stays in effect after
+   it ends keeps the workspace a containing block, which turns every
+   `position: fixed` descendant (the floating route menu on phones) into an
+   in-page element. The end state is the element's own, so nothing is lost. */
 .market-dashboard .market-workspace {
-  animation: market-enter 180ms ease both;
+  animation: market-enter 180ms ease backwards;
 }
 .market-dashboard .market-status-choice[aria-pressed='true'],
 .market-dashboard .market-status-choice[aria-pressed='true']:hover {

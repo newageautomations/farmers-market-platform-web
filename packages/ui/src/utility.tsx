@@ -1,4 +1,5 @@
 import {
+  useEffect,
   useId,
   useLayoutEffect,
   useRef,
@@ -126,17 +127,30 @@ export function Tooltip({
   children,
   enabled = true,
   id: suppliedId,
+  touch = true,
 }: {
   label: string;
   children: ReactNode;
   enabled?: boolean;
   id?: string;
+  /**
+   * Whether a tap may show the tooltip. Keep it for hints that carry their
+   * own text (InfoTip). Turn it off when the tooltip only repeats the name of
+   * an action button: a tap focuses the button and fires emulated hover
+   * events, and with no pointer left to move away the label would stay over
+   * the page after the action ran.
+   */
+  touch?: boolean;
 }) {
   const generatedId = useId();
   const id = suppliedId ?? generatedId;
   const ref = useRef<HTMLSpanElement>(null);
   const surface = useRef<HTMLSpanElement>(null);
   const [shown, setShown] = useState(false);
+  // Time of the last touch on the anchor. Browsers send the emulated
+  // mouseenter, focus and click shortly after it.
+  const touched = useRef(0);
+  const fromTouch = () => Date.now() - touched.current < 1000;
   const nativePopover =
     typeof HTMLElement !== 'undefined' &&
     'showPopover' in HTMLElement.prototype;
@@ -166,15 +180,40 @@ export function Tooltip({
       window.removeEventListener('scroll', place, true);
     };
   }, [enabled, shown, nativePopover, label]);
+  // A touch screen has no pointer to move away, and some browsers never blur
+  // a tapped button, so a tap anywhere else closes the tooltip.
+  useEffect(() => {
+    if (!shown) return;
+    function dismiss(event: PointerEvent) {
+      if (
+        event.pointerType !== 'mouse' &&
+        !ref.current?.contains(event.target as Node)
+      )
+        setShown(false);
+    }
+    document.addEventListener('pointerdown', dismiss, true);
+    return () => document.removeEventListener('pointerdown', dismiss, true);
+  }, [shown]);
   return (
     <span
       role="presentation"
       ref={ref}
       className="ui-tooltip-anchor"
-      onMouseEnter={() => setShown(true)}
+      onTouchStart={() => {
+        touched.current = Date.now();
+        if (!touch) setShown(false);
+      }}
+      onMouseEnter={() => {
+        if (touch || !fromTouch()) setShown(true);
+      }}
       onMouseLeave={() => setShown(false)}
-      onFocus={() => setShown(true)}
+      onFocus={() => {
+        if (touch || !fromTouch()) setShown(true);
+      }}
       onBlur={() => setShown(false)}
+      onClick={() => {
+        if (!touch && fromTouch()) setShown(false);
+      }}
       onKeyDown={(e) => {
         if (e.key === 'Escape' && shown) {
           e.stopPropagation();
@@ -212,7 +251,7 @@ export function IconButton({
   filled?: boolean;
 }) {
   return (
-    <Tooltip label={label}>
+    <Tooltip label={label} touch={false}>
       <Button variant="secondary" {...props} iconOnly aria-label={label}>
         <UtilityIcon name={icon} filled={filled} />
       </Button>

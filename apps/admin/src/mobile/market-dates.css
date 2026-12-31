@@ -1,0 +1,160 @@
+/* Market Manager: Occurrences, occurrence page, Operations. Phone review, December 31, 2026.
+   Phone-only rules go inside the media query below. */
+@media (max-width: 767px) {
+  /* ---- Occurrence dialogs: nothing wider than the dialog ---------------- */
+  .market-dashboard
+    :is(.market-occurrences, .occurrence-detail)
+    .ui-dialog
+    :is(.form-grid, .reward-details-grid) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .market-dashboard
+    :is(.market-occurrences, .occurrence-detail)
+    .ui-dialog
+    :is(.form-grid, .reward-details-grid, .field, .ops-field, fieldset, form) {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .market-dashboard
+    :is(.market-occurrences, .occurrence-detail)
+    .ui-dialog
+    :is(input:not([type='checkbox'], [type='radio']), select, textarea) {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+  }
+  /* iOS gives date and time inputs an intrinsic width. */
+  .market-dashboard
+    :is(.market-occurrences, .occurrence-detail)
+    .ui-dialog
+    input:is([type='date'], [type='time']) {
+    -webkit-appearance: none;
+    appearance: none;
+  }
+
+  /* ---- Generate occurrences: the chosen quick range is filled ----------- */
+  .market-dashboard .generate-presets {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .market-dashboard .generate-presets .farmstand-button {
+    min-height: 40px;
+  }
+  .market-dashboard
+    .generate-presets
+    .farmstand-button.button.ui-button[aria-pressed='true'] {
+    --button-fill: var(--brand-primary);
+    --button-edge: var(--brand-primary);
+    --button-ink: #fff;
+    border-color: var(--brand-primary);
+    background: var(--brand-primary);
+    color: #fff;
+    text-decoration: none;
+  }
+
+  /* ---- Occurrence and operations pages: title row, action group, blurb -- */
+  .market-dashboard .occurrence-detail > .application-detail-heading {
+    display: contents;
+  }
+  .market-dashboard .occurrence-detail > .application-detail-back {
+    grid-row: 1;
+  }
+  .market-dashboard .occurrence-detail .application-detail-title {
+    grid-column: 2;
+    grid-row: 1;
+    align-self: center;
+    min-height: 38px;
+    gap: 6px 10px;
+  }
+  .market-dashboard .occurrence-detail > .ui-actions,
+  .market-dashboard .occurrence-detail .occurrence-detail-actions {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    width: 100%;
+    min-height: 0;
+    margin: 0;
+  }
+  .market-dashboard
+    :is(.occurrence-detail > .ui-actions, .occurrence-detail-actions)
+    > .button.button {
+    flex: none;
+    justify-content: center;
+    gap: 8px;
+    width: 100%;
+    min-width: 0;
+    height: 42px;
+    min-height: 42px;
+    padding: 0 10px;
+    font-size: 13.5px;
+    white-space: nowrap;
+  }
+  /* An odd count: the last control spans the row. */
+  .market-dashboard
+    :is(.occurrence-detail > .ui-actions, .occurrence-detail-actions)
+    > .button:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+  /* Edit keeps its label here so the group reads as one set. */
+  .market-dashboard
+    .occurrence-detail
+    .occurrence-detail-actions
+    .compact-action-label {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+  }
+  .market-dashboard .occurrence-date-details .application-detail-summary {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 4px 16px 12px;
+  }
+
+  /* ---- Operations for one date: shortcuts come before the checklist ----- */
+  .market-dashboard
+    .operations-detail
+    .application-detail-columns
+    > :is(.application-detail-main, .application-detail-sidebar) {
+    display: contents;
+  }
+  .market-dashboard
+    .operations-detail
+    .application-detail-sidebar
+    > :last-child {
+    order: -1;
+  }
+  .market-dashboard .operations-detail .application-detail-quick-actions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    padding: 4px 14px 14px;
+  }
+  .market-dashboard
+    .operations-detail
+    .application-detail-quick-actions
+    > .farmstand-button.button.ui-button {
+    gap: 8px;
+    min-width: 0;
+    min-height: 44px;
+    padding: 4px 10px;
+    font-size: 13px;
+    line-height: 1.2;
+    text-align: left;
+    white-space: normal;
+  }
+  .market-dashboard
+    .operations-detail
+    .application-detail-quick-actions
+    > .button
+    > :is(svg, .farmstand-icon):not(:first-child) {
+    display: none;
+  }
+  .market-dashboard
+    .operations-detail
+    .application-detail-quick-actions
+    > .button:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+}

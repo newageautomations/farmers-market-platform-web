@@ -1,4 +1,10 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+} from 'react';
 import {
   safeError,
   type AppError,
@@ -52,10 +58,11 @@ const kinds = {
 type Kind = keyof typeof kinds;
 
 export interface PlatformVendorAccess {
-  search: (
-    search: string,
-  ) => Promise<{
-    readonly items: ReadonlyArray<{ readonly id: string; readonly name: string }>;
+  search: (search: string) => Promise<{
+    readonly items: ReadonlyArray<{
+      readonly id: string;
+      readonly name: string;
+    }>;
     readonly totalItems: number;
   }>;
   add: (vendorId: string, status: MarketMembershipStatus) => Promise<unknown>;
@@ -138,6 +145,16 @@ export function BusinessWizard({
   // Steps are named, so the external path is the same with or without the type step.
   const stage = steps[step]!;
   const last = step === steps.length - 1;
+  // The application's "Primary category" choices, owned by the server. A
+  // category saved before the list existed stays selectable while editing.
+  const listed =
+    data?.applicationDefaults?.questions.find((q) => q.semantic === 'category')
+      ?.options ?? [];
+  const savedCategory = original?.contact.category ?? '';
+  const categories =
+    listed.length && savedCategory.trim() && !listed.includes(savedCategory)
+      ? [savedCategory, ...listed]
+      : listed;
   const pendingLink = data?.linkRequests?.some(
     (r) => r.directoryId === original?.id && r.status === 'PENDING',
   );
@@ -189,7 +206,9 @@ export function BusinessWizard({
     onBusyChange(true);
     setError(undefined);
     try {
-      setSaved(kind === 'platform' ? await addPlatform() : await saveExternal());
+      setSaved(
+        kind === 'platform' ? await addPlatform() : await saveExternal(),
+      );
     } catch (cause) {
       const safe = safeError(cause);
       setError(safe);
@@ -377,13 +396,35 @@ export function BusinessWizard({
                   maxLength={200}
                   onChange={(businessName) => edit({ businessName })}
                 />
-                <Entry
-                  label="Category"
-                  info="For example Produce, Bakery or Crafts."
-                  value={contact.category}
-                  maxLength={200}
-                  onChange={(category) => edit({ category })}
-                />
+                {categories.length ? (
+                  <Control
+                    label="Category"
+                    info="The same primary categories vendors choose on your application."
+                  >
+                    {(id) => (
+                      <FarmstandSelect
+                        id={id}
+                        value={contact.category}
+                        onChange={(e) => edit({ category: e.target.value })}
+                      >
+                        <option value="">Not set</option>
+                        {categories.map((category) => (
+                          <option key={category} value={category}>
+                            {category}
+                          </option>
+                        ))}
+                      </FarmstandSelect>
+                    )}
+                  </Control>
+                ) : (
+                  <Entry
+                    label="Category"
+                    info="For example Produce, Bakery or Crafts."
+                    value={contact.category}
+                    maxLength={200}
+                    onChange={(category) => edit({ category })}
+                  />
+                )}
                 <Entry
                   label="Description"
                   value={contact.description}
@@ -441,8 +482,7 @@ export function BusinessWizard({
               <div className="reward-identity-fields">
                 {pendingLink && (
                   <Alert severity="warning">
-                    A link request is already waiting for the Vendor to
-                    confirm.
+                    A link request is already waiting for the Vendor to confirm.
                   </Alert>
                 )}
                 <Control
@@ -516,7 +556,9 @@ export function BusinessWizard({
                           : [
                               [
                                 'Platform link',
-                                linkName ? `Request link to ${linkName}` : 'None',
+                                linkName
+                                  ? `Request link to ${linkName}`
+                                  : 'None',
                               ],
                             ]),
                         ['Private notes', notes.trim() || 'None'],
@@ -639,9 +681,7 @@ function VendorSearch({
         onSearch={setQuery}
         loading={results.loading || query !== search}
         allowClear
-        onChange={(id) =>
-          onChange(options.find((v) => v.id === id) ?? null)
-        }
+        onChange={(id) => onChange(options.find((v) => v.id === id) ?? null)}
         options={options.map((v) => ({ value: v.id, label: v.name }))}
         searchHint={
           results.data && results.data.totalItems > results.data.items.length

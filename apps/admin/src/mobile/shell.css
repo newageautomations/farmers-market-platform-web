@@ -220,3 +220,19 @@
     animation: none;
   }
 }
+
+/* ---- Page focus target (every width) ------------------------------------ */
+/* `#main` takes focus after in-app navigation and when a dialog or menu
+   closes, so keyboard and screen-reader users land on the page. It is a
+   region, not a control, so it never draws the focus ring: on touch devices
+   that ring showed as a black box around the whole page. */
+#main.admin-content:is(:focus, :focus-visible) {
+  outline: none;
+}
+
+@media (max-width: 767px) {
+  /* ---- Space above the page title -------------------------------------- */
+  :is(.market-dashboard, .vendor-admin) #main.admin-content {
+    margin-top: 12px;
+  }
+}

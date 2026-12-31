@@ -25,7 +25,7 @@ import { moneyLabel } from './common';
 import { RentalWizard } from './RentalWizard';
 import type { CheckPricingChange } from './PricingUpdateConfirmation';
 import { BoothPricing } from './BoothPricing';
-import { CompactLabel } from '../mobile';
+import { CompactLabel, useDashboardPhone } from '../mobile';
 import './rentals.css';
 
 export type RentalMedia = Pick<VendorCategoryApi, 'images' | 'upload'>;
@@ -56,6 +56,8 @@ export function Rentals({
   tab?: 'rentals' | 'booth-pricing';
 }) {
   const id = useId();
+  // Phone review, December 31, 2026: the quick facts are left out on phones.
+  const phone = useDashboardPhone();
   const [editor, setEditor] = useState<RentalOption | 'new' | null>(
     view === 'add' ? 'new' : null,
   );
@@ -179,29 +181,31 @@ export function Rentals({
         )
       }
     >
-      <MarketsSummary
-        items={[
-          {
-            label: 'Equipment types',
-            value: rentals.length,
-            hint: 'Equipment and add-ons in your inventory',
-            icon: 'package',
-          },
-          {
-            label: 'Available to applicants',
-            value: rentals.filter((r) => r.details.enabled).length,
-            hint: 'Can be offered on vendor applications',
-            icon: 'circle-check',
-            tone: 'success',
-          },
-          {
-            label: 'Disabled',
-            value: rentals.filter((r) => !r.details.enabled).length,
-            hint: 'Kept in your inventory for later',
-            icon: 'layers',
-          },
-        ]}
-      />
+      {!phone && (
+        <MarketsSummary
+          items={[
+            {
+              label: 'Equipment types',
+              value: rentals.length,
+              hint: 'Equipment and add-ons in your inventory',
+              icon: 'package',
+            },
+            {
+              label: 'Available to applicants',
+              value: rentals.filter((r) => r.details.enabled).length,
+              hint: 'Can be offered on vendor applications',
+              icon: 'circle-check',
+              tone: 'success',
+            },
+            {
+              label: 'Disabled',
+              value: rentals.filter((r) => !r.details.enabled).length,
+              hint: 'Kept in your inventory for later',
+              icon: 'layers',
+            },
+          ]}
+        />
+      )}
       <FarmstandPanel
         as="section"
         className="markets-list rental-list"

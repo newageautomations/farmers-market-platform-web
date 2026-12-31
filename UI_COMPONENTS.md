@@ -14,6 +14,20 @@ Market public shells opt into the existing Farmstand left-to-right text-link und
 
 Market Harvest hero controls now reuse `WebsiteSectionDestination` with an optional destinations/label contract and `CategoryImageField` for library selection/upload. The hero renders exactly two actions: its existing primary label and default Market Dates target, and its secondary Meet the vendors label/default Vendors target using the outlined button variant. The former application action is removed from the hero; Applications remains available in navigation. Optional market settings persist the two internal destinations, selected image asset id and independent `standard`/`inverse`/`soft` color themes for dates and vendors. Existing records retain their defaults. `MarketDateList` and `MarketVendorCards` share the same variants across homepage/list pages, on existing palette tokens. Vendor name links stretch across the card to the public storefront; detailed cards retain separate offering actions, and vendors without a storefront remain informational. The local backend validates the new optional settings. No new component primitive, UI library, database migration or domain authority is introduced.
 
+## Phone design review (Market Manager), December 31, 2026
+
+Owner review of hosted staging on an iPhone. No new components. Per-page status is in the API repository's `docs/platform/roadmap.md`.
+
+- **Page focus target.** `#main.admin-content` never draws a focus ring (`apps/admin/src/mobile/shell.css`, every width). It still takes focus after navigation and when dialogs close.
+- **Entrance animations must not keep a transform.** `.market-workspace` uses `animation-fill-mode: backwards`. A transform animation left in effect makes the element the containing block for `position: fixed` descendants, which un-floats the phone route menu.
+- **16px field floor** on phones and touch screens now covers `.market-dashboard` as well as `.vendor-admin` (`vendor-mobile.css`). New dialogs must let fields shrink (`min-width: 0; max-width: 100%`, `minmax(0, 1fr)` grids).
+- **`Tooltip` `touch` prop** (`packages/ui/src/utility.tsx`, default `true`). `IconButton` passes `touch={false}`: its tooltip repeats the button name, so a tap does not open it. A touch outside closes any open tooltip.
+- **Phone stylesheets** `apps/admin/src/mobile/market-{dates,booths,vendors,applications}.css`, imported last from `market/mobile.tsx`.
+- **`VendorFlagDialog`** is the shared bottom sheet on phones (`market-detail-sheet vendor-flag-sheet`). The private notes editor has one Save for notes and flag.
+- **`BusinessWizard` Category** is a `FarmstandSelect` fed by the application's category question options; it falls back to a text input when the server sends none.
+- **Layout editor** reuses `CreateBoothTypeDialog` for the first booth when no type exists, and remembers the last type under `market-layout-booth-type:<marketId>` in `localStorage`.
+- **Market Preparation readiness table** carries `data-label` on cells for the phone card layout; it stays a real table.
+
 ## Phone design review (Vendor and shared screens), December 27, 2026
 
 The owner reviewed hosted staging on an iPhone and asked for the changes listed in the API repository's `docs/platform/roadmap.md` (Phone design review), which also records which pages are still unchecked. This entry records the components and contracts that changed. Unless a line says "every width", the change applies at 767px and below and desktop is unchanged. Nothing here was confirmed on real iOS Safari.

@@ -26,6 +26,7 @@ import {
 import { Check, Control, Entry, moneyLabel } from './common';
 import { MinorPriceInput, amountToMinor } from '../../PriceInput';
 import { usdToMinor } from './rental-data';
+import { useDashboardPhone } from '../mobile';
 import {
   PricingUpdateConfirmation,
   pricingUpdateSaved,
@@ -85,6 +86,8 @@ export function BoothPricing({
   const [error, setError] = useState('');
   const [errorCode, setErrorCode] = useState('');
   const [saved, setSaved] = useState('');
+  // Phone review, December 31, 2026: the rate notice is left out on phones.
+  const phone = useDashboardPhone();
   const automatic =
     data.paymentArrangement?.arrangement === 'AUTOMATIC_PAYMENTS';
   async function send(command: OperationsCommand) {
@@ -114,12 +117,14 @@ export function BoothPricing({
   }
   return (
     <>
-      <Alert severity="info">
-        The current rate applies to new booth assignments. Existing assignments
-        and issued invoices keep their recorded rates.
-        {automatic &&
-          ' Accepted booth fees still govern automatic payment eligibility.'}
-      </Alert>
+      {!phone && (
+        <Alert severity="info">
+          The current rate applies to new booth assignments. Existing
+          assignments and issued invoices keep their recorded rates.
+          {automatic &&
+            ' Accepted booth fees still govern automatic payment eligibility.'}
+        </Alert>
+      )}
       {saved && <Alert severity="success">{saved}</Alert>}
       {error && !editor && !retiring && !restoring && (
         <Alert severity="error">{error}</Alert>

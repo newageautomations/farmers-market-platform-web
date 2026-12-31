@@ -1,0 +1,79 @@
+/* Market Manager: Assignments, Market Day, Layouts. Phone review, December 31, 2026.
+   Phone-only rules go inside the media query below. */
+@media (max-width: 767px) {
+  /* ---- Assignments: "Market layout" heading actions ---------------------
+     Change layout, Edit layout, Copy from an earlier date and Publish or
+     Unpublish map share one height; the icon-only ones are squares of it. */
+  .market-dashboard .assignments-map-panel .occurrence-map-actions .button {
+    height: 36px;
+    min-height: 36px;
+  }
+  .market-dashboard
+    .assignments-map-panel
+    .occurrence-map-actions
+    .button:has(> .compact-action-label) {
+    width: 36px;
+    min-width: 36px;
+  }
+
+  /* ---- Map toolbar (Assignments, Market Day, market date page) ----------
+     Zoom out, zoom in, Fit map and Reset zoom are equal squares with the
+     icon in the middle, as tall as the Area select. The Fit and Reset names
+     are hidden text, so the button gap must not push their icons off centre. */
+  .market-dashboard .map-read-surface .map-navigation {
+    align-items: center;
+  }
+  .market-dashboard .map-read-surface .map-navigation > button.button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0;
+    width: 32px;
+    min-width: 32px;
+    height: 32px;
+    min-height: 32px;
+    padding: 0;
+    line-height: 1;
+  }
+  .market-dashboard
+    .map-read-surface
+    .map-navigation
+    > button.button:nth-of-type(n + 3)::before {
+    flex: none;
+    margin: 0;
+  }
+  .market-dashboard .map-read-surface .map-navigation .ui-select.ui-select {
+    --ui-control-height: 32px;
+    display: flex;
+    align-items: center;
+    height: 32px;
+    min-height: 32px;
+    padding-block: 0;
+  }
+
+  /* ---- Market Day -------------------------------------------------------
+     "Add task" is as tall as the task box beside it (inputs are 16px on a
+     phone, so the box is taller than a compact button). */
+  .market-dashboard .day-checklist .day-checklist-add {
+    align-items: flex-end;
+  }
+  .market-dashboard .day-checklist-add .ui-input {
+    height: 40px;
+    min-height: 40px;
+  }
+  .market-dashboard .day-checklist-add .farmstand-button {
+    height: 40px;
+    min-height: 40px;
+  }
+  /* Invoices and payments (icon) and Finalize attendance share one height. */
+  .market-dashboard .market-day-list-actions .button {
+    height: 36px;
+    min-height: 36px;
+  }
+  .market-dashboard
+    .market-day-list-actions
+    .button:has(> .compact-action-label) {
+    width: 36px;
+    min-width: 36px;
+  }
+}

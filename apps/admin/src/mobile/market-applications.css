@@ -1,0 +1,167 @@
+/* Market Manager: Applications, Market Preparation. Phone review, December 31, 2026.
+   Phone-only rules go inside the media query below. */
+@media (max-width: 767px) {
+  /* ---- Applications: booth fee collection choice ------------------------ */
+  /* The explanation sits under its option's label, smaller and secondary. */
+  .market-dashboard .payment-arrangement-choice + p {
+    margin: 0 0 10px;
+    /* Label padding (10px) + radio + label gap, so the text starts under the label. */
+    padding-inline: calc(10px + 1.25rem + 0.5rem) 10px;
+    font-size: 13px;
+    line-height: 1.45;
+    color: var(--brand-muted, #5b6b62);
+  }
+  .market-dashboard .payment-arrangement-choice {
+    font-weight: 600;
+  }
+  .market-dashboard .payment-arrangement-choice input[type='radio'] {
+    width: 1.25rem;
+    height: 1.25rem;
+  }
+
+  /* ---- Market Preparation: date picker ---------------------------------- */
+  .market-dashboard .preparation-selector,
+  .market-dashboard .preparation-selector :is(.field, .farmstand-select-wrap) {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .market-dashboard .preparation-selector .farmstand-select-wrap {
+    width: 100%;
+  }
+  .market-dashboard .preparation-selector select {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* ---- Market Preparation: participating vendors ------------------------ */
+  .market-dashboard .preparation-page,
+  .market-dashboard .preparation-grid,
+  .market-dashboard .preparation-card {
+    min-width: 0;
+  }
+  .market-dashboard .preparation-vendors > p {
+    font-size: 14px;
+    line-height: 1.45;
+    color: var(--brand-muted, #5b6b62);
+  }
+  .market-dashboard .preparation-vendors .ui-control-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+    align-items: center;
+  }
+  .market-dashboard .preparation-vendors .ui-control-row > * {
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+  }
+
+  /* Each vendor is one record: name first, then label and value lines. */
+  .market-dashboard .preparation-vendors .table-scroll {
+    overflow: visible;
+    border: 0;
+    border-radius: 0;
+    background: none;
+  }
+  .market-dashboard .preparation-vendors table.farmstand-data-table {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    border: 0;
+    background: none;
+  }
+  .market-dashboard .preparation-vendors .farmstand-data-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .market-dashboard .preparation-vendors .farmstand-data-table tbody {
+    display: grid;
+    gap: 8px;
+  }
+  .market-dashboard .preparation-vendors .farmstand-data-table tbody > tr {
+    display: grid;
+    gap: 6px;
+    height: auto;
+    min-height: 0;
+    padding: 12px;
+    border: 1px solid var(--markets-border, var(--brand-border, #d5dfd8));
+    border-radius: 12px;
+    background: var(--brand-surface);
+  }
+  .market-dashboard .preparation-vendors .farmstand-data-table tbody > tr > td {
+    display: grid;
+    grid-template-columns: 6.5rem minmax(0, 1fr);
+    align-items: center;
+    gap: 2px 12px;
+    width: auto;
+    min-width: 0;
+    height: auto;
+    padding: 0;
+    border: 0;
+    background: none;
+    font-size: 13px;
+    line-height: 1.4;
+    text-align: left;
+    overflow-wrap: anywhere;
+  }
+  .market-dashboard
+    .preparation-vendors
+    .farmstand-data-table
+    tbody
+    > tr
+    > td::before {
+    content: attr(data-label);
+    grid-row: 1 / span 2;
+    align-self: center;
+    font-size: 12px;
+    color: var(--brand-muted, #5b6b62);
+  }
+  .market-dashboard
+    .preparation-vendors
+    .farmstand-data-table
+    tbody
+    > tr
+    > td
+    > * {
+    grid-column: 2;
+    justify-self: start;
+    align-self: center;
+    margin: 0;
+  }
+  /* Line one: the vendor's name, without a label. */
+  .market-dashboard
+    .preparation-vendors
+    .farmstand-data-table
+    tbody
+    > tr
+    > td:first-child {
+    display: block;
+    padding-bottom: 2px;
+    font-size: 15px;
+    font-weight: 600;
+  }
+  .market-dashboard
+    .preparation-vendors
+    .farmstand-data-table
+    tbody
+    > tr
+    > td:first-child::before {
+    content: none;
+  }
+  .market-dashboard .preparation-vendors .ui-actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .market-dashboard .preparation-vendors .ui-actions > * {
+    width: 100%;
+    justify-content: center;
+    text-align: center;
+  }
+}

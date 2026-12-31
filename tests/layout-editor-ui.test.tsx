@@ -1,12 +1,13 @@
 import {
   act,
+  cleanup,
   fireEvent,
   render,
   screen,
   waitFor,
   within,
 } from '@testing-library/react';
-import { expect, test, vi } from 'vitest';
+import { beforeEach, expect, test, vi } from 'vitest';
 import type { ComponentProps } from 'react';
 import type { MapElement } from '@market/api';
 import { LayoutEditor } from '../apps/admin/src/market/phase14/Layouts';
@@ -40,13 +41,16 @@ const decoration = (
   fill: '#315947',
   ...patch,
 });
+// The editor remembers the last booth type per market on this device.
+beforeEach(() => window.localStorage.clear());
 function editor(
   elements?: MapElement[],
   media?: ComponentProps<typeof LayoutEditor>['media'],
   createBoothType?: ComponentProps<typeof LayoutEditor>['createBoothType'],
+  boothCategories = [boothTypeFixture(), boothTypeFixture(42, 'Free', 0)],
 ) {
   const data = managerData();
-  data.boothCategories = [boothTypeFixture(), boothTypeFixture(42, 'Free', 0)];
+  data.boothCategories = boothCategories;
   const version = { ...data.layoutVersions![0]!, status: 'DRAFT' as const };
   if (elements) {
     data.assignments = [];
@@ -170,6 +174,73 @@ test('inline copy selects an independent type and keeps unsaved layout edits', a
       description: 'Keep this edit',
     }),
   ]);
+});
+
+test('the first booth in a market with no booth type asks for one, then is placed with it', async () => {
+  const create = vi.fn(async () => boothTypeFixture(43, 'Standard', 3000));
+  editor([], undefined, create, []);
+  fireEvent.click(screen.getByRole('button', { name: 'Add double booth' }));
+  expect(canvas.props.definition.elements).toHaveLength(0);
+  // Cancelling places nothing.
+  fireEvent.click(
+    within(screen.getByRole('dialog', { name: 'Create booth type' })).getByRole(
+      'button',
+      { name: 'Cancel' },
+    ),
+  );
+  await waitFor(() =>
+    expect(
+      screen.queryByRole('dialog', { name: 'Create booth type' }),
+    ).toBeNull(),
+  );
+  expect(canvas.props.definition.elements).toHaveLength(0);
+  fireEvent.click(screen.getByRole('button', { name: 'Add double booth' }));
+  const dialog = within(
+    screen.getByRole('dialog', { name: 'Create booth type' }),
+  );
+  fireEvent.change(dialog.getByLabelText('Name'), {
+    target: { value: 'Standard' },
+  });
+  fireEvent.change(dialog.getByLabelText('Price per market date (USD)'), {
+    target: { value: '30.00' },
+  });
+  fireEvent.click(dialog.getByRole('button', { name: 'Add booth type' }));
+  await waitFor(() => expect(canvas.props.definition.elements).toHaveLength(1));
+  expect(create).toHaveBeenCalledTimes(1);
+  expect(screen.getByLabelText('Booth type', { exact: true })).toHaveValue(
+    '43',
+  );
+  expect(screen.getByLabelText('Default booth type')).toHaveValue('43');
+  // The next booth uses the new type without asking again.
+  fireEvent.click(screen.getByRole('button', { name: 'Add booth' }));
+  expect(canvas.props.definition.elements).toHaveLength(2);
+  expect(
+    screen.queryByRole('dialog', { name: 'Create booth type' }),
+  ).toBeNull();
+  expect(screen.getByLabelText('Booth type', { exact: true })).toHaveValue(
+    '43',
+  );
+});
+
+test('the last booth type chosen is remembered for the next booths and the next visit', () => {
+  editor([]);
+  fireEvent.click(screen.getByRole('button', { name: 'Add booth' }));
+  fireEvent.change(screen.getByLabelText('Booth type', { exact: true }), {
+    target: { value: '42' },
+  });
+  expect(screen.getByLabelText('Default booth type')).toHaveValue('42');
+  fireEvent.click(screen.getByRole('button', { name: 'Add booth' }));
+  expect(screen.getByLabelText('Booth type', { exact: true })).toHaveValue(
+    '42',
+  );
+  cleanup();
+  // A later visit starts with the remembered type.
+  editor([]);
+  expect(screen.getByLabelText('Default booth type')).toHaveValue('42');
+  cleanup();
+  // A remembered type that is no longer offered is ignored.
+  editor([], undefined, undefined, [boothTypeFixture()]);
+  expect(screen.getByLabelText('Default booth type')).toHaveValue('');
 });
 
 test('tool groups preserve insertion and open the requested smart tool directly', () => {

@@ -38,6 +38,7 @@ import {
 } from '@market/ui/farmstand';
 import { ReadState, useRead } from '../vendor/common';
 import { date } from './presentation';
+import { useDashboardPhone } from './mobile';
 import './vendor-flags.css';
 
 export const flagLabels: Record<VendorFlagStatus, string> = {
@@ -324,12 +325,25 @@ export function VendorFlagDialog({
   notes?: { value: string; save: (value: string) => Promise<unknown> };
 }) {
   const query = useVendorFlagDetail(api, target);
-  const [saving, setSaving] = useState<'flag' | 'notes' | 'evidence'>();
+  // One Save button writes the notes and the flag together.
+  const [saving, setSaving] = useState<'save' | 'evidence'>();
   const busy = saving !== undefined;
   const [saved, setSaved] = useState(false);
   const [note, setNote] = useState(notes?.value ?? '');
+  // The notes as last stored, so a retry never sends them twice.
+  const storedNote = useRef(notes?.value ?? '');
+  const [notesKept, setNotesKept] = useState(false);
   const [error, setError] = useState<AppError>();
   const writing = useRef(false);
+  // Phone review, December 31, 2026: a bottom sheet on phones.
+  const phone = useDashboardPhone();
+  /** Stores the notes only when they changed. */
+  async function saveNotes() {
+    if (!notes || note === storedNote.current) return false;
+    await notes.save(note);
+    storedNote.current = note;
+    return true;
+  }
   const formId = useId();
   const noteId = useId();
   async function persist(
@@ -340,6 +354,7 @@ export function VendorFlagDialog({
     writing.current = true;
     setSaving(action);
     setError(undefined);
+    setNotesKept(false);
     try {
       await write();
       if (action !== 'evidence') setSaved(true);
@@ -354,39 +369,37 @@ export function VendorFlagDialog({
       setSaving(undefined);
     }
   }
+  // The flag form is on screen: Save submits it, and it carries the notes.
+  const flagForm =
+    !query.loading && !!query.data && !!api && !!target && canManage;
   return (
     <Dialog
       open
       title={notes ? 'Private notes' : 'Vendor flag'}
       description={name}
+      drawer={phone}
+      dismissOnBackdrop={phone && !busy}
+      className={
+        phone
+          ? 'market-detail-sheet vendor-flag-sheet farmstand-controls'
+          : undefined
+      }
       busy={busy}
       onClose={() => {
         onClose();
         if (saved) onSaved?.();
       }}
       actions={
-        <>
-          {notes && (
-            <FarmstandButton
-              type="submit"
-              form={noteId}
-              loading={saving === 'notes'}
-              disabled={saved || busy}
-            >
-              Save notes
-            </FarmstandButton>
-          )}
-          {query.data && canManage && (
-            <FarmstandButton
-              type="submit"
-              form={formId}
-              loading={saving === 'flag'}
-              disabled={saved || busy || query.loading}
-            >
-              Save flag
-            </FarmstandButton>
-          )}
-        </>
+        (notes || flagForm) && (
+          <FarmstandButton
+            type="submit"
+            form={flagForm ? formId : noteId}
+            loading={saving === 'save'}
+            disabled={saved || busy || query.loading}
+          >
+            {notes ? 'Save' : 'Save flag'}
+          </FarmstandButton>
+        )
       }
     >
       {(close) => (
@@ -397,7 +410,7 @@ export function VendorFlagDialog({
               id={noteId}
               onSubmit={(event) => {
                 event.preventDefault();
-                void persist(() => notes.save(note), 'notes');
+                void persist(saveNotes, 'save');
               }}
             >
               <Field id={`${noteId}-value`} label="Private manager notes">
@@ -425,20 +438,31 @@ export function VendorFlagDialog({
               data={query.data}
               canManage={canManage}
               busy={busy || saved}
-              save={(command, finish) =>
+              save={(command, finish, changed) =>
                 persist(
                   async () => {
+                    // Notes first; with notes on screen the flag is written
+                    // only when it changed.
+                    const kept = finish && (await saveNotes());
+                    if (finish && notes && !changed) return;
+                    if (kept) setNotesKept(true);
                     const result = await api.save({
                       target,
                       expectedRevision: query.data!.assessment?.revision ?? 0,
                       ...command,
                     });
                     if (!result.saved) throw new AppError('unavailable');
+                    setNotesKept(false);
                   },
-                  finish ? 'flag' : 'evidence',
+                  finish ? 'save' : 'evidence',
                 )
               }
             />
+          )}
+          {error && notesKept && (
+            <Alert severity="info">
+              Your notes were saved. The flag was not saved.
+            </Alert>
           )}
           {error && <ErrorState error={error} />}
         </div>
@@ -463,6 +487,8 @@ function VendorFlagForm({
       | { status: VendorFlagStatus; reason: string }
       | { evidenceId: number; excluded: boolean },
     finish: boolean,
+    /** Whether the flag or its reason differs from what is stored. */
+    changed?: boolean,
   ) => Promise<void>;
 }) {
   const [status, setStatus] = useState<VendorFlagStatus>(
@@ -489,7 +515,13 @@ function VendorFlagForm({
             event.preventDefault();
             const missing = reasonRequired && !reason.trim();
             setReasonInvalid(missing);
-            if (!busy && !missing) void save({ status, reason }, true);
+            if (!busy && !missing)
+              void save(
+                { status, reason },
+                true,
+                status !== (data.assessment?.status ?? 'UNFLAGGED') ||
+                  reason !== (data.assessment?.reason ?? ''),
+              );
           }}
         >
           <div className="vendor-flag-select">

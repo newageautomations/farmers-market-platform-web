@@ -1,14 +1,13 @@
-import { useCallback, useState, type MouseEvent } from 'react';
+import { useCallback, useId, useState, type MouseEvent } from 'react';
 import { mayMarketCommand } from '@market/admin-core';
 import { Alert, Dialog, UtilityIcon } from '@market/ui';
 import {
   FarmstandButton,
   FarmstandIcon,
   FarmstandLink,
-  FarmstandPanel,
 } from '@market/ui/farmstand';
 import { Fact, Panel } from '../vendor/application-detail';
-import { marketDate, marketTime } from '../vendor/markets-data';
+import { marketDate } from '../vendor/markets-data';
 import { OccurrenceMap } from './OccurrenceMap';
 import type { MarketService } from './service';
 import { date, friendlyLabel, StatusBadge } from './presentation';
@@ -26,7 +25,7 @@ import '@market/ui/workspace.css';
 import './market-occurrences.css';
 import { MarketDayStorefrontSetting } from './MarketDayStorefrontSetting';
 import { LISTING_APPROVALS_PATH } from './operations-data';
-import { CompactLabel } from './mobile';
+import { CompactLabel, useDashboardPhone } from './mobile';
 import { OccurrencePaymentCollection } from './phase14/OccurrencePaymentCollection';
 import { OccurrenceScheduledCollection } from './phase14/ScheduledCollection';
 
@@ -61,6 +60,8 @@ export function MarketOccurrenceDetail({
   const [dialog, setDialog] = useState<'edit' | 'cancel'>();
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
+  const layoutId = useId();
+  const phone = useDashboardPhone();
   const occurrence = detail.data;
   const command = mayMarketCommand(
     service.context,
@@ -80,6 +81,10 @@ export function MarketOccurrenceDetail({
   const boothsAllowed =
     !!service.phase14 &&
     service.context.permissions.includes('ReadOwnMarketAssignments');
+  const billingAllowed =
+    !!service.phase14 &&
+    service.context.permissions.includes('ReadOwnMarketBilling') &&
+    mayMarketCommand(service.context, 'ManageOwnMarketBilling');
   const refreshDetail = detail.refresh;
   const refresh = useCallback(() => {
     setObservedAt(Date.now());
@@ -122,12 +127,14 @@ export function MarketOccurrenceDetail({
             <div className="ui-actions">
               <FarmstandLink
                 href={`/market/day/${id}`}
+                variant={phone ? 'secondary' : undefined}
                 onClick={(event) => inApp(event, `/market/day/${id}`)}
               >
                 Open Market Day
               </FarmstandLink>
               <FarmstandLink
                 href={`/market/preparation/${id}`}
+                variant={phone ? 'secondary' : undefined}
                 onClick={(event) => inApp(event, `/market/preparation/${id}`)}
               >
                 Market preparation
@@ -139,20 +146,48 @@ export function MarketOccurrenceDetail({
               <h1>{marketDate(occurrence, true)}</h1>
               <StatusBadge>{ended ? 'past' : occurrence.status}</StatusBadge>
             </div>
-            {editable && (
-              <div className="occurrence-detail-actions">
+            <div
+              className="occurrence-detail-actions"
+              role="group"
+              aria-label="Occurrence actions"
+            >
+              <FarmstandLink
+                href={operations}
+                variant="secondary"
+                aria-label="View occurrence operations"
+                onClick={(event) => inApp(event, operations)}
+              >
+                <FarmstandIcon name="clipboard-list" />
+                {phone ? 'Operations' : 'View occurrence operations'}
+              </FarmstandLink>
+              {phone && (
                 <FarmstandButton
-                  variant="destructive-outline"
-                  onClick={() => setDialog('cancel')}
+                  variant="secondary"
+                  onClick={() =>
+                    document
+                      .getElementById(layoutId)
+                      ?.scrollIntoView({ block: 'start' })
+                  }
                 >
-                  Cancel occurrence
+                  <FarmstandIcon name="map-pin" />
+                  Go to layout
                 </FarmstandButton>
-                <FarmstandButton onClick={() => setDialog('edit')}>
-                  <UtilityIcon name="edit" />
-                  <CompactLabel>Edit occurrence</CompactLabel>
-                </FarmstandButton>
-              </div>
-            )}
+              )}
+              {editable && (
+                <>
+                  <FarmstandButton
+                    variant="destructive-outline"
+                    onClick={() => setDialog('cancel')}
+                  >
+                    Cancel occurrence
+                  </FarmstandButton>
+                  <FarmstandButton onClick={() => setDialog('edit')}>
+                    <UtilityIcon name="edit" />
+                    <CompactLabel>Edit occurrence</CompactLabel>
+                  </FarmstandButton>
+                </>
+              )}
+            </div>
           </header>
           <p className="occurrence-detail-lead">
             Review this market date, its booth layout and day-of operations.
@@ -168,100 +203,67 @@ export function MarketOccurrenceDetail({
               handled separately.
             </Alert>
           )}
-          <FarmstandPanel
-            as="section"
-            aria-label="Occurrence overview"
-            className="application-detail-overview"
-          >
-            <dl>
-              <Fact icon={{ farmstand: 'calendar-days' }} label="Date">
-                {marketDate(occurrence, true)}
-              </Fact>
-              <Fact icon={{ utility: 'clock' }} label="Time">
-                {marketTime(occurrence)}
-              </Fact>
-              <Fact icon={{ farmstand: 'map-pin' }} label="Venue">
-                {occurrence.venue || 'Not provided'}
-              </Fact>
-              <Fact icon={{ farmstand: 'layers' }} label="Source">
-                {friendlyLabel(occurrence.source)}
-              </Fact>
-            </dl>
-            <FarmstandLink
-              href={operations}
-              variant="secondary"
-              className="application-detail-arrow"
-              onClick={(event) => inApp(event, operations)}
-            >
-              View occurrence operations
-              <FarmstandIcon name="arrow-right" />
-            </FarmstandLink>
-          </FarmstandPanel>
+          <div className="occurrence-date-details">
+            <Panel icon={{ farmstand: 'info' }} title="Date details">
+              <dl className="application-detail-summary">
+                <Fact icon={{ farmstand: 'calendar-days' }} label="Starts">
+                  {date(occurrence.startsAt, occurrence.timezone)}
+                </Fact>
+                <Fact icon={{ utility: 'clock' }} label="Ends">
+                  {date(occurrence.endsAt, occurrence.timezone)}
+                </Fact>
+                <Fact icon={{ farmstand: 'map-pin' }} label="Venue">
+                  {occurrence.venue || 'Not provided'}
+                </Fact>
+                <Fact icon={{ farmstand: 'map-pin' }} label="Time zone">
+                  {occurrence.timezone}
+                </Fact>
+                <Fact icon={{ farmstand: 'package' }} label="Pickup">
+                  {occurrence.pickupInstructions || 'Not provided'}
+                </Fact>
+                <Fact icon={{ farmstand: 'layers' }} label="Source">
+                  {friendlyLabel(occurrence.source)}
+                </Fact>
+                <Fact icon={{ farmstand: 'shopping-cart' }} label="Preorders">
+                  {occurrence.preorderOverride ? (
+                    <RuleSummary rule={occurrence.preorderOverride} />
+                  ) : (
+                    'Market default window'
+                  )}
+                </Fact>
+              </dl>
+            </Panel>
+          </div>
           <div className="application-detail-columns">
-            <div className="application-detail-main">
+            <div className="application-detail-main" id={layoutId}>
               <OccurrenceMap service={service} occurrenceId={occurrence.id} />
             </div>
             <aside
               className="application-detail-sidebar"
               aria-label="Occurrence details and actions"
             >
-              <Panel icon={{ farmstand: 'info' }} title="Date details">
-                <dl className="application-detail-summary">
-                  <Fact icon={{ farmstand: 'calendar-days' }} label="Starts">
-                    {date(occurrence.startsAt, occurrence.timezone)}
-                  </Fact>
-                  <Fact icon={{ utility: 'clock' }} label="Ends">
-                    {date(occurrence.endsAt, occurrence.timezone)}
-                  </Fact>
-                  <Fact icon={{ farmstand: 'map-pin' }} label="Time zone">
-                    {occurrence.timezone}
-                  </Fact>
-                  <Fact icon={{ farmstand: 'package' }} label="Pickup">
-                    {occurrence.pickupInstructions || 'Not provided'}
-                  </Fact>
-                  <Fact icon={{ farmstand: 'shopping-cart' }} label="Preorders">
-                    {occurrence.preorderOverride ? (
-                      <RuleSummary rule={occurrence.preorderOverride} />
-                    ) : (
-                      'Market default window'
+              {(boothsAllowed ||
+                billingAllowed ||
+                listingsAllowed ||
+                (!editable && command)) && (
+                <Panel
+                  icon={{ farmstand: 'clipboard-list' }}
+                  title="Quick actions"
+                >
+                  <div className="application-detail-quick-actions">
+                    {boothsAllowed && (
+                      <FarmstandLink
+                        href={assignments}
+                        variant="secondary"
+                        className="application-detail-arrow"
+                        onClick={(event) => inApp(event, assignments)}
+                      >
+                        <FarmstandIcon name="store" />
+                        Assign booths
+                        <FarmstandIcon name="arrow-right" />
+                      </FarmstandLink>
                     )}
-                  </Fact>
-                </dl>
-              </Panel>
-              <Panel
-                icon={{ farmstand: 'clipboard-list' }}
-                title="Quick actions"
-              >
-                <div className="application-detail-quick-actions">
-                  {editable && (
-                    <FarmstandButton
-                      variant="secondary"
-                      onClick={() => setDialog('edit')}
-                    >
-                      <UtilityIcon name="edit" />
-                      Edit occurrence
-                    </FarmstandButton>
-                  )}
-                  {boothsAllowed && (
-                    <FarmstandLink
-                      href={assignments}
-                      variant="secondary"
-                      className="application-detail-arrow"
-                      onClick={(event) => inApp(event, assignments)}
-                    >
-                      <FarmstandIcon name="store" />
-                      Assign booths
-                      <FarmstandIcon name="arrow-right" />
-                    </FarmstandLink>
-                  )}
-                  {service.phase14 &&
-                    service.context.permissions.includes(
-                      'ReadOwnMarketBilling',
-                    ) &&
-                    mayMarketCommand(
-                      service.context,
-                      'ManageOwnMarketBilling',
-                    ) && (
+                    {billingAllowed && service.phase14 && (
                       <>
                         <OccurrencePaymentCollection
                           api={service.phase14}
@@ -284,38 +286,31 @@ export function MarketOccurrenceDetail({
                         </FarmstandLink>
                       </>
                     )}
-                  {listingsAllowed && (
-                    <FarmstandLink
-                      href={LISTING_APPROVALS_PATH}
-                      variant="secondary"
-                      className="application-detail-arrow"
-                      onClick={(event) => inApp(event, LISTING_APPROVALS_PATH)}
-                    >
-                      <FarmstandIcon name="package" />
-                      Listing approvals
-                      {pendingListings ? ` (${pendingListings})` : ''}
-                      <FarmstandIcon name="arrow-right" />
-                    </FarmstandLink>
+                    {listingsAllowed && (
+                      <FarmstandLink
+                        href={LISTING_APPROVALS_PATH}
+                        variant="secondary"
+                        className="application-detail-arrow"
+                        onClick={(event) =>
+                          inApp(event, LISTING_APPROVALS_PATH)
+                        }
+                      >
+                        <FarmstandIcon name="package" />
+                        Listing approvals
+                        {pendingListings ? ` (${pendingListings})` : ''}
+                        <FarmstandIcon name="arrow-right" />
+                      </FarmstandLink>
+                    )}
+                  </div>
+                  {!editable && command && (
+                    <p className="application-detail-note">
+                      {occurrence.status === 'scheduled'
+                        ? 'Started or past dates can no longer be edited or cancelled.'
+                        : 'Cancelled dates can no longer be edited.'}
+                    </p>
                   )}
-                  <FarmstandLink
-                    href={operations}
-                    variant="secondary"
-                    className="application-detail-arrow"
-                    onClick={(event) => inApp(event, operations)}
-                  >
-                    <FarmstandIcon name="clipboard-list" />
-                    Operations and readiness
-                    <FarmstandIcon name="arrow-right" />
-                  </FarmstandLink>
-                </div>
-                {!editable && command && (
-                  <p className="application-detail-note">
-                    {occurrence.status === 'scheduled'
-                      ? 'Started or past dates can no longer be edited or cancelled.'
-                      : 'Cancelled dates can no longer be edited.'}
-                  </p>
-                )}
-              </Panel>
+                </Panel>
+              )}
             </aside>
           </div>
           {boothsAllowed && (
@@ -407,9 +402,9 @@ export function MarketOccurrenceDetail({
                 vendor attendance, booth assignments and invoices. Recorded
                 payments remain available for refund handling. Customers with
                 orders and vendors on this date get an in-app notice, and an
-                email if the market's cancellation email is turned on. This
-                does not automatically refund purchases or restock inventory;
-                handle those separately.
+                email if the market's cancellation email is turned on. This does
+                not automatically refund purchases or restock inventory; handle
+                those separately.
               </p>
             </CommandForm>
           </Dialog>

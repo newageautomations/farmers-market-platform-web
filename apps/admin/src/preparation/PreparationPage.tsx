@@ -535,25 +535,25 @@ export function PreparationPage({
                   )
                   .map((r) => (
                     <tr key={r.vendorId ?? `external:${r.directoryId}`}>
-                      <td>{r.name}</td>
-                      <td>
+                      <td data-label="Vendor">{r.name}</td>
+                      <td data-label="Participation">
                         <PreparationStatus value={r.participation} />
                       </td>
-                      <td>
+                      <td data-label="Readiness">
                         <PreparationStatus value={r.readiness} />
                         {r.confirmedAt && (
                           <p>{time(r.confirmedAt, data.occurrence.timezone)}</p>
                         )}
                       </td>
-                      <td>
+                      <td data-label="Booth">
                         {r.booths.join(', ') || (
                           <PreparationStatus value="Unassigned" />
                         )}
                       </td>
-                      <td>
+                      <td data-label="Payment">
                         <PreparationStatus value={paymentStatus(r.invoices)} />
                       </td>
-                      <td>
+                      <td data-label="Issues">
                         {[
                           r.participation !== 'confirmed'
                             ? 'Participation not confirmed'

@@ -17,7 +17,7 @@ import { OrdersDateRange } from '../vendor/OrdersDateRange';
 import { Fact, Panel } from '../vendor/application-detail';
 import { marketDate, marketTime } from '../vendor/markets-data';
 import type { MarketService } from './service';
-import { CompactLabel, DetailSheet } from './mobile';
+import { CompactLabel, DetailSheet, useDashboardPhone } from './mobile';
 import { friendlyLabel, StatusBadge } from './presentation';
 import { calendarDate, go, ReadState, useRead } from './common';
 import {
@@ -721,6 +721,8 @@ function OperationsDetail({
   id: string;
 }) {
   const allowed = access(service);
+  // On a phone the heading already carries Manage occurrence and Open market day.
+  const phone = useDashboardPhone();
   const [observedAt] = useState(() => Date.now());
   const read = useCallback(() => service.occurrence(id), [service, id]);
   const detail = useRead(`${service.readKey}:operations-date:${id}`, read);
@@ -998,7 +1000,7 @@ function OperationsDetail({
                       <FarmstandIcon name="arrow-right" />
                     </FarmstandLink>
                   )}
-                  {allowed.day && phase !== 'cancelled' && (
+                  {!phone && allowed.day && phase !== 'cancelled' && (
                     <FarmstandLink
                       href={day}
                       variant="secondary"
@@ -1041,16 +1043,18 @@ function OperationsDetail({
                     Vendor participation
                     <FarmstandIcon name="arrow-right" />
                   </FarmstandLink>
-                  <FarmstandLink
-                    href={manage}
-                    variant="secondary"
-                    className="application-detail-arrow"
-                    onClick={(event) => inApp(event, manage)}
-                  >
-                    <FarmstandIcon name="calendar-days" />
-                    Manage occurrence
-                    <FarmstandIcon name="arrow-right" />
-                  </FarmstandLink>
+                  {!phone && (
+                    <FarmstandLink
+                      href={manage}
+                      variant="secondary"
+                      className="application-detail-arrow"
+                      onClick={(event) => inApp(event, manage)}
+                    >
+                      <FarmstandIcon name="calendar-days" />
+                      Manage occurrence
+                      <FarmstandIcon name="arrow-right" />
+                    </FarmstandLink>
+                  )}
                 </div>
               </Panel>
             </aside>

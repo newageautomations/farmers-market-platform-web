@@ -214,8 +214,8 @@
      size their controls at 13-14px with up to three classes, and any one of
      them losing re-introduces the zoom, so this floor is `!important`. The
      viewport meta is left alone: it is shared by every role, and blocking
-     zoom there would also block pinch-zoom. */
-  .vendor-admin
+     zoom there would also block pinch-zoom. Market Manager included. */
+  :is(.vendor-admin, .market-dashboard)
     :is(
       input:not(
         [type='checkbox'],

@@ -252,7 +252,7 @@ it('shows the private reason on hover and retains the chosen color and reason af
   expect(onSaved).not.toHaveBeenCalled();
 });
 
-it('keeps a private notes save separate from the assessment and closes the shared dialog', async () => {
+it('saves only the private notes when the flag is unchanged and closes the shared dialog', async () => {
   const api = flagApi();
   const run = vi.fn().mockResolvedValue({ saved: true });
   const onClose = vi.fn();
@@ -275,7 +275,9 @@ it('keeps a private notes save separate from the assessment and closes the share
     await screen.findByRole('combobox', { name: 'Flag status' }),
   ).toHaveValue('GREEN');
   fireEvent.change(note, { target: { value: 'Updated private notes' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Save notes' }));
+  expect(screen.queryByRole('button', { name: 'Save notes' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Save flag' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
   await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
   expect(run).toHaveBeenCalledWith({
     action: 'SAVE_VENDOR_NOTES',
@@ -283,6 +285,64 @@ it('keeps a private notes save separate from the assessment and closes the share
     data: { vendorId: 27, notes: 'Updated private notes' },
   });
   expect(api.save).not.toHaveBeenCalled();
+});
+
+it('saves changed notes and a changed flag together with the one Save button', async () => {
+  const api = flagApi();
+  const run = vi.fn().mockResolvedValue({ saved: true });
+  const onClose = vi.fn();
+  render(
+    <VendorNotesDialog
+      open
+      vendorId={27}
+      name="Primary Farm"
+      notes="Current private notes"
+      revision={3}
+      flagApi={api}
+      run={run}
+      onClose={onClose}
+      onSaved={vi.fn()}
+    />,
+  );
+  const status = await screen.findByRole('combobox', { name: 'Flag status' });
+  fireEvent.change(screen.getByLabelText('Private manager notes'), {
+    target: { value: 'Updated private notes' },
+  });
+  fireEvent.change(status, { target: { value: 'UNFLAGGED' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+  expect(run).toHaveBeenCalledOnce();
+  expect(api.save).toHaveBeenCalledOnce();
+  expect(api.save).toHaveBeenCalledWith(
+    expect.objectContaining({ status: 'UNFLAGGED' }),
+  );
+});
+
+it('saves only a changed flag when the notes are untouched', async () => {
+  const api = flagApi();
+  const run = vi.fn().mockResolvedValue({ saved: true });
+  const onClose = vi.fn();
+  render(
+    <VendorNotesDialog
+      open
+      vendorId={27}
+      name="Primary Farm"
+      notes="Current private notes"
+      revision={3}
+      flagApi={api}
+      run={run}
+      onClose={onClose}
+      onSaved={vi.fn()}
+    />,
+  );
+  fireEvent.change(
+    await screen.findByRole('combobox', { name: 'Flag status' }),
+    { target: { value: 'UNFLAGGED' } },
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+  expect(run).not.toHaveBeenCalled();
+  expect(api.save).toHaveBeenCalledOnce();
 });
 
 it('uses the existing option picker for colored choices where native rich options are unavailable', async () => {
@@ -309,7 +369,7 @@ it('uses the existing option picker for colored choices where native rich option
   fireEvent.change(screen.getByLabelText('Private reason (required)'), {
     target: { value: 'Final assessment' },
   });
-  fireEvent.click(screen.getByRole('button', { name: 'Save flag' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
   await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
   expect(api.save).toHaveBeenCalledExactlyOnceWith({
     target: { kind: 'vendor', id: 27 },

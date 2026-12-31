@@ -52,7 +52,7 @@ import { ListingReview } from './ListingReview';
 import { periodRange, periods } from './occurrences';
 import { addDays, readableDate } from './occurrences-data';
 import { OrdersDateRange } from '../vendor/OrdersDateRange';
-import { CompactLabel } from './mobile';
+import { CompactLabel, useDashboardPhone } from './mobile';
 import { useRefreshBoothFeesOnFocus } from '../vendor/membership-agreements';
 import {
   MembershipBoothFees,
@@ -485,6 +485,48 @@ function Relationship({
   // P13-13: Direct email to this vendor's owner; withdrawn memberships are not reachable.
   const canEmail =
     !!useDirectEmailKind('VENDOR') && member.status !== 'withdrawn';
+  // Phone review, December 31, 2026: on phones the business details lead the
+  // page (above compliance and membership) and Email and Notes match in size.
+  const phone = useDashboardPhone();
+  const vendorPanel = (
+    <Panel icon={{ farmstand: 'store' }} title="Vendor">
+      <dl className="application-detail-summary">
+        <Fact icon={{ farmstand: 'store' }} label="Business">
+          {member.vendor.name}
+        </Fact>
+        <Fact icon={{ farmstand: 'circle-check' }} label="Account">
+          Platform Vendor · {member.vendor.status}
+        </Fact>
+        <Fact icon={{ farmstand: 'user-round' }} label="Membership">
+          <Badge>{member.status}</Badge>
+        </Fact>
+        <Fact icon={{ farmstand: 'shopping-cart' }} label="Preorders">
+          {member.preorderDefault ? (
+            <RuleSummary rule={member.preorderDefault} />
+          ) : (
+            'Uses the market default'
+          )}
+        </Fact>
+        {automaticPayments && (
+          <Fact icon={{ farmstand: 'tag' }} label="Automatic payment">
+            {paymentStatus.data?.membershipPaymentStatus ? (
+              <MembershipPaymentStatusBadge
+                status={paymentStatus.data.membershipPaymentStatus}
+              />
+            ) : paymentStatus.error ? (
+              'Unavailable'
+            ) : (
+              'Loading…'
+            )}
+          </Fact>
+        )}
+      </dl>
+      <p className="application-detail-note">
+        Business name, contact and profile are managed by the Vendor and cannot
+        be edited here.
+      </p>
+    </Panel>
+  );
   return (
     <>
       <header className="application-detail-heading">
@@ -494,7 +536,7 @@ function Relationship({
           <Badge>{member.status}</Badge>
         </div>
         {(canNotes || canEmail) && (
-          <div className="occurrence-detail-actions">
+          <div className="occurrence-detail-actions vendor-detail-actions">
             {canEmail && (
               <DirectEmailButton
                 kind="VENDOR"
@@ -504,9 +546,17 @@ function Relationship({
             {canNotes && (
               <FarmstandButton
                 variant="secondary"
+                aria-label={phone ? 'Edit private notes' : undefined}
                 onClick={() => setEditing('notes')}
               >
-                <CompactLabel icon="edit">Edit private notes</CompactLabel>
+                {phone ? (
+                  <>
+                    <UtilityIcon name="edit" />
+                    Notes
+                  </>
+                ) : (
+                  <CompactLabel icon="edit">Edit private notes</CompactLabel>
+                )}
               </FarmstandButton>
             )}
           </div>
@@ -535,6 +585,7 @@ function Relationship({
         {tab === 'memberships' && (
           <div className="application-detail-columns">
             <div className="application-detail-main">
+              {phone && vendorPanel}
               {notesAllowed &&
                 service.phase14 &&
                 operations.data?.paymentArrangement?.arrangement ===
@@ -627,43 +678,7 @@ function Relationship({
               className="application-detail-sidebar"
               aria-label="Vendor details"
             >
-              <Panel icon={{ farmstand: 'store' }} title="Vendor">
-                <dl className="application-detail-summary">
-                  <Fact icon={{ farmstand: 'store' }} label="Business">
-                    {member.vendor.name}
-                  </Fact>
-                  <Fact icon={{ farmstand: 'circle-check' }} label="Account">
-                    Platform Vendor · {member.vendor.status}
-                  </Fact>
-                  <Fact icon={{ farmstand: 'user-round' }} label="Membership">
-                    <Badge>{member.status}</Badge>
-                  </Fact>
-                  <Fact icon={{ farmstand: 'shopping-cart' }} label="Preorders">
-                    {member.preorderDefault ? (
-                      <RuleSummary rule={member.preorderDefault} />
-                    ) : (
-                      'Uses the market default'
-                    )}
-                  </Fact>
-                  {automaticPayments && (
-                    <Fact icon={{ farmstand: 'tag' }} label="Automatic payment">
-                      {paymentStatus.data?.membershipPaymentStatus ? (
-                        <MembershipPaymentStatusBadge
-                          status={paymentStatus.data.membershipPaymentStatus}
-                        />
-                      ) : paymentStatus.error ? (
-                        'Unavailable'
-                      ) : (
-                        'Loading…'
-                      )}
-                    </Fact>
-                  )}
-                </dl>
-                <p className="application-detail-note">
-                  Business name, contact and profile are managed by the Vendor
-                  and cannot be edited here.
-                </p>
-              </Panel>
+              {!phone && vendorPanel}
               <Panel
                 icon={{ farmstand: 'file-text' }}
                 title="Private notes"

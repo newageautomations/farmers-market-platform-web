@@ -613,3 +613,15 @@
 .ui-dialog .generate-wizard .market-toggle {
   margin-block: 6px;
 }
+
+/* Date details sits full width above the map: facts run in two columns. */
+.occurrence-date-details .application-detail-summary {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 40px;
+}
+@container (max-width: 760px) {
+  .occurrence-date-details .application-detail-summary {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

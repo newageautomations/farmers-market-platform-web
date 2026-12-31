@@ -13,8 +13,9 @@ import {
 } from 'react';
 import { layoutSpaceInputs } from '@market/api';
 import { BoothTypePicker } from './BoothDetailsFields';
-import type { CreateBoothType } from './BoothPricing';
+import { CreateBoothTypeDialog, type CreateBoothType } from './BoothPricing';
 import type {
+  BoothPricingCategory,
   LayoutVersion,
   MapElement,
   MarketOperationsData,
@@ -211,6 +212,32 @@ interface EditorSession {
 type MobileSheetId =
   DrawerId | 'properties' | 'arrange' | 'align' | 'actions' | 'menu';
 const editorSessions = new Map<string, EditorSession>();
+// The booth type last chosen in the editor is remembered per market on this
+// device, so the next booths placed (now or on a later visit) start with it.
+const boothTypeKey = (marketId: number) =>
+  `market-layout-booth-type:${marketId}`;
+function rememberedBoothType(
+  marketId: number,
+  categories: BoothPricingCategory[] = [],
+) {
+  try {
+    const id = Number(window.localStorage.getItem(boothTypeKey(marketId)));
+    return categories.some((c) => c.id === id && c.status === 'ACTIVE')
+      ? id
+      : undefined;
+  } catch {
+    return undefined;
+  }
+}
+function rememberBoothType(marketId: number, id: number | undefined) {
+  try {
+    if (id === undefined)
+      window.localStorage.removeItem(boothTypeKey(marketId));
+    else window.localStorage.setItem(boothTypeKey(marketId), String(id));
+  } catch {
+    // Storage can be unavailable (private mode); the editor session still remembers.
+  }
+}
 // Save-and-publish remounts twice (one per revision), so a session is kept
 // until it expires or the next save replaces it.
 function takeEditorSession(key: string, revision: number) {
@@ -648,8 +675,25 @@ export function LayoutEditor({
     [initialView] = useState(restored?.view),
     [copyOpen, setCopyOpen] = useState(false),
     [defaultBoothTypeId, setDefaultBoothTypeId] = useState<number | undefined>(
-      restored?.defaultBoothTypeId,
-    );
+      () =>
+        restored?.defaultBoothTypeId ??
+        rememberedBoothType(data.marketId, data.boothCategories),
+    ),
+    // First booth in a market with no booth type: the type is created first.
+    [firstBooth, setFirstBooth] = useState<BoothVariant | null>(null),
+    [createdTypes, setCreatedTypes] = useState<BoothPricingCategory[]>([]);
+  // Types created here show at once, before the refreshed market data arrives.
+  const boothCategories = [
+    ...(data.boothCategories ?? []),
+    ...createdTypes.filter(
+      (created) => !data.boothCategories?.some((c) => c.id === created.id),
+    ),
+  ];
+  const editorData = createdTypes.length ? { ...data, boothCategories } : data;
+  function chooseBoothType(id: number | undefined) {
+    setDefaultBoothTypeId(id);
+    rememberBoothType(data.marketId, id);
+  }
   // Phone presentation: one sheet at a time over a full-screen map. The
   // desktop drawer/sidebar state above is left alone so desktop is unchanged.
   const mobile = useLayoutEditorMobile();
@@ -792,6 +836,9 @@ export function LayoutEditor({
     const next = { ...s, ...patch };
     if (patch.pricingCategoryId !== undefined) {
       update({ ...drawing, spaces: { ...drawing.spaces, [id]: next } });
+      // The type picked for a booth is the one the next booths start with.
+      if (patch.pricingCategoryId !== null)
+        chooseBoothType(patch.pricingCategoryId);
       return;
     }
     if (
@@ -882,7 +929,10 @@ export function LayoutEditor({
               [id]: {
                 ...baseSpace(label),
                 ...(defaultBoothTypeId !== undefined
-                  ? { pricingCategoryId: defaultBoothTypeId, pricingSource: 'CATALOG' as const }
+                  ? {
+                      pricingCategoryId: defaultBoothTypeId,
+                      pricingSource: 'CATALOG' as const,
+                    }
                   : {}),
                 ...space,
               },
@@ -895,8 +945,32 @@ export function LayoutEditor({
     // On a phone the new element should be visible, not covered by a sheet.
     if (mobile) setMobileSheet(null);
   }
-  function addBooth(variant: BoothVariant) {
-    add('SPACE', undefined, {}, variant === 'double' ? { widthFeet: 20 } : {});
+  function addBooth(variant: BoothVariant, boothTypeId?: number) {
+    if (
+      boothTypeId === undefined &&
+      defaultBoothTypeId === undefined &&
+      createBoothType &&
+      editable &&
+      !preview &&
+      !boothCategories.some((c) => c.status === 'ACTIVE')
+    ) {
+      setFirstBooth(variant);
+      return;
+    }
+    add(
+      'SPACE',
+      undefined,
+      {},
+      {
+        ...(variant === 'double' ? { widthFeet: 20 } : {}),
+        ...(boothTypeId !== undefined
+          ? {
+              pricingCategoryId: boothTypeId,
+              pricingSource: 'CATALOG' as const,
+            }
+          : {}),
+      },
+    );
   }
   const latestAdd = useRef(add);
   useEffect(() => {
@@ -1112,7 +1186,11 @@ export function LayoutEditor({
         action: 'SAVE_LAYOUT',
         id: version.id,
         expectedRevision: version.revision,
-        data: { ...drawing, spaces: layoutSpaceInputs(drawing.spaces), name: name.trim() },
+        data: {
+          ...drawing,
+          spaces: layoutSpaceInputs(drawing.spaces),
+          name: name.trim(),
+        },
       })) as LayoutVersion;
       if (saved && publish)
         await run({
@@ -1238,8 +1316,16 @@ export function LayoutEditor({
             : setTool
         }
         add={add}
-        defaultBoothType={<BoothTypePicker label="Default booth type" categories={data.boothCategories}
-          value={defaultBoothTypeId} onChange={setDefaultBoothTypeId} onClear={() => setDefaultBoothTypeId(undefined)} create={createBoothType} />}
+        defaultBoothType={
+          <BoothTypePicker
+            label="Default booth type"
+            categories={boothCategories}
+            value={defaultBoothTypeId}
+            onChange={chooseBoothType}
+            onClear={() => chooseBoothType(undefined)}
+            create={createBoothType}
+          />
+        }
         addBooth={addBooth}
         addAsset={addAsset}
         environment={environment}
@@ -1274,7 +1360,7 @@ export function LayoutEditor({
         statusMode={statusMode}
         setStatusMode={setStatusMode}
         defaultBoothTypeId={defaultBoothTypeId}
-        categories={data.boothCategories}
+        categories={boothCategories}
       />
     ) : openDrawer === 'assets' ? (
       <LayoutAssets
@@ -1367,7 +1453,7 @@ export function LayoutEditor({
       selected={ids}
       editable={editable}
       version={version}
-      data={data}
+      data={editorData}
       area={activeArea}
       update={update}
       geometry={inspectorGeometry}
@@ -2408,6 +2494,19 @@ export function LayoutEditor({
           run={run}
           onClose={() => setCopyOpen(false)}
           onCopied={(v) => onClone?.(v)}
+        />
+      )}
+      {createBoothType && (
+        <CreateBoothTypeDialog
+          open={firstBooth !== null}
+          categories={boothCategories}
+          create={createBoothType}
+          onClose={() => setFirstBooth(null)}
+          onSaved={(category) => {
+            setCreatedTypes((current) => [...current, category]);
+            chooseBoothType(category.id);
+            if (firstBooth) addBooth(firstBooth, category.id);
+          }}
         />
       )}
       {mobile && !preview && mobileBar}
